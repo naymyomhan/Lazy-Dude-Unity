@@ -91,4 +91,12 @@ namespace LazyDude.Tags
         public override string ToString()
             => string.Join(" and ", new[] { all.IsEmpty ? null : $"all of [{all}]", any.IsEmpty ? null : $"any of [{any}]", none.IsEmpty ? null : $"none of [{none}]" }.Where(t => t != null));
     }
+
+    /// <summary>Something that others may give tags to, such as a character.</summary>
+    public interface IGameplayTagOwner : IGameplayTagged
+    {
+        /// <summary>The counted tags.</summary>
+        GameplayTagCounter Tags { get; }
+        bool IGameplayTagged.HasTag(GameplayTag tag) => Tags.HasTag(tag);
+    }
 }

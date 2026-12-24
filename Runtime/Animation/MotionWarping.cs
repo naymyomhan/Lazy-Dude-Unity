@@ -1,0 +1,209 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace LazyDude.Animation
+{
+    /// <summary>The part of a character that moves it; gets the root motion of its montages.</summary>
+    public interface IRootMotionReceiver
+    {
+        /// <summary>The object that moves.</summary>
+        Transform transform { get; }
+        /// <summary>Moves by an animation's step.</summary>
+        /// <param name="worldDelta">Metres in world space.</param>
+        /// <param name="yawDelta">Degrees to turn.</param>
+        /// <param name="dt">Length of the frame.</param>
+        /// <param name="withHeight">The step may leave the ground; otherwise gravity and ground decide the height.</param>
+        void ApplyRootMotion(Vector3 worldDelta, float yawDelta, float dt, bool withHeight);
+    }
+
+    /// <summary>What a warp window turns the character to.</summary>
+    public enum WarpRotation
+    {
+        /// <summary>The clip's own turning stays.</summary>
+        Keep,
+        /// <summary>Ends with the rotation of the target.</summary>
+        MatchTarget,
+        /// <summary>Ends looking at the target.</summary>
+        FaceTarget,
+    }
+
+    /// <summary>
+    /// While it is open, root motion is bent so that the character is at the target when it closes. Without a target of
+    /// that name the clip plays as it was made.
+    /// </summary>
+    [Serializable, AnimNotifyInfo("Motion Warping", Color = "#6E54A0", Description = "Bends the root motion so that the character reaches a target when the window closes.")]
+    public class MotionWarpWindow : AnimNotifyState
+    {
+        /// <summary>Name the character's code sets the target by.</summary>
+        [Tooltip("Name the character's code sets the target by, see MotionWarping.SetTarget.")]
+        public string target = "";
+        /// <summary>Bends the way over the ground.</summary>
+        public bool translation = true;
+        /// <summary>Also reaches the height of the target, for example for a leap on a ledge.</summary>
+        [Tooltip("Also reaches the height of the target, for example for a leap onto a ledge.")]
+        public bool height;
+        /// <summary>Bends the turning.</summary>
+        public WarpRotation rotation = WarpRotation.MatchTarget;
+        /// <summary>Fastest turning in degrees per second; 0 for no limit.</summary>
+        [Min(0f), Tooltip("Fastest turning in degrees per second. 0: no limit.")]
+        public float maxTurnRate;
+        /// <summary>Longest way to a target in metres; a target that is farther away is only approached. 0 for no limit.</summary>
+        [Min(0f), Tooltip("Longest way the window may carry the character, in metres. A target farther away is only approached. 0: no limit.")]
+        public float maxDistance;
+
+        /// <inheritdoc/>
+        public override string Label => string.IsNullOrEmpty(target) ? null : target;
+        /// <inheritdoc/>
+        public override string Problem => string.IsNullOrEmpty(target) ? "Name the target." : !translation && !height && rotation == WarpRotation.Keep ? "Warps nothing." : null;
+    }
+
+    /// <summary>Where a warp ends. It may follow an object that moves.</summary>
+    public struct WarpTarget
+    {
+        /// <summary>Place in world space, or relative to <see cref="follow"/>.</summary>
+        public Vector3 position;
+        /// <summary>Rotation in world space, or relative to <see cref="follow"/>.</summary>
+        public Quaternion rotation;
+        /// <summary>Object the target moves with; null for a fixed place.</summary>
+        public Transform follow;
+
+        /// <summary>The place now.</summary>
+        public Vector3 Position => follow ? follow.TransformPoint(position) : position;
+        /// <summary>The rotation now.</summary>
+        public Quaternion Rotation => follow ? follow.rotation * rotation : rotation;
+    }
+
+    /// <summary>
+    /// Moves the character by the root motion of its whole-body montages, bent inside <see cref="MotionWarpWindow"/>s.
+    /// Sits next to the Animator, because Unity only sends OnAnimatorMove there.
+    /// </summary>
+    [RequireComponent(typeof(Animator))]
+    public class MotionWarping : MonoBehaviour
+    {
+        [SerializeField] MontagePlayer montages;
+
+        readonly Dictionary<string, WarpTarget> targets = new Dictionary<string, WarpTarget>();
+        IRootMotionReceiver receiver;
+
+        /// <summary>A target bends the movement in this frame.</summary>
+        public bool IsWarping { get; private set; }
+
+        /// <summary>Sets a fixed target.</summary>
+        /// <param name="name">Name in the <see cref="MotionWarpWindow"/>.</param>
+        /// <param name="position">Where the character's feet are when the window closes.</param>
+        /// <param name="rotation">How it stands then.</param>
+        public void SetTarget(string name, Vector3 position, Quaternion rotation) => targets[name] = new WarpTarget { position = position, rotation = rotation };
+
+        /// <summary>Sets a target that moves with an object.</summary>
+        public void SetTarget(string name, Transform follow, Vector3 localPosition, Quaternion localRotation)
+            => targets[name] = new WarpTarget { follow = follow, position = localPosition, rotation = localRotation };
+
+        /// <summary>Forgets a target; its windows then play as they were made.</summary>
+        public void RemoveTarget(string name) => targets.Remove(name);
+        /// <summary>A target by name.</summary>
+        public bool TryGetTarget(string name, out WarpTarget target) => targets.TryGetValue(name, out target);
+
+        void Awake() => receiver = GetComponentInParent<IRootMotionReceiver>();
+
+        // Implementing this also stops the Animator from moving the object itself.
+        void OnAnimatorMove()
+        {
+            IsWarping = false;
+            Vector3 step = Vector3.zero;
+            float turn = 0f;
+            bool moved = false, withHeight = false;
+            var actor = receiver.transform;
+            Pose start = actor.WorldPose();
+            foreach (var span in montages.RootMotion)
+            {
+                if (span.Clip == null || span.To <= span.From) continue;
+                moved = true;
+                var pose = new Pose(start.position + step, Quaternion.Euler(0f, turn, 0f) * start.rotation);
+                if (Step(span, pose, targets, Time.deltaTime, out var delta, out float yawDelta) is { } window)
+                {
+                    IsWarping = true;
+                    withHeight |= window.height;
+                }
+                step += delta;
+                turn += yawDelta;
+            }
+            if (moved) receiver.ApplyRootMotion(step, turn, Time.deltaTime, withHeight);
+        }
+
+        /// <summary>The movement of a stretch of a section, bent by its warp window if that has a target.</summary>
+        /// <param name="span">What was played.</param>
+        /// <param name="actor">Where the character is at its start.</param>
+        /// <param name="targets">Targets by name.</param>
+        /// <param name="dt">Seconds it took.</param>
+        /// <param name="delta">Metres in world space.</param>
+        /// <param name="yawDelta">Degrees.</param>
+        /// <returns>The window that bent it, or null.</returns>
+        public static MotionWarpWindow Step(in MontageSpan span, Pose actor, IReadOnlyDictionary<string, WarpTarget> targets, float dt, out Vector3 delta, out float yawDelta)
+        {
+            span.Clip.RootDelta(span.From, span.To, out var local, out yawDelta);
+            delta = actor.rotation * local;
+            var window = FindWindow(span);
+            if (window == null || !targets.TryGetValue(window.target, out var target)) return null;
+            span.Clip.RootDelta(span.From, window.End, out var localRest, out float yawRest);
+            span.Clip.RootDelta(window.time, window.End, out var localWay, out _);
+            float share = (span.To - span.From) / Mathf.Max(window.End - span.From, 1e-4f);
+            Warp(window, target, actor, actor.rotation * localRest, LazyMath.Flat(localWay).magnitude, yawRest, share, dt, ref delta, ref yawDelta);
+            return window;
+        }
+
+        static MotionWarpWindow FindWindow(MontageSpan span)
+        {
+            foreach (var notify in span.Section.notifies)
+                if (notify is MotionWarpWindow window && span.To > window.time && span.From < window.End - 1e-4f) return window;
+            return null;
+        }
+
+        /// <summary>Bends one step.</summary>
+        /// <param name="window">Settings.</param>
+        /// <param name="target">Where to end.</param>
+        /// <param name="actor">Where the character is now.</param>
+        /// <param name="rest">Authored way left until the window closes, in world space.</param>
+        /// <param name="way">Length of the authored way of the whole window over the ground.</param>
+        /// <param name="yawRest">Authored turning left until then.</param>
+        /// <param name="timeShare">Share of the time left that this step takes.</param>
+        /// <param name="dt">Length of the step.</param>
+        /// <param name="delta">The authored way of this step; gets the bent one.</param>
+        /// <param name="yawDelta">The authored turning of this step; gets the bent one.</param>
+        public static void Warp(MotionWarpWindow window, in WarpTarget target, Pose actor, Vector3 rest, float way, float yawRest, float timeShare, float dt, ref Vector3 delta, ref float yawDelta)
+        {
+            timeShare = Mathf.Clamp01(timeShare);
+            Vector3 toTarget = target.Position - actor.position;
+            if (window.translation) delta = Skew(LazyMath.Flat(delta), LazyMath.Flat(rest), Reachable(LazyMath.Flat(toTarget), window, LazyMath.Flat(rest).magnitude, way, timeShare, dt), timeShare) + Vector3.up * delta.y;
+            if (window.height) delta.y += (toTarget.y - rest.y) * timeShare;
+
+            if (window.rotation == WarpRotation.Keep) return;
+            float yaw = actor.rotation.eulerAngles.y, wanted = target.Rotation.eulerAngles.y;
+            if (window.rotation == WarpRotation.FaceTarget)
+            {
+                if (LazyMath.Flat(toTarget).sqrMagnitude < 1e-6f) return;   // on top of it there is no direction
+                wanted = LazyMath.Yaw(toTarget);
+            }
+            yawDelta += Mathf.DeltaAngle(yaw + yawRest, wanted) * timeShare;
+            if (window.maxTurnRate > 0f) yawDelta = Mathf.Clamp(yawDelta, -window.maxTurnRate * dt, window.maxTurnRate * dt);
+        }
+
+        // The limit counts for the whole window, so the rest of it only gets its share: of the authored way, or of the
+        // time when the clip stands still.
+        static Vector3 Reachable(Vector3 toTarget, MotionWarpWindow window, float rest, float way, float timeShare, float dt)
+        {
+            if (window.maxDistance <= 0f || timeShare <= 0f) return toTarget;
+            float left = way > 1e-4f ? rest / way : dt / timeShare / window.duration;
+            return Vector3.ClampMagnitude(toTarget, window.maxDistance * Mathf.Clamp01(left));
+        }
+
+        static Vector3 Skew(Vector3 delta, Vector3 rest, Vector3 toTarget, float timeShare)
+        {
+            float total = rest.sqrMagnitude;
+            if (total < 1e-8f) return toTarget * timeShare;   // nothing authored to bend: cover the way evenly
+            // Share of the authored way done in this step; the sideways rest keeps the clip's own shape.
+            float share = Mathf.Clamp01(Vector3.Dot(delta, rest) / total);
+            return toTarget * share + (delta - rest * share);
+        }
+    }
+}

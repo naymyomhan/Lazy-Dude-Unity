@@ -7,14 +7,14 @@ using UnityEngine.UIElements;
 namespace LazyDude.Tags.EditorTools
 {
     /// <summary>One tag: a button that opens the picker.</summary>
-    public class TagField : BaseField<string>
+    public class GameplayTagField : BaseField<string>
     {
         readonly Button button;
 
         /// <param name="filter">Only offers these tags and everything below them; null for all.</param>
-        public TagField(string label, string[] filter = null) : this(label, new VisualElement(), filter) { }
+        public GameplayTagField(string label, string[] filter = null) : this(label, new VisualElement(), filter) { }
 
-        TagField(string label, VisualElement input, string[] filter) : base(label, input)
+        GameplayTagField(string label, VisualElement input, string[] filter) : base(label, input)
         {
             EditorUi.Style(this);
             AddToClassList(alignedFieldUssClassName);
@@ -43,16 +43,16 @@ namespace LazyDude.Tags.EditorTools
     }
 
     /// <summary>Several tags as chips, with a button that opens the picker.</summary>
-    public class TagContainerField : BaseField<string>
+    public class GameplayTagContainerField : BaseField<string>
     {
         readonly SerializedProperty tags;
         readonly VisualElement chips;
         readonly string[] filter;
 
         /// <param name="tags">The list inside a <see cref="GameplayTagContainer"/>.</param>
-        public TagContainerField(string label, SerializedProperty tags, string[] filter = null) : this(label, new VisualElement(), tags, filter) { }
+        public GameplayTagContainerField(string label, SerializedProperty tags, string[] filter = null) : this(label, new VisualElement(), tags, filter) { }
 
-        TagContainerField(string label, VisualElement chips, SerializedProperty tags, string[] filter) : base(label, chips)
+        GameplayTagContainerField(string label, VisualElement chips, SerializedProperty tags, string[] filter) : base(label, chips)
         {
             this.tags = tags;
             this.chips = chips;
@@ -118,7 +118,7 @@ namespace LazyDude.Tags.EditorTools
     {
         public override VisualElement CreatePropertyGUI(SerializedProperty property)
         {
-            var field = new TagField(preferredLabel, fieldInfo.GetCustomAttribute<TagFilterAttribute>()?.Parents);
+            var field = new GameplayTagField(preferredLabel, fieldInfo.GetCustomAttribute<TagFilterAttribute>()?.Parents);
             field.BindProperty(property.FindPropertyRelative("tagName"));
             return field;
         }
@@ -128,6 +128,6 @@ namespace LazyDude.Tags.EditorTools
     class TagContainerDrawer : PropertyDrawer
     {
         public override VisualElement CreatePropertyGUI(SerializedProperty property)
-            => new TagContainerField(preferredLabel, property.FindPropertyRelative("tags"), fieldInfo.GetCustomAttribute<TagFilterAttribute>()?.Parents) { tooltip = property.tooltip };
+            => new GameplayTagContainerField(preferredLabel, property.FindPropertyRelative("tags"), fieldInfo.GetCustomAttribute<TagFilterAttribute>()?.Parents) { tooltip = property.tooltip };
     }
 }

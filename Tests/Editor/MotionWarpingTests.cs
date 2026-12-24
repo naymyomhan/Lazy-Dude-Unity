@@ -1,0 +1,81 @@
+using LazyDude.Animation;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace LazyDude.Tests
+{
+    public class MotionWarpingTests
+    {
+        // A clip that walks 2 m ahead with a sway and turns 30 degrees, played over a window of 0.5 s.
+        const float Length = 0.5f;
+        static Vector3 Authored(float t) { t /= Length; return new Vector3(0.2f * Mathf.Sin(t * Mathf.PI), 0.1f * t, 2f * t * t); }
+        static float AuthoredYaw(float t) => 30f * t / Length;
+
+        static Pose Play(MotionWarpWindow window, System.Func<float, WarpTarget> target, int steps, bool still = false)
+        {
+            window.time = 0f;
+            window.duration = Length;
+            var pose = new Pose(new Vector3(5f, 1f, 5f), Quaternion.Euler(0f, 40f, 0f));
+            float startYaw = 40f, turned = 0f;
+            for (int i = 0; i < steps; i++)
+            {
+                float from = Length * i / steps, to = Length * (i + 1) / steps, dt = to - from;
+                Vector3 World(Vector3 v) => Quaternion.Euler(0f, startYaw + turned - AuthoredYaw(from), 0f) * v;
+                Vector3 delta = still ? Vector3.zero : World(Authored(to) - Authored(from)), rest = still ? Vector3.zero : World(Authored(Length) - Authored(from));
+                float yaw = AuthoredYaw(to) - AuthoredYaw(from);
+                MotionWarping.Warp(window, target(from), pose, rest, still ? 0f : LazyMath.Flat(Authored(Length)).magnitude, AuthoredYaw(Length) - AuthoredYaw(from), dt / (Length - from), dt, ref delta, ref yaw);
+                turned += yaw;
+                pose = new Pose(pose.position + delta, Quaternion.Euler(0f, startYaw + turned, 0f));
+            }
+            return pose;
+        }
+
+        static WarpTarget At(float x, float y, float z, float yaw) => new WarpTarget { position = new Vector3(x, y, z), rotation = Quaternion.Euler(0f, yaw, 0f) };
+        static float Flat(Vector3 a, Vector3 b) => LazyMath.Flat(a - b).magnitude;
+        static float Yaw(Pose pose) => pose.rotation.eulerAngles.y;
+
+        [Test] public void Arrives_at_the_target_at_any_frame_rate([Values(1, 7, 60)] int steps, [Values] bool still)
+        {
+            var end = Play(new MotionWarpWindow(), _ => At(3f, 9f, 6f, 200f), steps, still);
+            Assert.AreEqual(0f, Flat(end.position, new Vector3(3f, 0f, 6f)), 1e-3f);
+            Assert.AreEqual(0f, Mathf.DeltaAngle(Yaw(end), 200f), 1e-2f);
+        }
+
+        [Test] public void Height_only_when_asked()
+        {
+            var target = At(5f, 3f, 8f, 0f);
+            Assert.AreEqual(1.1f, Play(new MotionWarpWindow(), _ => target, 30, false).position.y, 1e-3f);
+            Assert.AreEqual(3f, Play(new MotionWarpWindow { height = true }, _ => target, 30).position.y, 1e-3f);
+        }
+
+        [Test] public void Follows_a_target_that_moves()
+        {
+            var end = Play(new MotionWarpWindow(), t => At(5f + t * 4f, 0f, 8f, 0f), 120);
+            Assert.AreEqual(0f, Flat(end.position, new Vector3(7f, 0f, 8f)), 0.05f);
+        }
+
+        [Test] public void Faces_the_target_without_going_there()
+        {
+            var target = At(5f, 0f, -20f, 0f);
+            var end = Play(new MotionWarpWindow { translation = false, rotation = WarpRotation.FaceTarget }, _ => target, 60);
+            Assert.AreEqual(0f, Mathf.DeltaAngle(Yaw(end), LazyMath.Yaw(target.position - end.position)), 0.5f);
+        }
+
+        [Test] public void Turns_no_faster_than_the_limit()
+        {
+            var end = Play(new MotionWarpWindow { maxTurnRate = 90f }, _ => At(5f, 0f, 8f, 220f), 60);
+            Assert.AreEqual(45f, Mathf.Abs(Mathf.DeltaAngle(40f, Yaw(end))), 0.1f);
+        }
+
+        [Test] public void Goes_as_far_as_the_limit([Values(1, 60)] int steps, [Values] bool still)
+        {
+            var end = Play(new MotionWarpWindow { maxDistance = 3f }, _ => At(5f, 0f, 25f, 0f), steps, still);
+            Assert.AreEqual(3f, Flat(end.position, new Vector3(5f, 0f, 5f)), 0.1f);   // the clip keeps its sway, which costs a little
+        }
+
+        [Test] public void Keep_leaves_the_turning()
+        {
+            Assert.AreEqual(70f, Yaw(Play(new MotionWarpWindow { rotation = WarpRotation.Keep }, _ => At(5f, 0f, 8f, 200f), 60)), 1e-2f);
+        }
+    }
+}

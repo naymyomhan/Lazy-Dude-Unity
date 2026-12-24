@@ -1,0 +1,75 @@
+using LazyDude.Animation;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace LazyDude.Tests
+{
+    public class LocomotionTests
+    {
+        GameObject body;
+
+        [TearDown] public void Clean() { if (body) Object.DestroyImmediate(body); }
+
+        // Slows down evenly over one second; the feet land at 0.2 (left), 0.5 (right) and 0.8 (left).
+        static ClipInfo Stop(float distance, Foot first = Foot.Left)
+        {
+            var other = first == Foot.Left ? Foot.Right : Foot.Left;
+            var curve = new AnimationCurve();
+            for (int i = 0; i <= 20; i++) { float left = 1f - i / 20f; curve.AddKey(new Keyframe(i / 20f, distance * left * left, -2f * distance * left, -2f * distance * left)); }
+            return new ClipInfo
+            {
+                name = "Stop", length = 1f, kind = ClipKind.Stop, remainingDistance = curve,
+                markers = new[] { new SyncMarker { foot = first, time = 0.2f }, new SyncMarker { foot = other, time = 0.5f }, new SyncMarker { foot = first, time = 0.8f } },
+            };
+        }
+
+        [Test] public void Distance_matching_finds_the_moment_with_that_distance_left()
+        {
+            var clip = Stop(2f);
+            Assert.AreEqual(0.5f, DistanceMatching.MatchDistance(clip, 0f, 0.5f), 0.005f);
+            Assert.AreEqual(1f, DistanceMatching.MatchDistance(clip, 0f, 0f), 0.02f);
+        }
+
+        [Test] public void Distance_matching_never_goes_back()
+        {
+            Assert.AreEqual(0.7f, DistanceMatching.MatchDistance(Stop(2f), 0.7f, 1.5f));
+        }
+
+        [Test] public void Stop_plan_brakes_to_exactly_the_planned_place()
+        {
+            var matching = (body = new GameObject()).AddComponent<DistanceMatching>();
+            var phase = new FootPhase { previous = Foot.Left, next = Foot.Right, between = 0.5f };
+            Assert.IsTrue(matching.TryPlanStop(phase, 3f, 8f, Stop(2f), Stop(2f, Foot.Right), out var plan));
+            Assert.AreEqual(plan.distance, DistanceMatching.StopDistance(3f, plan.deceleration), 1e-4f);
+            Assert.That(plan.deceleration, Is.InRange(matching.stopBrakingMin, matching.stopBrakingMax));
+            // The first clip has 0.845 m left at this foot phase, the other 0.245 m; the natural stop takes 0.56 m.
+            Assert.AreEqual(0.845f, plan.distance, 0.01f);
+        }
+
+        [Test] public void Stop_plan_refuses_impossible_braking()
+        {
+            var matching = (body = new GameObject()).AddComponent<DistanceMatching>();
+            var phase = new FootPhase { previous = Foot.Left, next = Foot.Right, between = 0f };
+            Assert.IsFalse(matching.TryPlanStop(phase, 30f, 8f, Stop(0.5f), Stop(0.5f, Foot.Right), out _));
+        }
+
+        [Test] public void Bone_path_and_root_motion_are_read_between_samples()
+        {
+            var clip = new ClipInfo
+            {
+                length = 1f, rootSampleRate = 2f, rootPositions = new[] { Vector3.zero, Vector3.forward, Vector3.forward * 3f }, rootYaw = new[] { 0f, 90f, 90f },
+                bonePaths = new[] { new BonePath { bone = HumanBodyBones.RightHand, poses = new[] { Pose.identity, new Pose(Vector3.up, Quaternion.identity), new Pose(Vector3.up * 2f, Quaternion.identity) } } },
+            };
+            clip.SampleRoot(0.25f, out var position, out float yaw);
+            Assert.AreEqual(0.5f, position.z, 1e-4f);
+            Assert.AreEqual(45f, yaw, 1e-3f);
+            Assert.AreEqual(1.5f, clip.SampleBone(HumanBodyBones.RightHand, 0.75f).position.y, 1e-4f);
+            Assert.IsFalse(clip.HasPath(HumanBodyBones.LeftHand));
+            // From the middle on the character looks to the right, so the way ahead of the clip lies to its left.
+            clip.RootDelta(0.5f, 1f, out var step, out float turn);
+            Assert.AreEqual(2f, step.magnitude, 1e-3f);
+            Assert.AreEqual(-2f, step.x, 1e-3f);
+            Assert.AreEqual(0f, turn, 1e-3f);
+        }
+    }
+}

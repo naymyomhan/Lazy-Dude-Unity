@@ -5,6 +5,8 @@
         "LazyDude.Core",
         "LazyDude.Tags",
         "LazyDude.Tags.Editor",
+        "LazyDude.Animation",
+        "LazyDude.Animation.Editor",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
