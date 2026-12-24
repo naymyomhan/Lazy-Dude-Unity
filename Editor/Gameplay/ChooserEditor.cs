@@ -111,7 +111,7 @@ namespace LazyDude.Gameplay.EditorTools
                 }
             }
             Button more = null;
-            more = EditorUi.Button("⋮", "Move or remove this condition", () => EditorUi.DropDown(more,
+            more = EditorUi.IconButton("_Menu", "Move or remove this condition", () => EditorUi.DropDown(more,
                 ("Move Left", false, index > 0 ? () => Change(() => Columns.MoveArrayElement(index, index - 1)) : null),
                 ("Move Right", false, index < table.columns.Count - 1 ? () => Change(() => Columns.MoveArrayElement(index, index + 1)) : null),
                 ("Remove", false, () => Change(() => Columns.DeleteArrayElementAtIndex(index)))));
@@ -131,7 +131,7 @@ namespace LazyDude.Gameplay.EditorTools
             line.Add(EditorUi.Box("chooser__result", new PropertyField(data.FindPropertyRelative("result"), "") { tooltip = "What is chosen; another chooser goes on there." }));
             line.Add(EditorUi.Box("chooser__name", new PropertyField(data.FindPropertyRelative("name"), "") { tooltip = "A name that goes with it, for example a section of the montage." }));
             Button more = null;
-            more = EditorUi.Button("⋮", "Move, duplicate or remove this row", () => EditorUi.DropDown(more,
+            more = EditorUi.IconButton("_Menu", "Move, duplicate or remove this row", () => EditorUi.DropDown(more,
                 ("Move Up", false, row > 0 ? () => EachList(l => l.MoveArrayElement(row, row - 1)) : null),
                 ("Move Down", false, row < table.rows.Count - 1 ? () => EachList(l => l.MoveArrayElement(row, row + 1)) : null),
                 ("Duplicate", false, () => EachList(l => l.InsertArrayElementAtIndex(row))),

@@ -17,7 +17,7 @@ namespace LazyDude.Tests
         [Cheat("Test Values", Category = "Tests")] static void Values(float speed, LogType kind = LogType.Warning) => (lastSpeed, lastKind) = (speed, kind);
         [Cheat(Category = "Tests")] static bool TestSwitch { get; set; }
 
-        static CheatCommand Cheat(string name) => Cheats.All.Single(c => c.Name == name);
+        static CheatCommand Cheat(string name) => Cheats.DeclaredIn(typeof(ToolTests)).Single(c => c.Name == name);
 
         // K1
         [Test] public void CheatsTakeValues()
@@ -39,7 +39,8 @@ namespace LazyDude.Tests
             Assert.That((cheat.IsOn, message), Is.EqualTo((true, "Test Switch: on")));
             cheat.TryRun("", out _);
             Assert.That(cheat.IsOn, Is.False);
-            Assert.That(Cheats.Find("tests swi").Single(), Is.SameAs(cheat));
+            Assert.That(Cheats.Find("time spe").Single().Name, Is.EqualTo("World Speed"));
+            Assert.That(Cheats.Find("tests"), Is.Empty, "cheats of tests are not offered");
             int runs = 0;
             var added = Cheats.Add("Tests", "Loose Cheat", () => runs++);
             Cheats.Find("loose").Single().TryRun(null, out _);

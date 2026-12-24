@@ -10,4 +10,5 @@
 - Abilities: attributes, gameplay effects, abilities with tasks, gameplay cues.
 - Debugging: Gameplay Debugger over the game and as a window.
 - Gameplay: messages by tag, chooser tables, surface types; cues can differ by surface.
+- AI: state trees with an editor window, perception, environment queries, smart objects.
 - Tools: Play From Here, cheats, data validation, asset tables.

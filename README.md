@@ -19,6 +19,7 @@ definition needs a reference to the modules it uses, for example `LazyDude.Tags`
 | `LazyDude.Animation` | Montages with notifies, root motion with motion warping, foot-synced locomotion, distance-matched stops and turns, pose inertialization, orientation warping, foot placement |
 | `LazyDude.Gameplay` | Messages by tag, chooser tables (pick an asset by conditions), surface types of colliders and terrain |
 | `LazyDude.Abilities` | Attributes, gameplay effects, abilities, cues: what a character is, what happens to it and what it can do |
+| `LazyDude.AI` | State trees with an editor, perception (sight, hearing, damage, closeness), environment queries, smart objects, path following |
 | `LazyDude.Debugging` | Gameplay Debugger: what every character is doing, over the game (F1) or in a window. Cheats: F4 |
 
 ## Abilities in five steps
@@ -30,6 +31,18 @@ definition needs a reference to the modules it uses, for example `LazyDude.Tags`
 4. Derive a class from `GameplayAbility`, override `OnActivate`, and call `End` when it is over. Tags, cost and
    cooldown are settings of its asset. Start it with `TryActivate` or give it a button and call `PressInput`.
 5. Create a cue library (**Create > LazyDude > Gameplay Cue Library**) for the sounds and visuals of the effects.
+
+## An AI in five steps
+
+1. Add `Perception` to the AI, and `PerceptionTarget` to everybody it should notice.
+2. Implement `IAgent` in the script of the AI: whom it is after, its `PathFollower` and the point it looks at.
+   Implement `IPathMover` in the script that moves the character.
+3. Create a state tree (**Create > LazyDude > State Tree**) and double-click it. A state has conditions (when it is
+   entered), tasks (what it does) and transitions (how it goes on). Write your own by deriving from `StateCondition`
+   and `StateTask`.
+4. Add a `StateTreeRunner` with the tree. In Play Mode the window lights up the active states of the selected AI.
+5. For "which place is best" create an environment query (**Create > LazyDude > Environment Query**); for benches and
+   fires add a `SmartObject`. Both have a ready task: Move and Use Smart Object.
 
 ## Tools for every day
 

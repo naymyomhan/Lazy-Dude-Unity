@@ -1,0 +1,19 @@
+{
+    "name": "LazyDude.AI.Editor",
+    "rootNamespace": "LazyDude",
+    "references": [
+        "LazyDude.Core",
+        "LazyDude.Core.Editor",
+        "LazyDude.Tags",
+        "LazyDude.Tags.Editor",
+        "LazyDude.Gameplay",
+        "LazyDude.Animation",
+        "LazyDude.Abilities",
+        "LazyDude.Debugging",
+        "LazyDude.AI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": true
+}

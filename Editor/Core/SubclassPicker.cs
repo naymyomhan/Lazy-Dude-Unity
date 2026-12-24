@@ -13,7 +13,15 @@ namespace LazyDude.EditorTools
     {
         /// <summary>The classes that fit a field, by name.</summary>
         public static Type[] TypesFor(Type baseType) => TypeCache.GetTypesDerivedFrom(baseType).Append(baseType)
-            .Where(t => !t.IsAbstract && !t.IsGenericType && t.IsSerializable && t.GetConstructor(Type.EmptyTypes) != null).OrderBy(t => t.Name).ToArray();
+            .Where(t => !TestCode.Holds(t.Assembly) && !t.IsAbstract && !t.IsGenericType && t.IsSerializable && t.GetConstructor(Type.EmptyTypes) != null).OrderBy(t => t.Name).ToArray();
+
+        /// <summary>Name of a class for a menu, without the kind that its base class already says: "Wait" for a WaitTask.</summary>
+        public static string NameOf(Type type, Type baseType)
+        {
+            string kind = ObjectNames.NicifyVariableName(baseType.Name).Split(' ')[^1];
+            string name = type.Name.EndsWith(kind) && type.Name.Length > kind.Length ? type.Name.Substring(0, type.Name.Length - kind.Length) : type.Name;
+            return ObjectNames.NicifyVariableName(name);
+        }
 
         /// <inheritdoc/>
         public override VisualElement CreatePropertyGUI(SerializedProperty property)
@@ -40,7 +48,7 @@ namespace LazyDude.EditorTools
                 var types = TypesFor(baseType);
                 if (types.Length == 0) menu.AddDisabledItem(new GUIContent($"No class derives from {baseType.Name} yet"));
                 foreach (var type in types)
-                    menu.AddItem(new GUIContent(ObjectNames.NicifyVariableName(type.Name)), property.managedReferenceValue?.GetType() == type, () => Set(type));
+                    menu.AddItem(new GUIContent(NameOf(type, baseType)), property.managedReferenceValue?.GetType() == type, () => Set(type));
                 menu.DropDown(pick.worldBound);
             };
             root.TrackPropertyValue(property, _ => Rebuild());
@@ -63,7 +71,7 @@ namespace LazyDude.EditorTools
                 body.userData = name + property.managedReferenceId;
                 body.Clear();
                 var type = property.managedReferenceValue?.GetType();
-                pick.text = type == null ? "Choose…" : ObjectNames.NicifyVariableName(type.Name);
+                pick.text = type == null ? "Choose…" : NameOf(type, baseType);
                 pick.EnableInClassList("picker__type--none", type == null);
                 foreach (var child in Children(property)) body.Add(new PropertyField(child));
                 body.style.display = body.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;

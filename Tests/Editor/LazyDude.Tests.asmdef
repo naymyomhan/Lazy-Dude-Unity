@@ -10,6 +10,8 @@
         "LazyDude.Core.Editor",
         "LazyDude.Gameplay",
         "LazyDude.Abilities",
+        "LazyDude.AI",
+        "LazyDude.AI.Editor",
         "LazyDude.Debugging",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"

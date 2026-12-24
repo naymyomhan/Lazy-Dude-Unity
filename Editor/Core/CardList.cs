@@ -48,7 +48,7 @@ namespace LazyDude.EditorTools
                 var content = make == null ? new PropertyField(element, "") : make(element);
                 content.AddToClassList("card__content");
                 Button more = null;
-                more = EditorUi.Button("⋮", "Move, duplicate or remove", () => Menu(index).DropDown(more.worldBound));
+                more = EditorUi.IconButton("_Menu", "Move, duplicate or remove", () => Menu(index).DropDown(more.worldBound));
                 more.AddToClassList("card__more");
                 cards.Add(EditorUi.Box("card", content, more));
             }
@@ -60,7 +60,7 @@ namespace LazyDude.EditorTools
             if (baseType == null) { Change(() => { array.arraySize++; Reset(array.GetArrayElementAtIndex(array.arraySize - 1)); }); return; }
             var menu = new GenericMenu();
             foreach (var type in SubclassPicker.TypesFor(baseType))
-                menu.AddItem(new GUIContent(ObjectNames.NicifyVariableName(type.Name)), false, () => Change(() =>
+                menu.AddItem(new GUIContent(SubclassPicker.NameOf(type, baseType)), false, () => Change(() =>
                 {
                     array.arraySize++;
                     array.GetArrayElementAtIndex(array.arraySize - 1).managedReferenceValue = Activator.CreateInstance(type);

@@ -127,21 +127,23 @@ namespace LazyDude
 
         static List<CheatCommand> Declared()
         {
-            var found = new List<CheatCommand>();
             string home = typeof(CheatAttribute).Assembly.GetName().Name;
-            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            return AppDomain.CurrentDomain.GetAssemblies().Where(a => (a.GetName().Name == home || a.GetReferencedAssemblies().Any(r => r.Name == home)) && !TestCode.Holds(a))
+                .SelectMany(a => a.GetTypes()).SelectMany(DeclaredIn).ToList();
+        }
+
+        /// <summary>The cheats that one class declares.</summary>
+        public static List<CheatCommand> DeclaredIn(Type type)
+        {
+            var found = new List<CheatCommand>();
+            foreach (var member in type.GetMembers(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
             {
-                if (assembly.GetName().Name != home && !assembly.GetReferencedAssemblies().Any(a => a.Name == home)) continue;
-                foreach (var type in assembly.GetTypes())
-                foreach (var member in type.GetMembers(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-                {
-                    if (!(member is MethodInfo) && !(member is PropertyInfo) || member.GetCustomAttribute<CheatAttribute>() is not { } info) continue;
-                    var cheat = new CheatCommand { Name = info.Name ?? Readable(member.Name), Category = info.Category, Description = info.Description, Key = info.Key };
-                    if (member is MethodInfo method) { cheat.method = method; cheat.Parameters = method.GetParameters(); }
-                    else if (member is PropertyInfo { CanRead: true, CanWrite: true } property && property.PropertyType == typeof(bool)) cheat.toggle = property;
-                    else { Debug.LogError($"The cheat {type.Name}.{member.Name} has to be a method or a bool property with get and set."); continue; }
-                    found.Add(cheat);
-                }
+                if (!(member is MethodInfo) && !(member is PropertyInfo) || member.GetCustomAttribute<CheatAttribute>() is not { } info) continue;
+                var cheat = new CheatCommand { Name = info.Name ?? Readable(member.Name), Category = info.Category, Description = info.Description, Key = info.Key };
+                if (member is MethodInfo method) { cheat.method = method; cheat.Parameters = method.GetParameters(); }
+                else if (member is PropertyInfo { CanRead: true, CanWrite: true } property && property.PropertyType == typeof(bool)) cheat.toggle = property;
+                else { Debug.LogError($"The cheat {type.Name}.{member.Name} has to be a method or a bool property with get and set."); continue; }
+                found.Add(cheat);
             }
             return found;
         }
