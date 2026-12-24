@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Threading.Tasks;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -11,6 +12,7 @@ namespace LazyDude.Saving
     /// The game that is being played, and how it gets onto the disk and back. Every <see cref="SavedObject"/> takes part
     /// by itself; the states of scenes that are closed stay in <see cref="Current"/>.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class SaveGame
     {
         static readonly Dictionary<int, Action<SaveData>> upgrades = new Dictionary<int, Action<SaveData>>();

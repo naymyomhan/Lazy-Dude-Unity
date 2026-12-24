@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using LazyDude.EditorTools;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditor.Callbacks;
 using UnityEditor.UIElements;
@@ -14,6 +15,7 @@ namespace LazyDude.Animation.EditorTools
     /// Edits a montage: sections on the left, picture and event tracks in the middle, the section and the selected
     /// event on the right.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public class MontageWindow : EditorWindow
     {
         const string EndOfMontage = "End";

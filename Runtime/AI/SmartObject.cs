@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using LazyDude.Animation;
 using LazyDude.Tags;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -64,6 +65,7 @@ namespace LazyDude.AI
     /// reserved by one user.
     /// </summary>
     [AddComponentMenu("LazyDude/Smart Object")]
+    [NoAutoStaticsCleanup]
     public class SmartObject : MonoBehaviour, IValidated
     {
         /// <summary>An event with the user.</summary>

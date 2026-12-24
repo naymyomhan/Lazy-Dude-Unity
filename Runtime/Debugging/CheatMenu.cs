@@ -1,4 +1,5 @@
 using System.Linq;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Cursor = UnityEngine.Cursor;
@@ -11,6 +12,7 @@ namespace LazyDude.Debugging
     /// development builds.
     /// </summary>
     [AddComponentMenu("")]
+    [NoAutoStaticsCleanup]
     public class CheatMenu : MonoBehaviour
     {
         const string OpenKey = "F4";
@@ -30,11 +32,11 @@ namespace LazyDude.Debugging
         /// <summary>It is on the screen.</summary>
         public bool IsOpen { get; private set; }
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG   // the editor and development builds
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Create()
         {
-            var holder = new GameObject("Cheat Menu") { hideFlags = HideFlags.HideInHierarchy | HideFlags.DontSave };
+            var holder = new GameObject("Cheat Menu") { hideFlags = HideFlags.HideInHierarchy };
             DontDestroyOnLoad(holder);
             Instance = holder.AddComponent<CheatMenu>();
         }

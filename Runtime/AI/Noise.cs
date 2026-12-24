@@ -1,10 +1,12 @@
 using System;
 using LazyDude.Tags;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LazyDude.AI
 {
     /// <summary>A sound that an AI can hear. It has nothing to do with what the player hears.</summary>
+    [NoAutoStaticsCleanup]
     public readonly struct Noise
     {
         /// <summary>Where it comes from.</summary>

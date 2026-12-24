@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LazyDude.Debugging
@@ -91,6 +92,7 @@ namespace LazyDude.Debugging
     /// characters. When the game goes on, everything is as it was.
     /// </summary>
     [DefaultExecutionOrder(32000), AddComponentMenu("")]   // the pose is finished by then
+    [NoAutoStaticsCleanup]
     public class Recorder : MonoBehaviour
     {
         const float SearchTime = 0.25f;
@@ -120,7 +122,7 @@ namespace LazyDude.Debugging
         {
             if (!Instance)
             {
-                var holder = new GameObject("Recorder") { hideFlags = HideFlags.HideInHierarchy | HideFlags.DontSave };
+                var holder = new GameObject("Recorder") { hideFlags = HideFlags.HideInHierarchy };
                 DontDestroyOnLoad(holder);
                 Instance = holder.AddComponent<Recorder>();
                 holder.AddComponent<RecorderGuard>().recorder = Instance;

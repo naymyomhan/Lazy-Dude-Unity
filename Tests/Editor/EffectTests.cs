@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using LazyDude.Abilities;
 using LazyDude.Tags;
 using NUnit.Framework;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
@@ -43,6 +44,7 @@ namespace LazyDude.Tests
     }
 
     /// <summary>Attributes and effects.</summary>
+    [NoAutoStaticsCleanup]
     public class EffectTests
     {
         public static readonly GameplayAttribute Health = GameplayAttribute.Of<TestSet>(nameof(TestSet.health));

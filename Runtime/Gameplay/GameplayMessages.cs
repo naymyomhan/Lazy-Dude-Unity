@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using LazyDude.Tags;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LazyDude.Gameplay
@@ -34,6 +35,7 @@ namespace LazyDude.Gameplay
     /// died; the health bar, the music and the quest each hear it. A listener to <c>Message.Boss</c> also hears
     /// <c>Message.Boss.Died</c>.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class GameplayMessages
     {
         static readonly Dictionary<GameplayTag, List<MessageListener>> channels = new Dictionary<GameplayTag, List<MessageListener>>();

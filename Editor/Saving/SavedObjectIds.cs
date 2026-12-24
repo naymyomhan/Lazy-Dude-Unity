@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using LazyDude.EditorTools;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -67,6 +68,7 @@ namespace LazyDude.Saving.EditorTools
     }
 
     // A copied scene file has the same identities as its original, which no scene by itself can notice.
+    [NoAutoStaticsCleanup]
     class SavedObjectRule : ValidationRule
     {
         static readonly Regex Identity = new Regex(@"^\s*(?:id|value): ([0-9a-f]{32})\s*$", RegexOptions.Multiline);

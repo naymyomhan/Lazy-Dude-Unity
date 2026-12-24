@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditor.Search;
 using UnityEditor.UIElements;
@@ -13,6 +14,7 @@ namespace LazyDude.EditorTools
     /// Shows all assets of one kind as a table, to compare and edit them side by side. The table is that of Unity Search,
     /// which can edit, sort, save layouts and export CSV; this puts in the right columns, which is slow by hand.
     /// </summary>
+    [NoAutoStaticsCleanup]
     class DataTables : EditorWindow
     {
         const int MaxShown = 10;

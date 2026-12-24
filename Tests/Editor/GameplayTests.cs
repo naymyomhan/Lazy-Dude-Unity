@@ -5,12 +5,14 @@ using LazyDude.Abilities;
 using LazyDude.Gameplay;
 using LazyDude.Tags;
 using NUnit.Framework;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.TestTools;
 
 namespace LazyDude.Tests
 {
     /// <summary>Messages, choosers and surfaces.</summary>
+    [NoAutoStaticsCleanup]
     public class GameplayTests
     {
         static readonly GameplayTag Boss = new GameplayTag("Message.Boss"), Died = new GameplayTag("Message.Boss.Died"), Quest = new GameplayTag("Message.Quest");

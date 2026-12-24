@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -16,6 +17,7 @@ namespace LazyDude.EditorTools
     /// references, empty required fields, and everything that a <see cref="ValidationRule"/> or <see cref="IValidated"/>
     /// knows. From the command line: <c>-executeMethod LazyDude.EditorTools.DataValidation.RunFromCommandLine</c>.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class DataValidation
     {
         static readonly Dictionary<Type, bool> hasRequired = new Dictionary<Type, bool>();

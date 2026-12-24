@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LazyDude.Tags
@@ -9,6 +10,7 @@ namespace LazyDude.Tags
     /// A name in levels, such as <c>State.Attacking.Heavy</c>. A tag also counts as each of its parents, so asking for
     /// <c>State.Attacking</c> finds every kind of attack.
     /// </summary>
+    [NoAutoStaticsCleanup]
     [Serializable] public struct GameplayTag : IEquatable<GameplayTag>
     {
         static readonly Regex Valid = new Regex(@"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)*$");

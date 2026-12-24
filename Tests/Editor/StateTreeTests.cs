@@ -4,6 +4,7 @@ using System.Linq;
 using LazyDude.AI;
 using LazyDude.Tags;
 using NUnit.Framework;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LazyDude.Tests
@@ -11,6 +12,7 @@ namespace LazyDude.Tests
     /// <summary>State trees: T1 to T12 of the test table.</summary>
     public class StateTreeTests
     {
+        [NoAutoStaticsCleanup]
         [Serializable] class Flag : StateCondition
         {
             public string flag;
@@ -18,6 +20,7 @@ namespace LazyDude.Tests
             protected override bool Test() => Set.Contains(flag);
         }
 
+        [NoAutoStaticsCleanup]
         [Serializable] class Step : StateTask
         {
             public string label;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -12,6 +13,7 @@ namespace LazyDude.Saving
     /// </summary>
     [DefaultExecutionOrder(1000)]   // its Start comes after those of the others, so a loaded state is not overwritten
     [DisallowMultipleComponent, AddComponentMenu("LazyDude/Saved Object")]
+    [NoAutoStaticsCleanup]
     public class SavedObject : MonoBehaviour
     {
         [SerializeField, HideInInspector] string id = "";

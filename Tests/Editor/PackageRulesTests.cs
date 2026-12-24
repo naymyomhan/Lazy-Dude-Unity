@@ -3,11 +3,13 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor.PackageManager;
 
 namespace LazyDude.Tests
 {
     /// <summary>The package has to work in any project, so its code may not know the one it is developed in.</summary>
+    [NoAutoStaticsCleanup]
     public class PackageRulesTests
     {
         static readonly Regex Namespaces = new Regex(@"^\s*(?:using(?: static)?|namespace)\s+(?:\w+\s*=\s*)?([A-Z]\w*)[\w.<>, ]*;?\s*\{?\s*$", RegexOptions.Multiline);
@@ -41,6 +43,13 @@ namespace LazyDude.Tests
                 .SelectMany(a => a.GetTypes()).Where(t => !t.IsAbstract && (typeof(UnityEngine.MonoBehaviour).IsAssignableFrom(t) || typeof(UnityEngine.ScriptableObject).IsAssignableFrom(t)))
                 .Where(t => !files.Contains(t.Name)).Select(t => t.Name).ToList();
             Assert.That(lost, Is.Empty);
+        }
+
+        // An object that is not saved with its scene also outlives Play Mode, and works on in the next one.
+        [Test] public void ObjectsOfTheGameEndWithPlayMode()
+        {
+            var found = Sources().Where(f => f.Replace('\\', '/').Contains("/Runtime/")).Where(f => Regex.IsMatch(File.ReadAllText(f), @"new GameObject\([^;]*DontSave")).Select(Path.GetFileName).ToList();
+            Assert.That(found, Is.Empty);
         }
 
         [Test] public void TheRuleFindsOffences()

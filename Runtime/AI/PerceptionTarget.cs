@@ -1,11 +1,13 @@
 using System.Collections.Generic;
 using LazyDude.Tags;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LazyDude.AI
 {
     /// <summary>Put it on everything that an AI should be able to notice.</summary>
     [DisallowMultipleComponent, AddComponentMenu("LazyDude/Perception Target")]
+    [NoAutoStaticsCleanup]
     public class PerceptionTarget : MonoBehaviour
     {
         static readonly List<PerceptionTarget> all = new List<PerceptionTarget>();

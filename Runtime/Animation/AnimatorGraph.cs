@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.Animations;
 using UnityEngine.Playables;
@@ -12,6 +13,7 @@ namespace LazyDude.Animation
     /// states and to set layer weights and parameters.</para>
     /// </summary>
     [RequireComponent(typeof(Animator))]
+    [NoAutoStaticsCleanup]
     public class AnimatorGraph : MonoBehaviour
     {
         /// <summary>Something that plays on top of the controller.</summary>

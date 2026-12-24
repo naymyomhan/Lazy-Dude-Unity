@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using LazyDude.EditorTools;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -11,6 +12,7 @@ namespace LazyDude.Debugging.EditorTools
     /// Records the last seconds while the game runs. When the game is paused, a timeline shows what every character did,
     /// and the characters themselves go back to any moment of it.
     /// </summary>
+    [NoAutoStaticsCleanup]
     class RewindWindow : EditorWindow
     {
         const string RecordKey = "LazyDude.Rewind.Record", SecondsKey = "LazyDude.Rewind.Seconds";

@@ -1,6 +1,9 @@
+using Unity.Scripting.LifecycleManagement;
+
 namespace LazyDude.Abilities
 {
     /// <summary>Cheats for testing abilities. They count for every character.</summary>
+    [NoAutoStaticsCleanup]
     public static class AbilityCheats
     {
         /// <summary>Abilities cost nothing.</summary>

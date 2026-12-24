@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LazyDude
@@ -88,6 +89,7 @@ namespace LazyDude
     }
 
     /// <summary>All cheats of the project: those marked with <see cref="CheatAttribute"/> and those added while it runs.</summary>
+    [NoAutoStaticsCleanup]
     public static class Cheats
     {
         static readonly List<CheatCommand> added = new List<CheatCommand>();
@@ -128,7 +130,7 @@ namespace LazyDude
         static List<CheatCommand> Declared()
         {
             string home = typeof(CheatAttribute).Assembly.GetName().Name;
-            return AppDomain.CurrentDomain.GetAssemblies().Where(a => (a.GetName().Name == home || a.GetReferencedAssemblies().Any(r => r.Name == home)) && !TestCode.Holds(a))
+            return UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().Where(a => (a.GetName().Name == home || a.GetReferencedAssemblies().Any(r => r.Name == home)) && !TestCode.Holds(a))
                 .SelectMany(a => a.GetTypes()).SelectMany(DeclaredIn).ToList();
         }
 
@@ -153,6 +155,7 @@ namespace LazyDude
     }
 
     /// <summary>The cheats that every game has.</summary>
+    [NoAutoStaticsCleanup]
     static class TimeCheats
     {
         static TimeScaleSource slow;

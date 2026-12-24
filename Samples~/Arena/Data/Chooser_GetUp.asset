@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5652ca65ac5988f47a3cc3dcf7db2925, type: 3}
+  m_Name: Chooser_GetUp
+  m_EditorClassIdentifier: LazyDude.Gameplay::LazyDude.Gameplay.ChooserTable
+  columns:
+  - rid: 6248638395570717076
+  rows:
+  - result: {fileID: 11400000, guid: cdddfe56c56150f4f8d31e9ef4c839c4, type: 2}
+    name: Front
+  - result: {fileID: 11400000, guid: cdddfe56c56150f4f8d31e9ef4c839c4, type: 2}
+    name: Back
+  references:
+    version: 2
+    RefIds:
+    - rid: 6248638395570717076
+      type: {class: YesNoColumn, ns: LazyDude.Gameplay, asm: LazyDude.Gameplay}
+      data:
+        input: FaceDown
+        cells:
+        - answer: 1
+        - answer: 2

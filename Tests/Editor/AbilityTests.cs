@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using LazyDude.Abilities;
 using LazyDude.Tags;
 using NUnit.Framework;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -26,6 +27,7 @@ namespace LazyDude.Tests
         protected override void OnInputReleased() => log.Add("released");
     }
 
+    [NoAutoStaticsCleanup]
     [Serializable] public class LogCue : CueAction
     {
         public static readonly List<string> Log = new List<string>();
@@ -36,6 +38,7 @@ namespace LazyDude.Tests
     }
 
     /// <summary>Abilities, their tasks and cues.</summary>
+    [NoAutoStaticsCleanup]
     public class AbilityTests
     {
         static readonly GameplayTag Attack = new GameplayTag("Ability.Attack"), Heavy = new GameplayTag("Ability.Attack.Heavy"), Dodge = new GameplayTag("Ability.Dodge");

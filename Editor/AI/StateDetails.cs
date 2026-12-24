@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using LazyDude.EditorTools;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
@@ -10,6 +11,7 @@ using UnityEngine.UIElements;
 namespace LazyDude.AI.EditorTools
 {
     /// <summary>All settings of one state, in the order in which they matter: when it is entered, what it does, how it is left.</summary>
+    [NoAutoStaticsCleanup]
     class StateDetails : VisualElement
     {
         static readonly (TransitionTrigger trigger, string text)[] Triggers =

@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 864b541c2f50dc441ac35438e4ca1957, type: 3}
+  m_Name: Ability_Heal
+  m_EditorClassIdentifier: LazyDude.Samples.Arena::LazyDude.Samples.MontageAbility
+  assetTags:
+    tags:
+    - tagName: Ability.Heal
+  activationTags:
+    all:
+      tags: []
+    any:
+      tags: []
+    none:
+      tags:
+      - tagName: Ability
+  ownedTags:
+    tags:
+    - tagName: Ability.Heal
+  cancelAbilities:
+    tags: []
+  blockAbilities:
+    tags: []
+  triggers:
+    tags: []
+  restartable: 0
+  cost: {fileID: 11400000, guid: a92b405f7d8d3024baefcb1933cb3398, type: 2}
+  costMayOverdraw: 0
+  cooldown: {fileID: 0}
+  montage: {fileID: 11400000, guid: 408a0a8bc3431754da9aabd1d341c6a5, type: 2}
+  combo: []
+  comboTime: 0.6
+  followsStick: 0
+  reach: 0
+  effect: {fileID: 11400000, guid: 679d5c763d2d1cc489bcf2caa4d5dbd3, type: 2}

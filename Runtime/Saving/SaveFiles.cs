@@ -5,6 +5,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LazyDude.Saving
@@ -25,6 +26,7 @@ namespace LazyDude.Saving
     /// complete, and the one before stays as a backup. So a crash or a power cut at any moment costs at most the last
     /// save. Files are written one after the other in the background.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class SaveFiles
     {
         const string Extension = ".save", Backup = ".backup", Unfinished = ".new";
@@ -149,6 +151,7 @@ namespace LazyDude.Saving
         public static void Delete(string slot)
         {
             Finish();
+            if (!Directory.Exists(Folder)) return;   // File.Delete accepts a missing file, but not a missing folder
             string path = PathOf(slot);
             foreach (string file in new[] { path, path + Backup, path + Unfinished }) File.Delete(file);
         }

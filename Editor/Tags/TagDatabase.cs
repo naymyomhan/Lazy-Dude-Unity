@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
 
 namespace LazyDude.Tags.EditorTools
 {
     /// <summary>Every tag the project knows: from tag libraries, from code, and the parents in between.</summary>
+    [NoAutoStaticsCleanup]
     public static class TagDatabase
     {
         /// <summary>A tag in the tree.</summary>

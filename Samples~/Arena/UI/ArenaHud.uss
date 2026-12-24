@@ -1,0 +1,31 @@
+.hud { position: absolute; left: 0; right: 0; top: 0; bottom: 0; color: rgb(228, 222, 208); }
+
+.vitals { position: absolute; left: 48px; top: 40px; }
+.bar { background-color: rgba(12, 11, 10, 0.72); border-width: 1px; border-color: rgba(228, 222, 208, 0.28); margin-bottom: 8px; }
+.bar--health { width: 420px; height: 20px; }
+.bar--stamina { width: 320px; height: 14px; }
+.bar__fill { height: 100%; }
+.bar__fill--loss { position: absolute; left: 0; top: 0; bottom: 0; height: auto; background-color: rgb(196, 148, 62); }
+.bar__fill--health { background-color: rgb(158, 40, 36); }
+.bar__fill--stamina { background-color: rgb(74, 122, 72); }
+
+.key { margin: 0; padding: 2px 9px; font-size: 16px; -unity-font-style: bold; background-color: rgba(12, 11, 10, 0.72); border-width: 1px; border-color: rgba(228, 222, 208, 0.4); border-radius: 4px; }
+.action { margin: 0 26px 0 0; padding: 0 0 0 8px; text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.95); }
+.prompt .action { margin-right: 0; padding-left: 14px; }
+
+.flask { flex-direction: row; align-items: center; margin-top: 4px; font-size: 20px; }
+.flask__count { margin-left: 10px; font-size: 24px; -unity-font-style: bold; color: rgb(232, 178, 84); }
+.flask__name { margin-left: 6px; color: rgba(228, 222, 208, 0.75); }
+
+.score { position: absolute; right: 48px; top: 40px; font-size: 20px; text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.9); }
+
+.notice { position: absolute; left: 0; right: 0; top: 30%; font-size: 44px; letter-spacing: 6px; -unity-text-align: middle-center; opacity: 0; transition: opacity 0.5s; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95); }
+.notice--shown { opacity: 1; }
+
+.prompt { position: absolute; bottom: 150px; left: 50%; translate: -50% 0; flex-direction: row; align-items: center; font-size: 24px; padding: 10px 24px; border-radius: 6px; background-color: rgba(12, 11, 10, 0.78); opacity: 0; transition: opacity 0.2s; }
+.prompt--shown { opacity: 1; }
+
+.help { position: absolute; left: 0; right: 0; bottom: 28px; flex-direction: row; justify-content: center; align-items: center; font-size: 17px; color: rgba(228, 222, 208, 0.9); }
+
+.enemy-bar { position: absolute; width: 120px; height: 9px; translate: -50% -50%; padding: 1px; background-color: rgba(12, 11, 10, 0.75); }
+.enemy-bar__fill { height: 100%; background-color: rgb(158, 40, 36); }

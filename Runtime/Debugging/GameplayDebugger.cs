@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -10,6 +11,7 @@ namespace LazyDude.Debugging
     /// by itself in the editor and in development builds. F1 shows it, F2 goes to the next character, F3 to the next part.
     /// </summary>
     [AddComponentMenu("")]
+    [NoAutoStaticsCleanup]
     public class GameplayDebugger : MonoBehaviour
     {
         const float TextRefresh = 0.1f, SearchRefresh = 1f;
@@ -32,11 +34,11 @@ namespace LazyDude.Debugging
         /// <summary>What it shows; null when nothing was found.</summary>
         public DebugTarget Target { get; private set; }
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG   // the editor and development builds
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Create()
         {
-            var holder = new GameObject("Gameplay Debugger") { hideFlags = HideFlags.HideInHierarchy | HideFlags.DontSave };
+            var holder = new GameObject("Gameplay Debugger") { hideFlags = HideFlags.HideInHierarchy };
             DontDestroyOnLoad(holder);
             Instance = holder.AddComponent<GameplayDebugger>();
         }

@@ -2,12 +2,14 @@ using System.Collections.Generic;
 using System.Linq;
 using LazyDude.EditorTools;
 using NUnit.Framework;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
 
 namespace LazyDude.Tests
 {
     /// <summary>Cheats and Data Validation.</summary>
+    [NoAutoStaticsCleanup]
     public class ToolTests
     {
         const string FolderName = "LazyDudeToolTests", Folder = "Assets" + "/" + FolderName;

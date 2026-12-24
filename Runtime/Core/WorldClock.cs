@@ -1,3 +1,4 @@
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LazyDude
@@ -7,6 +8,7 @@ namespace LazyDude
     /// a cheat do not overwrite each other: do not set it elsewhere.
     /// </summary>
     [DefaultExecutionOrder(-2000), AddComponentMenu("")]
+    [NoAutoStaticsCleanup]
     public class WorldClock : MonoBehaviour
     {
         static WorldClock instance;
@@ -34,7 +36,7 @@ namespace LazyDude
             get
             {
                 if (instance) return instance;
-                var holder = new GameObject("World Clock") { hideFlags = HideFlags.HideInHierarchy | HideFlags.DontSave };
+                var holder = new GameObject("World Clock") { hideFlags = HideFlags.HideInHierarchy };
                 DontDestroyOnLoad(holder);
                 normalStep = Time.fixedDeltaTime;
                 return instance = holder.AddComponent<WorldClock>();

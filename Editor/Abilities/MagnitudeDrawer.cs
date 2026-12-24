@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using LazyDude.EditorTools;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine.UIElements;
@@ -9,6 +10,7 @@ namespace LazyDude.Abilities.EditorTools
 {
     /// <summary>A number of an effect: where it comes from, and only the fields that this needs.</summary>
     [CustomPropertyDrawer(typeof(EffectMagnitude))]
+    [NoAutoStaticsCleanup]
     public class MagnitudeDrawer : PropertyDrawer
     {
         static readonly Dictionary<MagnitudeSource, string[]> Fields = new Dictionary<MagnitudeSource, string[]>

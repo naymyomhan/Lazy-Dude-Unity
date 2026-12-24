@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.Audio;
 using UnityEngine.Pool;
@@ -10,6 +11,7 @@ namespace LazyDude
     /// Plays effects and sounds that start, run and are gone. The objects are kept and used again, so a fight does not
     /// create garbage.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class OneShot
     {
         static readonly Dictionary<ParticleSystem, ObjectPool<ParticleSystem>> effects = new Dictionary<ParticleSystem, ObjectPool<ParticleSystem>>();
@@ -94,7 +96,8 @@ namespace LazyDude
 
         static AudioSource CreateSource()
         {
-            var source = new GameObject("One Shot Sound") { hideFlags = HideFlags.DontSave }.AddComponent<AudioSource>();
+            var source = new GameObject("One Shot Sound").AddComponent<AudioSource>();
+            UnityEngine.Object.DontDestroyOnLoad(source.gameObject);   // a sound goes on while a scene loads
             source.playOnAwake = false;
             source.spatialBlend = 1f;
             source.rolloffMode = AudioRolloffMode.Custom;

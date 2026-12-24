@@ -1,0 +1,24 @@
+{
+    "name": "LazyDude.Samples.Arena",
+    "rootNamespace": "LazyDude.Samples",
+    "references": [
+        "LazyDude.Core",
+        "LazyDude.Tags",
+        "LazyDude.Animation",
+        "LazyDude.Gameplay",
+        "LazyDude.Abilities",
+        "LazyDude.AI",
+        "LazyDude.Saving",
+        "LazyDude.Debugging",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "autoReferenced": true,
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.0.0",
+            "define": "ARENA_INPUT_SYSTEM"
+        }
+    ]
+}

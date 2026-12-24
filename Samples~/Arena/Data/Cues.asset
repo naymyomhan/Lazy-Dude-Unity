@@ -1,0 +1,106 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d4345f725dd0fb34da7f107f4ad69aea, type: 3}
+  m_Name: Cues
+  m_EditorClassIdentifier: LazyDude.Abilities::LazyDude.Abilities.GameplayCueLibrary
+  surfaces: {fileID: 0}
+  entries:
+  - tag:
+      tagName: Cue.Hit
+    surface:
+      tagName: 
+    actions:
+    - rid: 6248638395570717048
+    - rid: 6248638395570717049
+  - tag:
+      tagName: Cue.Swing
+    surface:
+      tagName: 
+    actions:
+    - rid: 6248638395570717050
+  - tag:
+      tagName: Cue.Heal
+    surface:
+      tagName: 
+    actions:
+    - rid: 6248638395570717051
+    - rid: 6248638395570717052
+  - tag:
+      tagName: Cue.Footstep
+    surface:
+      tagName: 
+    actions:
+    - rid: 6248638395570717053
+  references:
+    version: 2
+    RefIds:
+    - rid: 6248638395570717048
+      type: {class: ParticleCue, ns: LazyDude.Abilities, asm: LazyDude.Abilities}
+      data:
+        effect: {fileID: 6150508123397716900, guid: 7aa5162bf7e50ae40bf584dd6610a61e, type: 3}
+        lasting: 0
+        bone: 7
+    - rid: 6248638395570717049
+      type: {class: SoundCue, ns: LazyDude.Abilities, asm: LazyDude.Abilities}
+      data:
+        when: 0
+        sound:
+          clips:
+          - {fileID: 8300000, guid: 7275f2e6a1189534786c091c2fcf49b7, type: 3}
+          - {fileID: 8300000, guid: 376f98ff3da059e4b8f504ea4f3096ea, type: 3}
+          - {fileID: 8300000, guid: 9c101a45cecedfb41920dd117a277244, type: 3}
+          volume: 0.8
+          pitchVariation: 0.06
+          maxDistance: 40
+          output: {fileID: 0}
+    - rid: 6248638395570717050
+      type: {class: SoundCue, ns: LazyDude.Abilities, asm: LazyDude.Abilities}
+      data:
+        when: 0
+        sound:
+          clips:
+          - {fileID: 8300000, guid: 8c88d94d373ec814ba0cbc788c98dad1, type: 3}
+          - {fileID: 8300000, guid: 5770b6e58a9fcf9458e0800b27bb69b4, type: 3}
+          volume: 0.7
+          pitchVariation: 0.08
+          maxDistance: 25
+          output: {fileID: 0}
+    - rid: 6248638395570717051
+      type: {class: ParticleCue, ns: LazyDude.Abilities, asm: LazyDude.Abilities}
+      data:
+        effect: {fileID: 4002651587983602252, guid: e020846a5d458f240824b075110a5d7e, type: 3}
+        lasting: 0
+        bone: 7
+    - rid: 6248638395570717052
+      type: {class: SoundCue, ns: LazyDude.Abilities, asm: LazyDude.Abilities}
+      data:
+        when: 0
+        sound:
+          clips:
+          - {fileID: 8300000, guid: 7ccf48e69a4c1684e944fc4fac59445e, type: 3}
+          volume: 0.5
+          pitchVariation: 0
+          maxDistance: 40
+          output: {fileID: 0}
+    - rid: 6248638395570717053
+      type: {class: SoundCue, ns: LazyDude.Abilities, asm: LazyDude.Abilities}
+      data:
+        when: 0
+        sound:
+          clips:
+          - {fileID: 8300000, guid: 26aaa2a1622b7844f9af985b26a25fa5, type: 3}
+          - {fileID: 8300000, guid: 4cdfda83e2c6ac847b21f3f4a84f36ea, type: 3}
+          - {fileID: 8300000, guid: 2033554b14d7eb84a9e9f1c16009a8fe, type: 3}
+          volume: 0.22
+          pitchVariation: 0.1
+          maxDistance: 18
+          output: {fileID: 0}

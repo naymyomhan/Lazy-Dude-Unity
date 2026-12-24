@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using LazyDude.EditorTools;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine.UIElements;
@@ -64,6 +65,7 @@ namespace LazyDude.Abilities.EditorTools
 
     /// <summary>The common settings of every ability in groups, then those of its own class.</summary>
     [CustomEditor(typeof(GameplayAbility), true), CanEditMultipleObjects]
+    [NoAutoStaticsCleanup]
     class GameplayAbilityEditor : Editor
     {
         static readonly HashSet<string> Common = new HashSet<string>(typeof(GameplayAbility).GetFields().Select(f => f.Name)) { "m_Script" };

@@ -1,11 +1,13 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LazyDude.Tests
 {
     /// <summary>A Humanoid of bare bones, 1.7 m tall, in a T-pose; and the calls that Unity makes only while it plays.</summary>
+    [NoAutoStaticsCleanup]
     static class TestHuman
     {
         const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;

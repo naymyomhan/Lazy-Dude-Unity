@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using LazyDude.EditorTools;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -8,6 +9,7 @@ using UnityEngine.UIElements;
 namespace LazyDude.Animation.EditorTools
 {
     /// <summary>Playback bar of a clip window: jump, step by frame, play, loop, speed and the clock.</summary>
+    [NoAutoStaticsCleanup]
     public class PreviewTransport : VisualElement
     {
         static readonly List<float> Speeds = new List<float> { 0.1f, 0.25f, 0.5f, 1f };

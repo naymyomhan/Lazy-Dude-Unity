@@ -245,6 +245,12 @@ namespace LazyDude.Tests
             Assert.Throws<ArgumentException>(() => SaveFiles.Exists("../b"));
         }
 
+        [Test] public void Before_the_first_save_there_is_nothing_to_delete()
+        {
+            Assert.IsFalse(Directory.Exists(folder));
+            Assert.DoesNotThrow(() => SaveFiles.Delete("a"));
+        }
+
         [Test] public void Gone_and_forgotten()
         {
             SaveGame.Current.SetGone("chest", true);

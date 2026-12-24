@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
 
 namespace LazyDude.Animation.EditorTools
 {
     /// <summary>The kinds of notify that exist in the project, with how they look.</summary>
+    [NoAutoStaticsCleanup]
     static class NotifyTypes
     {
         public class Kind

@@ -1,11 +1,13 @@
 using System.Collections.Generic;
 using System.Linq;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
 
 namespace LazyDude.Animation.EditorTools
 {
     /// <summary>Gives a Humanoid the bodies, colliders and joints of a <see cref="Ragdoll"/>.</summary>
+    [NoAutoStaticsCleanup]
     public static class RagdollBuilder
     {
         enum Shape { Box, Ball, Limb }
