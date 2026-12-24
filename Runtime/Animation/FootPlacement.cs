@@ -21,8 +21,11 @@ namespace LazyDude.Animation
         /// <summary>Off in the air and during montages; the feet then ease back to the clip.</summary>
         public bool PlaceFeet { get; set; } = true;
 
+        ActorClock clock;
+
         void Awake()
         {
+            clock = ActorClock.Of(this);
             animator = GetComponent<Animator>();
             if (!character) character = transform;
         }
@@ -58,7 +61,7 @@ namespace LazyDude.Animation
                 if (Physics.Raycast(origin, Vector3.down, out var hit, 2f * maxFootOffset + 0.1f, ground, QueryTriggerInteraction.Ignore))
                     wanted = hit.point.y - level;
             }
-            return LazyMath.InterpTo(offset, wanted, Time.deltaTime, footOffsetSpeed);
+            return LazyMath.InterpTo(offset, wanted, clock.Delta(), footOffsetSpeed);
         }
     }
 }

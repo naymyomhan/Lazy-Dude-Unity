@@ -125,25 +125,22 @@ namespace LazyDude.Animation
     [Serializable, AnimNotifyInfo("Sound", Track = "Sound", Color = "#5678A0", Description = "Plays one of the clips, chosen at random.")]
     public class SoundNotify : AnimNotify
     {
-        /// <summary>One of these is played.</summary>
-        public AudioClip[] clips = Array.Empty<AudioClip>();
-        /// <summary>Loudness.</summary>
-        [Range(0f, 1f)] public float volume = 1f;
+        /// <summary>What is played.</summary>
+        public OneShotSound sound = new OneShotSound();
 
         /// <inheritdoc/>
-        public override string Label => clips.Length > 0 && clips[0] ? clips[0].name : null;
+        public override string Label => sound.clips.Length > 0 && sound.clips[0] ? sound.clips[0].name : null;
         /// <inheritdoc/>
-        public override string Problem => clips.Length == 0 || Array.Exists(clips, c => !c) ? "Add an audio clip." : null;
+        public override string Problem => sound.clips.Length == 0 || Array.Exists(sound.clips, c => !c) ? "Add an audio clip." : null;
         /// <inheritdoc/>
-        public override void OnNotify(in NotifyContext context)
-            => AudioSource.PlayClipAtPoint(clips[UnityEngine.Random.Range(0, clips.Length)], context.Owner.transform.position, volume);
+        public override void OnNotify(in NotifyContext context) => sound.Play(context.Owner.transform.position);
     }
 
     /// <summary>Spawns a particle effect at a bone.</summary>
     [Serializable, AnimNotifyInfo("Effect", Track = "Effects", Color = "#A0567E", Description = "Spawns a particle effect at a bone.")]
     public class EffectNotify : AnimNotify
     {
-        /// <summary>The effect; it is destroyed once it has played.</summary>
+        /// <summary>The effect; it is taken away once it has played.</summary>
         public ParticleSystem effect;
         /// <summary>Where it starts.</summary>
         public HumanBodyBones bone = HumanBodyBones.Hips;
@@ -162,10 +159,7 @@ namespace LazyDude.Animation
             var root = context.Player.AnimatedRoot;
             var place = context.Player.Animator.isHuman ? context.Player.Animator.GetBoneTransform(bone) : root;
             if (!place) place = root;
-            var spawned = UnityEngine.Object.Instantiate(effect, place.position + root.rotation * offset, root.rotation, attached ? place : null);
-            var main = spawned.main;
-            main.stopAction = ParticleSystemStopAction.Destroy;
-            spawned.Play();
+            OneShot.Play(effect, place.position + root.rotation * offset, root.rotation, attached ? place : null);
         }
     }
 }

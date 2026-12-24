@@ -130,4 +130,27 @@ namespace LazyDude.Tags.EditorTools
         public override VisualElement CreatePropertyGUI(SerializedProperty property)
             => new GameplayTagContainerField(preferredLabel, property.FindPropertyRelative("tags"), fieldInfo.GetCustomAttribute<TagFilterAttribute>()?.Parents) { tooltip = property.tooltip };
     }
+
+    /// <summary>A condition as one readable line that unfolds to its three lists.</summary>
+    [CustomPropertyDrawer(typeof(GameplayTagQuery))]
+    class TagQueryDrawer : PropertyDrawer
+    {
+        public override VisualElement CreatePropertyGUI(SerializedProperty property)
+        {
+            property = property.Copy();
+            string label = preferredLabel;
+            var foldout = new Foldout { tooltip = property.tooltip };
+            foreach (var (name, text) in new[] { ("all", "All of"), ("any", "Any of"), ("none", "None of") }) foldout.Add(new PropertyField(property.FindPropertyRelative(name), text));
+            foldout.TrackPropertyValue(property, _ => Refresh());
+            Refresh();
+            foldout.value = !((GameplayTagQuery)property.boxedValue).IsEmpty;
+            return foldout;
+
+            void Refresh()
+            {
+                var query = (GameplayTagQuery)property.boxedValue;
+                foldout.text = $"{label}: {(query.IsEmpty ? "always" : query.ToString())}";
+            }
+        }
+    }
 }

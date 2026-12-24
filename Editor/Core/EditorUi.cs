@@ -82,6 +82,20 @@ namespace LazyDude.EditorTools
             return field;
         }
 
+        /// <summary>The field of a property, found by name.</summary>
+        public static PropertyField Field(SerializedObject from, string name, string label = null) => new PropertyField(from.FindProperty(name), label) { name = name };
+
+        /// <summary>Shows an element only while something is so.</summary>
+        public static void Show(VisualElement element, bool visible) => element.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+
+        /// <summary>A framed group of an Inspector: a title and its fields.</summary>
+        public static VisualElement Section(string title, params VisualElement[] children)
+        {
+            var section = Box("section", Text(title, "section__title"));
+            foreach (var child in children) section.Add(child);
+            return section;
+        }
+
         /// <summary>Whole line that opens or shows an asset.</summary>
         public static Button AssetLink(string path)
         {

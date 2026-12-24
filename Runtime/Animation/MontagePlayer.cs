@@ -67,7 +67,7 @@ namespace LazyDude.Animation
     /// Starting a montage interrupts the one that is playing. The character's code calls <see cref="Tick"/> once per
     /// frame before the Animator updates.
     /// </summary>
-    public class MontagePlayer : MonoBehaviour
+    public partial class MontagePlayer : MonoBehaviour
     {
         [SerializeField] AnimatorGraph graph;
         [Tooltip("Gives clips their root motion.")]

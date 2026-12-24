@@ -29,8 +29,11 @@ namespace LazyDude.Animation
         float requested, decay;
         bool hasHistory, needsRawSpeed, active;
 
+        ActorClock clock;
+
         void Awake()
         {
+            clock = ActorClock.Of(this);
             if (!hips) hips = GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Hips);
             var transforms = hips.GetComponentsInChildren<Transform>();
             bones = new Bone[transforms.Length];
@@ -44,7 +47,7 @@ namespace LazyDude.Animation
 
         void LateUpdate()
         {
-            float dt = Time.deltaTime;
+            float dt = clock.Delta();
             if (dt <= 0f) return;
 
             bool start = requested > 0f && hasHistory;

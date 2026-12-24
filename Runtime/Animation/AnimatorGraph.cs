@@ -74,7 +74,13 @@ namespace LazyDude.Animation
             }
         }
 
-        void Awake() => Build();
+        void Awake()
+        {
+            Build();
+            var clock = ActorClock.Of(this);
+            if (clock) clock.ScaleChanged += scale => { if (graph.IsValid()) mixer.SetSpeed(scale); };
+        }
+
         void OnDestroy() { if (graph.IsValid()) graph.Destroy(); }
 
         // Other components may ask before this one's Awake.

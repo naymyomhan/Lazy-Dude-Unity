@@ -104,7 +104,13 @@ namespace LazyDude.Animation
         /// <summary>A target by name.</summary>
         public bool TryGetTarget(string name, out WarpTarget target) => targets.TryGetValue(name, out target);
 
-        void Awake() => receiver = GetComponentInParent<IRootMotionReceiver>();
+        ActorClock clock;
+
+        void Awake()
+        {
+            receiver = GetComponentInParent<IRootMotionReceiver>();
+            clock = ActorClock.Of(this);
+        }
 
         // Implementing this also stops the Animator from moving the object itself.
         void OnAnimatorMove()
@@ -120,7 +126,7 @@ namespace LazyDude.Animation
                 if (span.Clip == null || span.To <= span.From) continue;
                 moved = true;
                 var pose = new Pose(start.position + step, Quaternion.Euler(0f, turn, 0f) * start.rotation);
-                if (Step(span, pose, targets, Time.deltaTime, out var delta, out float yawDelta) is { } window)
+                if (Step(span, pose, targets, clock.Delta(), out var delta, out float yawDelta) is { } window)
                 {
                     IsWarping = true;
                     withHeight |= window.height;
@@ -128,7 +134,7 @@ namespace LazyDude.Animation
                 step += delta;
                 turn += yawDelta;
             }
-            if (moved) receiver.ApplyRootMotion(step, turn, Time.deltaTime, withHeight);
+            if (moved) receiver.ApplyRootMotion(step, turn, clock.Delta(), withHeight);
         }
 
         /// <summary>The movement of a stretch of a section, bent by its warp window if that has a target.</summary>

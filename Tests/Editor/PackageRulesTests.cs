@@ -33,6 +33,16 @@ namespace LazyDude.Tests
             Assert.That(found, Is.Empty);
         }
 
+        // Unity finds the script of a component or asset by its file name; otherwise saved data loses its class.
+        [Test] public void SavedClassesHaveAFileOfTheirOwn()
+        {
+            var files = new HashSet<string>(Sources().Select(Path.GetFileNameWithoutExtension));
+            var lost = System.AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name.StartsWith("LazyDude") && !a.GetName().Name.Contains("Editor") && a != GetType().Assembly)
+                .SelectMany(a => a.GetTypes()).Where(t => !t.IsAbstract && (typeof(UnityEngine.MonoBehaviour).IsAssignableFrom(t) || typeof(UnityEngine.ScriptableObject).IsAssignableFrom(t)))
+                .Where(t => !files.Contains(t.Name)).Select(t => t.Name).ToList();
+            Assert.That(lost, Is.Empty);
+        }
+
         [Test] public void TheRuleFindsOffences()
         {
             Assert.That(Offences("using MyGame;\nclass A {}"), Is.Not.Empty);

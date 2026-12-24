@@ -47,3 +47,38 @@
 .tag-field__button { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin: 0; -unity-text-align: middle-left; overflow: hidden; text-overflow: ellipsis; }
 .tag-field__button--unknown { color: rgb(240, 160, 70); }
 .tag-field__button--none { opacity: 0.6; }
+
+/* Inspectors */
+.section { margin: 6px 0 0 0; padding: 4px 6px 6px 6px; border-width: 1px; border-radius: 4px; border-color: rgba(0, 0, 0, 0.25); background-color: rgba(128, 128, 128, 0.06); }
+.section__title { -unity-font-style: bold; margin: 0 0 4px 0; }
+.summary { flex-direction: row; margin: 6px 0 0 0; padding: 6px 8px; border-radius: 4px; border-left-width: 3px; }
+.lazy-dark .summary { background-color: rgba(82, 130, 180, 0.16); border-left-color: rgb(94, 150, 206); }
+.lazy-light .summary { background-color: rgba(60, 120, 180, 0.12); border-left-color: rgb(50, 110, 170); }
+.summary > Label { white-space: normal; flex-shrink: 1; }
+.summary--problem { border-left-color: rgb(214, 136, 46); background-color: rgba(214, 136, 46, 0.14); }
+
+/* Choosing a class */
+.picker { margin: 1px 0; }
+.picker__head { flex-direction: row; align-items: center; }
+.picker__label { min-width: 120px; margin-left: 3px; }
+.picker__type { flex-grow: 1; -unity-text-align: middle-left; }
+.picker__type--none { opacity: 0.6; }
+.picker__body { margin: 2px 0 4px 6px; padding-left: 8px; border-left-width: 2px; border-left-color: rgba(128, 128, 128, 0.35); }
+
+/* Cards */
+.cards { margin: 2px 0; }
+.cards__add { align-self: flex-start; margin: 3px 0 2px 0; padding: 1px 10px; border-radius: 9px; }
+.card { flex-direction: row; margin: 2px 0; padding: 4px 2px 4px 6px; border-width: 1px; border-radius: 4px; border-color: rgba(0, 0, 0, 0.25); }
+.lazy-dark .card { background-color: rgba(255, 255, 255, 0.035); }
+.lazy-light .card { background-color: rgba(255, 255, 255, 0.35); }
+.card__content { flex-grow: 1; flex-shrink: 1; flex-basis: 0; }
+.card__more { width: 20px; height: 20px; margin: 0 0 0 2px; padding: 0; font-size: 16px; -unity-font-style: bold; border-width: 0; background-color: rgba(0, 0, 0, 0); opacity: 0.6; }
+.card__more:hover { opacity: 1; background-color: rgba(128, 128, 128, 0.25); }
+.cards__label { margin: 4px 0 0 3px; opacity: 0.8; }
+
+/* Numbers of effects */
+.magnitude__head { flex-direction: row; }
+.magnitude__source { flex-grow: 1; flex-shrink: 1; }
+.magnitude__value { width: 70px; flex-shrink: 0; }
+.magnitude__value > FloatField > Label { display: none; }
+.magnitude__more { margin-left: 15px; }
