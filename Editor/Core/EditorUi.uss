@@ -1,0 +1,49 @@
+/* Panes */
+.tool__pane { flex-grow: 1; min-width: 200px; padding: 6px; }
+.tool__side { min-width: 230px; padding: 2px 8px 8px 8px; }
+.tool__heading { -unity-font-style: bold; margin: 8px 0 5px 0; padding: 3px 6px; border-radius: 3px; background-color: rgba(0, 0, 0, 0.2); }
+.tool__hint { white-space: normal; opacity: 0.65; margin: 2px 6px; }
+.tool__empty { flex-grow: 1; align-items: center; justify-content: center; padding: 16px; }
+.tool__empty > .tool__hint { -unity-text-align: middle-center; margin-bottom: 8px; }
+.tool__row { flex-direction: row; }
+.tool__row > Button { flex-grow: 1; flex-basis: 0; }
+.tool__grow { flex-grow: 1; }
+.tool__list { flex-grow: 1; margin: 2px 0 6px 0; border-width: 1px; border-color: rgba(0, 0, 0, 0.3); border-radius: 3px; background-color: rgba(0, 0, 0, 0.12); }
+
+/* Rows */
+.tool__list-item { flex-direction: row; align-items: center; padding: 0 6px; }
+.tool__list-item > #name { flex-grow: 1; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+.tool__list-item > #detail { opacity: 0.6; font-size: 11px; }
+.tool__icon-button { width: 24px; height: 20px; margin: 0; padding: 0; align-items: center; justify-content: center; }
+.tool__icon-button > Image { width: 14px; height: 14px; }
+.tool__link { flex-direction: row; align-items: center; -unity-text-align: middle-left; background-color: rgba(0, 0, 0, 0); border-width: 0; padding: 2px 4px; margin: 0; }
+.tool__link:hover { background-color: rgba(128, 128, 128, 0.2); }
+.tool__link > Image { width: 16px; height: 16px; margin-right: 5px; flex-shrink: 0; }
+.tool__link > Label { overflow: hidden; text-overflow: ellipsis; }
+
+/* Chips */
+.chips { flex-direction: row; flex-wrap: wrap; align-items: center; min-height: 20px; }
+.chip { flex-direction: row; align-items: center; height: 18px; margin: 1px 4px 1px 0; padding: 0 3px 0 7px; border-radius: 9px; font-size: 11px; }
+.lazy-dark .chip { background-color: rgb(52, 82, 112); color: rgb(225, 235, 245); }
+.lazy-light .chip { background-color: rgb(196, 216, 236); color: rgb(20, 40, 60); }
+.chip > Label { padding: 0; margin: 0; }
+.chip--unknown { background-color: rgb(140, 84, 30); color: rgb(255, 240, 220); }
+.chip--plain { padding-right: 7px; }
+.chip__remove { width: 14px; height: 14px; margin: 0 0 0 3px; padding: 0; font-size: 10px; border-width: 0; border-radius: 7px; background-color: rgba(0, 0, 0, 0); }
+.chip__remove:hover { background-color: rgba(0, 0, 0, 0.35); }
+.chip__add { height: 18px; margin: 1px 0; padding: 0 7px; border-radius: 9px; font-size: 11px; }
+
+/* Tag tree */
+.tag-tree { flex-grow: 1; }
+.tag-tree ToolbarSearchField { width: auto; margin: 2px 2px 4px 2px; }
+.tag-tree__row { flex-direction: row; align-items: center; height: 100%; }
+.tag-tree__row > Toggle { margin: 0 4px 0 0; }
+.tag-tree__name { flex-shrink: 0; }
+.tag-tree__name--implied { opacity: 0.55; }
+.tag-tree__comment { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.5; font-size: 11px; }
+.tag-picker { flex-grow: 1; padding: 3px; border-width: 1px; border-color: rgba(0, 0, 0, 0.5); }
+.tag-picker__add { flex-direction: row; margin-top: 3px; }
+.tag-picker__add > TextField { flex-grow: 1; flex-basis: 0; }
+.tag-field__button { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin: 0; -unity-text-align: middle-left; overflow: hidden; text-overflow: ellipsis; }
+.tag-field__button--unknown { color: rgb(240, 160, 70); }
+.tag-field__button--none { opacity: 0.6; }
