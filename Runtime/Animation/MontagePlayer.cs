@@ -19,6 +19,7 @@ namespace LazyDude.Animation
         internal readonly List<OpenWindow> openWindows = new List<OpenWindow>();
         internal readonly List<MontageSpan> spans = new List<MontageSpan>();
         internal string nextOverride;
+        internal Func<float, float> step;   // a paired animation keeps several characters in step
 
         /// <summary>The montage.</summary>
         public MontageAsset Montage { get; internal set; }
@@ -200,6 +201,7 @@ namespace LazyDude.Animation
         void Advance(MontagePlayback playback, float dt)
         {
             playback.spans.Clear();
+            if (playback.step != null) dt = playback.step(dt);
             float left = dt;
             while (playback.IsPlaying)
             {

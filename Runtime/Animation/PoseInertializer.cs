@@ -9,7 +9,7 @@ namespace LazyDude.Animation
     /// </summary>
     [DefaultExecutionOrder(-40)]   // after the other pose corrections, before weapons read the hand position
     [RequireComponent(typeof(Animator))]
-    public class PoseInertializer : MonoBehaviour
+    public class PoseInertializer : MonoBehaviour, IPoseModifier
     {
         [Tooltip("Degrees per second a bone may carry over into the new pose.")]
         [SerializeField] float maxCarriedSpeed = 2000f;

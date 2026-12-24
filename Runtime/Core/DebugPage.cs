@@ -46,6 +46,8 @@ namespace LazyDude
             public float Fill;
             /// <summary>Colour of the value or the bar.</summary>
             public Color Color;
+            /// <summary>Game time of something that happened; null for a state.</summary>
+            public float? Happened;
         }
 
         /// <summary>A shape in the world.</summary>
@@ -91,6 +93,9 @@ namespace LazyDude
         public void Group(string text) => group = text;
         /// <summary>A name and a value.</summary>
         public void Row(string name, object value, Color? color = null) => Write(new Line { Kind = LineKind.Row, Name = name, Value = Text(value), Color = color ?? Plain });
+        /// <summary>Something that happened at a game time.</summary>
+        public void Event(float time, string text, Color? color = null)
+            => Write(new Line { Kind = LineKind.Row, Name = $"{Time.time - time:0.0} s ago", Value = text, Color = color ?? Plain, Happened = time });
         /// <summary>A value out of a largest one.</summary>
         public void Bar(string name, float value, float max, Color? color = null)
             => Write(new Line { Kind = LineKind.Bar, Name = name, Value = $"{value:0.#} / {max:0.#}", Fill = max > 0f ? Mathf.Clamp01(value / max) : 0f, Color = color ?? Good });
@@ -154,6 +159,6 @@ namespace LazyDude
         }
 
         /// <summary>Writes the entries, latest last.</summary>
-        public void Describe(DebugPage page) { foreach (var (time, text, color) in entries) page.Row($"{Time.time - time:0.0} s ago", text, color); }
+        public void Describe(DebugPage page) { foreach (var (time, text, color) in entries) page.Event(time, text, color); }
     }
 }

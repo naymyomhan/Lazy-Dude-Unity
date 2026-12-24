@@ -102,7 +102,10 @@ namespace LazyDude.Debugging.EditorTools
             if (page.Shapes.Count > 0) SceneView.RepaintAll();
         }
 
-        void DrawInScene(SceneView scene)
+        void DrawInScene(SceneView scene) => DrawShapes(page);
+
+        /// <summary>Draws the shapes of a page into the Scene view.</summary>
+        internal static void DrawShapes(DebugPage page)
         {
             foreach (var shape in page.Shapes)
             {

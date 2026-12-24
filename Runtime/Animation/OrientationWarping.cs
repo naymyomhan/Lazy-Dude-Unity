@@ -9,7 +9,7 @@ namespace LazyDude.Animation
     /// </summary>
     [DefaultExecutionOrder(-50)]   // before the inertializer, and before weapons read the hand position
     [RequireComponent(typeof(Animator))]
-    public class OrientationWarping : MonoBehaviour
+    public class OrientationWarping : MonoBehaviour, IPoseModifier
     {
         [Tooltip("Spine bones that share turning the upper body back.")]
         [SerializeField] Transform[] spine = Array.Empty<Transform>();

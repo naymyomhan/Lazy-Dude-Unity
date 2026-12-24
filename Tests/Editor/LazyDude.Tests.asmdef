@@ -13,6 +13,9 @@
         "LazyDude.AI",
         "LazyDude.AI.Editor",
         "LazyDude.Debugging",
+        "LazyDude.Debugging.Editor",
+        "LazyDude.Saving",
+        "LazyDude.Saving.Editor",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

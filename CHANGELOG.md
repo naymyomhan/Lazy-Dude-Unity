@@ -12,3 +12,6 @@
 - Gameplay: messages by tag, chooser tables, surface types; cues can differ by surface.
 - AI: state trees with an editor window, perception, environment queries, smart objects.
 - Tools: Play From Here, cheats, data validation, asset tables.
+- Animation: paired animations, look at, hit reactions, ragdolls with a builder.
+- Debugging: Rewind, which records the last seconds and shows them again on the characters.
+- Saving: save games with slots, saved objects, upgrades and a window.

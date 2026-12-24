@@ -16,31 +16,6 @@
 .transport__space { flex-grow: 1; }
 .transport__add { height: 20px; border-width: 1px; border-radius: 3px; margin-right: 3px; }
 
-/* Timeline: names on the left (120px), time on the right */
-.timeline { flex-grow: 1; overflow: hidden; }
-.timeline__ruler { height: 24px; margin-left: 120px; margin-right: 10px; flex-shrink: 0; }
-.timeline__tracks { flex-grow: 1; }
-.timeline__overlay { position: absolute; left: 120px; right: 10px; top: 0; bottom: 0; }
-.timeline__track { flex-direction: row; padding: 2px 10px 2px 0; border-top-width: 1px; border-top-color: rgba(128, 128, 128, 0.2); }
-.timeline__track-name { width: 120px; padding-left: 10px; padding-top: 3px; flex-shrink: 0; -unity-font-style: bold; font-size: 11px; opacity: 0.8; }
-.timeline__lane { flex-grow: 1; overflow: hidden; }
-.timeline__lane:hover { background-color: rgba(128, 128, 128, 0.07); }
-.timeline__playhead { position: absolute; top: 0; bottom: 0; width: 1px; background-color: rgb(235, 90, 70); }
-.timeline__playhead-head { position: absolute; top: 0; left: -4px; width: 9px; height: 9px; border-bottom-left-radius: 5px; border-bottom-right-radius: 5px; background-color: rgb(235, 90, 70); }
-.timeline__readout { position: absolute; bottom: 4px; padding: 2px 6px; border-radius: 3px; font-size: 11px; color: rgb(255, 255, 255); background-color: rgba(20, 20, 20, 0.9); }
-.timeline__bar { position: absolute; height: 18px; border-width: 1px; border-color: rgba(0, 0, 0, 0.5); border-radius: 3px; }
-.timeline__bar:hover { border-color: rgba(255, 255, 255, 0.55); }
-.timeline__bar--point { width: 9px; }
-.timeline__bar--selected, .timeline__bar--selected:hover { border-color: rgb(255, 210, 90); border-width: 2px; }
-.timeline__label { position: absolute; left: 12px; top: 1px; font-size: 11px; white-space: nowrap; }
-.timeline__bar--window > .timeline__label { left: 6px; color: rgb(255, 255, 255); }
-.timeline__bar--late > .timeline__label { left: auto; right: 12px; }
-.timeline__edge { position: absolute; top: 0; bottom: 0; width: 7px; cursor: resize-horizontal; }
-.timeline__edge--left { left: 0; }
-.timeline__edge--right { right: 0; }
-
-.timeline__track--hint > .timeline__track-name { opacity: 0.45; -unity-font-style: normal; }
-
 /* Frame of the animation windows */
 .anim__list { min-width: 170px; padding: 6px; background-color: var(--unity-colors-window-background); }
 .anim__main { min-width: 340px; }

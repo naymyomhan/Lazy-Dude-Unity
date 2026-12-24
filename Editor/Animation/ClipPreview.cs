@@ -14,24 +14,18 @@ namespace LazyDude.Animation.EditorTools
     /// Shows a character playing a clip, with its root motion, outside the scene. Drag to orbit, middle-drag to pan,
     /// scroll to zoom.
     /// </summary>
-    public class ClipPreview : VisualElement, IDisposable
+    public class ClipPreview : PreviewStage, IDisposable
     {
         const float SamplesPerSecond = 240f;   // a fast swing turns a lot in one frame
         const float WarpStep = 1f / 60f, TargetRadius = 0.35f;
-        static readonly Color GroundColor = new Color(1f, 1f, 1f, 0.12f), WayColor = new Color(0.75f, 0.75f, 0.8f, 0.8f), WarpColor = new Color(0.66f, 0.5f, 1f, 1f), TraceColor = new Color(0.95f, 0.3f, 0.25f, 0.9f);
-        static readonly Vector2 StartOrbit = new Vector2(145f, 12f);
-        const float StartDistance = 4f;
+        static readonly Color WayColor = new Color(0.75f, 0.75f, 0.8f, 0.8f), WarpColor = new Color(0.66f, 0.5f, 1f, 1f), TraceColor = new Color(0.95f, 0.3f, 0.25f, 0.9f);
 
-        PreviewRenderUtility scene;
         PlayableGraph graph;
         AnimationPlayableOutput output;
         AnimationClipPlayable playable;
         GameObject character, weapon;
         Animator animator;
         ClipInfo info;
-        Vector2 orbit = StartOrbit;
-        Vector3 pan;
-        float distance = StartDistance;
         bool showPaths = true;
         readonly List<Vector3[]> bladePaths = new List<Vector3[]>();
         GameObject weaponPrefab, prefabToRestore;
@@ -56,29 +50,20 @@ namespace LazyDude.Animation.EditorTools
         /// <summary>An empty picture.</summary>
         public ClipPreview()
         {
-            AddToClassList("clip-preview");
-            var view = new IMGUIContainer(Draw);
-            view.AddToClassList("clip-preview__view");
-            Add(view);
-            var bar = new VisualElement { pickingMode = PickingMode.Ignore };
-            bar.AddToClassList("clip-preview__bar");
             pathToggle = new Toggle { text = "Sweep Path", value = showPaths };
-            pathToggle.RegisterValueChangedCallback(e => { showPaths = e.newValue; view.MarkDirtyRepaint(); });
+            pathToggle.RegisterValueChangedCallback(e => { showPaths = e.newValue; Refresh(); });
             warpToggle = new Toggle { text = "Warp to Target", value = showWarp, tooltip = "Plays the section with a target for its Motion Warping windows. Drag the target over the ground." };
             warpToggle.RegisterValueChangedCallback(e => ShowWarp(e.newValue));
             warpToggle.style.display = DisplayStyle.None;
-            bar.Add(warpToggle);
-            bar.Add(pathToggle);
-            bar.Add(new Button(ResetView) { text = "Reset View", tooltip = "Drag: orbit. Middle-drag: pan. Wheel: zoom.", focusable = false });
-            Add(bar);
+            Bar.Insert(0, warpToggle);
+            Bar.Insert(1, pathToggle);
+            LooksAt = () => animator.transform.position + Vector3.up * 0.95f;
+            Overlay = DrawPaths;
+            CanGrab = mouse => TargetAt(mouse) != null;
+            Grab = mouse => draggedTarget = TargetAt(mouse);
+            Drag = DragTarget;
             RegisterCallback<AttachToPanelEvent>(_ => EditorApplication.playModeStateChanged += OnPlayModeChanged);
             RegisterCallback<DetachFromPanelEvent>(_ => EditorApplication.playModeStateChanged -= OnPlayModeChanged);
-        }
-
-        void ResetView()
-        {
-            (orbit, pan, distance) = (StartOrbit, Vector3.zero, StartDistance);
-            this.Q<IMGUIContainer>().MarkDirtyRepaint();
         }
 
         // Unity counts a graph made during Play Mode as part of the game, so it may not outlive it.
@@ -102,24 +87,14 @@ namespace LazyDude.Animation.EditorTools
         /// <summary>Shows a character, holding an item.</summary>
         public void SetCharacter(GameObject prefab, GameObject item = null, string itemSocket = "")
         {
-            if (prefab == Prefab && item == weaponPrefab && itemSocket == socket && scene != null) return;
+            if (prefab == Prefab && item == weaponPrefab && itemSocket == socket && IsOpen) return;
             Dispose();
             Prefab = prefab;
             weaponPrefab = item;
             socket = itemSocket;
             if (!prefab) return;
 
-            scene = new PreviewRenderUtility();
-            scene.camera.fieldOfView = 35f;
-            scene.camera.nearClipPlane = 0.05f;
-            scene.camera.farClipPlane = 100f;
-            scene.camera.clearFlags = CameraClearFlags.SolidColor;
-            scene.camera.backgroundColor = new Color(0.16f, 0.17f, 0.19f);
-            scene.lights[0].intensity = 1.1f;
-            scene.lights[0].transform.rotation = Quaternion.Euler(45f, 160f, 0f);
-            scene.ambientColor = new Color(0.35f, 0.36f, 0.4f);
-
-            character = scene.InstantiatePrefabInScene(prefab);
+            character = Add(prefab);
             character.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             animator = character.GetComponentInChildren<Animator>();
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
@@ -127,7 +102,7 @@ namespace LazyDude.Animation.EditorTools
             var hand = Find(socket);
             if (weaponPrefab && hand)
             {
-                weapon = scene.InstantiatePrefabInScene(weaponPrefab);
+                weapon = Add(weaponPrefab);
                 weapon.transform.SetParent(hand, false);
                 weapon.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             }
@@ -244,7 +219,7 @@ namespace LazyDude.Animation.EditorTools
             graph.Evaluate(0f);
             var root = RootAt(time);
             animator.transform.SetPositionAndRotation(root.position, root.rotation);
-            this.Q<IMGUIContainer>().MarkDirtyRepaint();
+            Refresh();
         }
 
         Pose RootAt(float moment)
@@ -261,27 +236,18 @@ namespace LazyDude.Animation.EditorTools
 
         Transform Find(string bone) => character && !string.IsNullOrEmpty(bone) ? character.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == bone) : null;
 
-        void Draw()
+        void DrawPaths()
         {
-            var rect = new Rect(0f, 0f, resolvedStyle.width, resolvedStyle.height);
-            if (scene == null || rect.width < 2f || rect.height < 2f) return;
-            HandleMouse(rect);
-            if (warpedWay != null) EditorGUIUtility.AddCursorRect(rect, TargetAt(rect, Event.current.mousePosition) != null ? MouseCursor.MoveArrow : MouseCursor.Arrow);
-            if (Event.current.type != EventType.Repaint) return;
+            if (warpedWay != null) DrawWarp();
+            if (showPaths) foreach (var path in bladePaths) DrawBladePath(path);
+        }
 
-            var focus = animator.transform.position + Vector3.up * 0.95f + pan;
-            var rotation = Quaternion.Euler(orbit.y, orbit.x, 0f);
-            scene.camera.transform.SetPositionAndRotation(focus - rotation * Vector3.forward * distance, rotation);
-            scene.BeginPreview(rect, GUIStyle.none);
-            scene.Render(true);
-            using (new Handles.DrawingScope(Matrix4x4.identity))
-            {
-                Handles.SetCamera(scene.camera);
-                DrawGround();
-                if (warpedWay != null) DrawWarp();
-                if (showPaths) foreach (var path in bladePaths) DrawBladePath(path);
-            }
-            GUI.DrawTexture(rect, scene.EndPreview(), ScaleMode.StretchToFill, false);
+        void DragTarget(Vector2 mouse)
+        {
+            var old = warpTargets[draggedTarget];
+            if (!OnPlane(mouse, old.position.y, out var place) || place.sqrMagnitude >= 400f) return;
+            SetWarpTarget(draggedTarget, place, old.rotation.eulerAngles.y);
+            WarpTargetMoved?.Invoke();
         }
 
         /// <summary>The surface the blade sweeps, with the way of its tip and its two ends.</summary>
@@ -314,81 +280,21 @@ namespace LazyDude.Animation.EditorTools
         }
 
         // The target under the mouse, if any.
-        string TargetAt(Rect rect, Vector2 mouse)
+        string TargetAt(Vector2 mouse)
         {
             if (warpedWay == null) return null;
             foreach (string name in section.notifies.OfType<MotionWarpWindow>().Select(w => w.target))
-                if (warpTargets.TryGetValue(name ?? "", out var target) && OnPlane(rect, mouse, target.position.y, out var point) && Vector3.Distance(point, target.position) < TargetRadius * 1.3f) return name;
+                if (warpTargets.TryGetValue(name ?? "", out var target) && OnPlane(mouse, target.position.y, out var point) && Vector3.Distance(point, target.position) < TargetRadius * 1.3f) return name;
             return null;
         }
 
-        bool OnPlane(Rect rect, Vector2 mouse, float height, out Vector3 point)
-        {
-            var ray = scene.camera.ViewportPointToRay(new Vector3(mouse.x / rect.width, 1f - mouse.y / rect.height, 0f));
-            bool hit = new Plane(Vector3.up, Vector3.up * height).Raycast(ray, out float far);
-            point = ray.GetPoint(far);
-            return hit;
-        }
-
-        static void DrawGround()
-        {
-            Handles.color = GroundColor;
-            for (int i = -6; i <= 6; i++)
-            {
-                Handles.DrawLine(new Vector3(i, 0f, -6f), new Vector3(i, 0f, 6f));
-                Handles.DrawLine(new Vector3(-6f, 0f, i), new Vector3(6f, 0f, i));
-            }
-        }
-
-        void HandleMouse(Rect rect)
-        {
-            var e = Event.current;
-            int id = GUIUtility.GetControlID(FocusType.Passive);
-            switch (e.GetTypeForControl(id))
-            {
-                case EventType.MouseDown when rect.Contains(e.mousePosition):
-                    GUIUtility.hotControl = id;
-                    draggedTarget = e.button == 0 ? TargetAt(rect, e.mousePosition) : null;
-                    e.Use();
-                    break;
-                case EventType.MouseDrag when GUIUtility.hotControl == id && draggedTarget != null:
-                    var old = warpTargets[draggedTarget];
-                    if (OnPlane(rect, e.mousePosition, old.position.y, out var place) && place.sqrMagnitude < 400f)
-                    {
-                        SetWarpTarget(draggedTarget, place, old.rotation.eulerAngles.y);
-                        WarpTargetMoved?.Invoke();
-                    }
-                    e.Use();
-                    break;
-                case EventType.MouseDrag when GUIUtility.hotControl == id && e.button == 2:
-                    var view = Quaternion.Euler(orbit.y, orbit.x, 0f);
-                    pan += view * new Vector3(-e.delta.x, e.delta.y, 0f) * (distance * 2f * Mathf.Tan(scene.camera.fieldOfView * 0.5f * Mathf.Deg2Rad) / rect.height);
-                    e.Use();
-                    break;
-                case EventType.MouseDrag when GUIUtility.hotControl == id:
-                    orbit += e.delta * 0.5f;
-                    orbit.y = Mathf.Clamp(orbit.y, -10f, 89f);
-                    e.Use();
-                    break;
-                case EventType.MouseUp when GUIUtility.hotControl == id:
-                    GUIUtility.hotControl = 0;
-                    e.Use();
-                    break;
-                case EventType.ScrollWheel when rect.Contains(e.mousePosition):
-                    distance = Mathf.Clamp(distance * (1f + e.delta.y * 0.04f), 1.2f, 15f);
-                    e.Use();
-                    break;
-            }
-        }
-
         /// <summary>Frees the preview scene; call it when the window closes.</summary>
-        public void Dispose()
+        public override void Dispose()
         {
             if (graph.IsValid()) graph.Destroy();
             if (weapon) UnityEngine.Object.DestroyImmediate(weapon);
             if (character) UnityEngine.Object.DestroyImmediate(character);
-            scene?.Cleanup();
-            scene = null;
+            base.Dispose();
             Prefab = null;
         }
     }

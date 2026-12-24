@@ -85,6 +85,8 @@ namespace LazyDude.Animation
 
         readonly Dictionary<string, WarpTarget> targets = new Dictionary<string, WarpTarget>();
         IRootMotionReceiver receiver;
+        Func<IReadOnlyList<MontageSpan>, Pose> way;
+        bool wayHasHeight;
 
         /// <summary>A target bends the movement in this frame.</summary>
         public bool IsWarping { get; private set; }
@@ -104,6 +106,9 @@ namespace LazyDude.Animation
         /// <summary>A target by name.</summary>
         public bool TryGetTarget(string name, out WarpTarget target) => targets.TryGetValue(name, out target);
 
+        /// <summary>Lets something else say where the character belongs, instead of the clip and the windows. Null ends it.</summary>
+        internal void Follow(Func<IReadOnlyList<MontageSpan>, Pose> where, bool withHeight) => (way, wayHasHeight) = (where, withHeight);
+
         ActorClock clock;
 
         void Awake()
@@ -121,6 +126,13 @@ namespace LazyDude.Animation
             bool moved = false, withHeight = false;
             var actor = receiver.transform;
             Pose start = actor.WorldPose();
+            if (way != null && montages.RootMotion.Count > 0)
+            {
+                bool height = wayHasHeight;
+                var pose = way(montages.RootMotion);
+                receiver.ApplyRootMotion(pose.position - start.position, Mathf.DeltaAngle(start.rotation.eulerAngles.y, pose.rotation.eulerAngles.y), clock.Delta(), height);
+                return;
+            }
             foreach (var span in montages.RootMotion)
             {
                 if (span.Clip == null || span.To <= span.From) continue;

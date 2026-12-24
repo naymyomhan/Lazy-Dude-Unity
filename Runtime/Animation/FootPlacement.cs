@@ -7,7 +7,7 @@ namespace LazyDude.Animation
     /// needs IK Pass.
     /// </summary>
     [RequireComponent(typeof(Animator))]
-    public class FootPlacement : MonoBehaviour
+    public class FootPlacement : MonoBehaviour, IPoseModifier
     {
         [Tooltip("The object that stands on the ground.")]
         [SerializeField] Transform character;

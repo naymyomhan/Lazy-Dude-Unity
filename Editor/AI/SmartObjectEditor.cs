@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using LazyDude.Animation;
+using LazyDude.Animation.EditorTools;
 using LazyDude.EditorTools;
 using UnityEditor;
 using UnityEditor.UIElements;
@@ -37,18 +38,8 @@ namespace LazyDude.AI.EditorTools
                 section.Clear();
                 var montage = (MontageAsset)serializedObject.FindProperty("montage").objectReferenceValue;
                 EditorUi.Show(section, montage);
-                if (!montage) return;
-                var property = serializedObject.FindProperty("section");
-                var names = montage.sections.Select(s => s.name).Prepend("").ToList();
-                if (!names.Contains(property.stringValue)) names.Add(property.stringValue);
-                var pick = new PopupField<string>("Starts With", names, property.stringValue, Shown, Shown);
-                pick.AddToClassList(BaseField<string>.alignedFieldUssClassName);
-                pick.RegisterValueChangedCallback(e => { property.stringValue = e.newValue; serializedObject.ApplyModifiedProperties(); });
-                pick.TrackPropertyValue(property, p => pick.SetValueWithoutNotify(p.stringValue));
-                section.Add(pick);
+                if (montage) section.Add(MontageChecks.SectionField("Starts With", montage, serializedObject.FindProperty("section")));
             }
-
-            static string Shown(string name) => name == "" ? "First Section" : name;
         }
 
         static string Describe(SmartObject thing)

@@ -8,7 +8,7 @@ namespace LazyDude.Animation.EditorTools
     /// <summary>List on the left, picture above the timeline, details on the right. All borders can be dragged.</summary>
     class AnimationFrame
     {
-        const string StylePath = "Packages/com.lazydude.framework/Editor/Animation/AnimationTools.uss";
+        internal const string StylePath = "Packages/com.lazydude.framework/Editor/Animation/AnimationTools.uss";
 
         public readonly VisualElement list = new VisualElement(), side = new ScrollView(), main;
         public readonly ClipPreview preview = new ClipPreview();

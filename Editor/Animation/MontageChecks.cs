@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.UIElements;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace LazyDude.Animation.EditorTools
 {
@@ -24,6 +26,21 @@ namespace LazyDude.Animation.EditorTools
             var player = user ? user.GetComponentInChildren<MontagePlayer>(true) : null;
             if (player && player.Database) return player.Database;
             return ClipImporter.Databases().OrderByDescending(d => montage.sections.Count(s => d.Find(s.clip) != null)).FirstOrDefault();
+        }
+
+        /// <summary>A list of the montage's sections for a property that holds a section name, so none has to be typed.</summary>
+        public static VisualElement SectionField(string label, MontageAsset montage, SerializedProperty property)
+        {
+            property = property.Copy();
+            var names = montage.sections.Select(s => s.name).Prepend("").ToList();
+            if (!names.Contains(property.stringValue)) names.Add(property.stringValue);
+            var pick = new PopupField<string>(label, names, property.stringValue, Shown, Shown);
+            pick.AddToClassList(BaseField<string>.alignedFieldUssClassName);
+            pick.RegisterValueChangedCallback(e => { property.stringValue = e.newValue; property.serializedObject.ApplyModifiedProperties(); });
+            pick.TrackPropertyValue(property, p => pick.SetValueWithoutNotify(p.stringValue));
+            return pick;
+
+            static string Shown(string name) => name == "" ? "First Section" : name;
         }
 
         /// <summary>One sentence per mistake.</summary>

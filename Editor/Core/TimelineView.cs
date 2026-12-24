@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-namespace LazyDude.Animation.EditorTools
+namespace LazyDude.EditorTools
 {
     /// <summary>A bar on a <see cref="TimelineView"/>.</summary>
     public struct TimelineItem
@@ -39,6 +40,7 @@ namespace LazyDude.Animation.EditorTools
         readonly List<TimelineItem> items = new List<TimelineItem>();
         string[] trackNames = Array.Empty<string>();
         float duration = 1f, viewStart, viewLength = 1f, time, blendIn, blendOut;
+        readonly bool readOnly;
         int selected = -1;
 
         /// <summary>The playhead moved.</summary>
@@ -52,10 +54,17 @@ namespace LazyDude.Animation.EditorTools
         /// <summary>Fills the right-click menu of an item.</summary>
         public Action<DropdownMenu, int> ItemMenu;
 
+        /// <summary>The track is a heading of those below it.</summary>
+        public Func<int, bool> IsHeading;
+
         /// <summary>An empty timeline.</summary>
-        public TimelineView()
+        /// <param name="readOnly">The items cannot be changed; each track is one line high.</param>
+        public TimelineView(bool readOnly = false)
         {
+            this.readOnly = readOnly;
+            styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>("Packages/com.lazydude.framework/Editor/Core/Timeline.uss"));
             AddToClassList("timeline");
+            EnableInClassList("timeline--read-only", readOnly);
             ruler.AddToClassList("timeline__ruler");
             ruler.generateVisualContent += DrawRuler;
             ruler.AddManipulator(new DragManipulator((x, _, _, _) => SetTime(TimeAt(x), true)));
@@ -133,7 +142,8 @@ namespace LazyDude.Animation.EditorTools
             {
                 var row = new VisualElement();
                 row.AddToClassList("timeline__track");
-                var name = new Label(trackNames[i]);
+                row.EnableInClassList("timeline__track--head", IsHeading?.Invoke(i) == true);
+                var name = new Label(trackNames[i]) { tooltip = readOnly ? trackNames[i] : null };
                 name.AddToClassList("timeline__track-name");
                 var lane = new VisualElement();
                 lane.AddToClassList("timeline__lane");
@@ -144,7 +154,7 @@ namespace LazyDude.Animation.EditorTools
                     if (grabbed != null && selected >= 0) Select(-1);
                     SetTime(TimeAt(x), true);
                 }));
-                lane.AddManipulator(new ContextualMenuManipulator(e =>
+                if (!readOnly) lane.AddManipulator(new ContextualMenuManipulator(e =>
                     TrackMenu?.Invoke(e.menu, track, Mathf.Clamp(Snap(TimeAt(lane.WorldToLocal(e.mousePosition).x)), 0f, duration))));
                 row.Add(name);
                 row.Add(lane);
@@ -166,6 +176,7 @@ namespace LazyDude.Animation.EditorTools
         /// <summary>Puts items whose bars or labels would cover each other on lanes below; returns the number of lanes.</summary>
         int Stack(int track)
         {
+            if (readOnly) return 1;
             var ends = new List<float>();
             foreach (int index in ItemsOf(track))
             {
@@ -189,6 +200,7 @@ namespace LazyDude.Animation.EditorTools
             var label = new Label(item.label) { pickingMode = PickingMode.Ignore };
             label.AddToClassList("timeline__label");
             bar.Add(label);
+            if (readOnly) { bar.style.top = 2f; return bar; }   // presses go on to the track and move the playhead
             if (item.window) { bar.Add(Edge("left")); bar.Add(Edge("right")); }
             bar.AddManipulator(new DragManipulator((x, grabbed, finished, shift) => Drag(index, x, grabbed, finished, shift)));
             bar.AddManipulator(new ContextualMenuManipulator(e => { Select(index); ItemMenu?.Invoke(e.menu, index); e.StopPropagation(); }));
@@ -325,10 +337,10 @@ namespace LazyDude.Animation.EditorTools
         #endregion
 
         #region Drawing
-        static readonly float[] Steps = { 0.05f, 0.1f, 0.25f, 0.5f, 1f, 5f };
+        static readonly float[] Steps = { 0.05f, 0.1f, 0.25f, 0.5f, 1f, 5f, 10f };
 
         /// <summary>Seconds between two labels: the smallest step that leaves room for the text.</summary>
-        float LabelStep => Steps.FirstOrDefault(s => s / viewLength * Width >= 70f) is > 0f and var step ? step : 5f;
+        float LabelStep => Steps.FirstOrDefault(s => s / viewLength * Width >= 70f) is > 0f and var step ? step : 30f;
 
         void DrawRuler(MeshGenerationContext context)
         {

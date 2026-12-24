@@ -8,6 +8,7 @@
         "LazyDude.Tags.Editor",
         "LazyDude.Gameplay",
         "LazyDude.Animation",
+        "LazyDude.Animation.Editor",
         "LazyDude.Abilities",
         "LazyDude.Debugging",
         "LazyDude.AI"

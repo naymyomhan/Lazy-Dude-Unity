@@ -1,0 +1,51 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using UnityEngine;
+
+namespace LazyDude.Tests
+{
+    /// <summary>A Humanoid of bare bones, 1.7 m tall, in a T-pose; and the calls that Unity makes only while it plays.</summary>
+    static class TestHuman
+    {
+        const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+        public static object Call(this Component component, string method, params object[] arguments)
+            => component.GetType().GetMethod(method, Any).Invoke(component, arguments);
+
+        public static T Wake<T>(this T component) where T : Component { component.Call("Awake"); return component; }
+
+        static readonly (string bone, string parent, Vector3 place)[] Bones =
+        {
+            ("Hips", "Body", new Vector3(0f, 0.95f, 0f)), ("Spine", "Hips", new Vector3(0f, 1.05f, 0f)), ("Chest", "Spine", new Vector3(0f, 1.2f, 0f)), ("Neck", "Chest", new Vector3(0f, 1.45f, 0f)), ("Head", "Neck", new Vector3(0f, 1.55f, 0f)),
+            ("LeftUpperLeg", "Hips", new Vector3(-0.1f, 0.9f, 0f)), ("LeftLowerLeg", "LeftUpperLeg", new Vector3(-0.1f, 0.5f, 0f)), ("LeftFoot", "LeftLowerLeg", new Vector3(-0.1f, 0.08f, 0f)),
+            ("RightUpperLeg", "Hips", new Vector3(0.1f, 0.9f, 0f)), ("RightLowerLeg", "RightUpperLeg", new Vector3(0.1f, 0.5f, 0f)), ("RightFoot", "RightLowerLeg", new Vector3(0.1f, 0.08f, 0f)),
+            ("LeftUpperArm", "Chest", new Vector3(-0.18f, 1.4f, 0f)), ("LeftLowerArm", "LeftUpperArm", new Vector3(-0.45f, 1.4f, 0f)), ("LeftHand", "LeftLowerArm", new Vector3(-0.7f, 1.4f, 0f)),
+            ("RightUpperArm", "Chest", new Vector3(0.18f, 1.4f, 0f)), ("RightLowerArm", "RightUpperArm", new Vector3(0.45f, 1.4f, 0f)), ("RightHand", "RightLowerArm", new Vector3(0.7f, 1.4f, 0f)),
+        };
+
+        public static Animator Make(List<Object> made)
+        {
+            var body = new GameObject("Body");
+            made.Add(body);
+            var all = new Dictionary<string, Transform> { ["Body"] = body.transform };
+            foreach (var (bone, parent, place) in Bones)
+            {
+                var made1 = new GameObject(bone).transform;
+                made1.SetParent(all[parent], false);
+                made1.position = place;
+                all.Add(bone, made1);
+            }
+            var avatar = AvatarBuilder.BuildHumanAvatar(body, new HumanDescription
+            {
+                human = Bones.Select(b => new HumanBone { boneName = b.bone, humanName = b.bone, limit = new HumanLimit { useDefaultValues = true } }).ToArray(),
+                skeleton = all.Values.Select(t => new SkeletonBone { name = t.name, position = t.localPosition, rotation = t.localRotation, scale = Vector3.one }).ToArray(),
+                upperArmTwist = 0.5f, lowerArmTwist = 0.5f, upperLegTwist = 0.5f, lowerLegTwist = 0.5f, armStretch = 0.05f, legStretch = 0.05f,
+            });
+            made.Add(avatar);
+            var animator = body.AddComponent<Animator>();
+            animator.avatar = avatar;
+            return animator;
+        }
+    }
+}

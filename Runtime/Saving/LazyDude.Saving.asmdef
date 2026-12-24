@@ -1,0 +1,9 @@
+{
+    "name": "LazyDude.Saving",
+    "rootNamespace": "LazyDude",
+    "references": [
+        "LazyDude.Core"
+    ],
+    "includePlatforms": [],
+    "autoReferenced": true
+}
