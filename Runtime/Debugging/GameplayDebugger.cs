@@ -2,9 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
-#if LAZYDUDE_INPUT_SYSTEM
-using UnityEngine.InputSystem;
-#endif
 
 namespace LazyDude.Debugging
 {
@@ -66,14 +63,21 @@ namespace LazyDude.Debugging
 
         void OnDestroy() { if (settings) Destroy(settings); }
 
-        void Build()
+        /// <summary>A panel over the whole game, as large on every screen.</summary>
+        internal static PanelSettings OverlaySettings(float order)
         {
-            settings = ScriptableObject.CreateInstance<PanelSettings>();
+            var settings = ScriptableObject.CreateInstance<PanelSettings>();
             settings.themeStyleSheet = Resources.Load<ThemeStyleSheet>("LazyDude/DebuggerTheme");
             settings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
             settings.referenceResolution = new Vector2Int(1920, 1080);
             settings.match = 1f;
-            settings.sortingOrder = 1000f;
+            settings.sortingOrder = order;
+            return settings;
+        }
+
+        void Build()
+        {
+            settings = OverlaySettings(1000f);
             var document = gameObject.AddComponent<UIDocument>();
             document.panelSettings = settings;
 
@@ -94,12 +98,12 @@ namespace LazyDude.Debugging
 
         void LateUpdate()
         {
-            if (Pressed(0)) Show(!IsShown);
+            if (DebugKeys.Pressed("F1")) Show(!IsShown);
             if (!IsShown) return;
             float now = Time.unscaledTime;
             if (now >= nextSearch || Target == null || !Target.Object) Search();
-            if (Pressed(1)) NextTarget();
-            if (Pressed(2)) NextPart();
+            if (DebugKeys.Pressed("F2")) NextTarget();
+            if (DebugKeys.Pressed("F3")) NextPart();
 
             if (now >= nextText) { nextText = now + TextRefresh; Refresh(); }
             root.MarkDirtyRepaint();
@@ -144,18 +148,6 @@ namespace LazyDude.Debugging
             title.text = Target == null ? "Nothing to show" : Target.Object.name;
             keys.text = $"F1 hide  ·  F2 next character ({targets.Count})  ·  F3 {(part == null ? "one part at a time" : "next part")}";
             view.Show(page);
-        }
-
-        static bool Pressed(int key)
-        {
-#if LAZYDUDE_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
-            var keyboard = Keyboard.current;
-            return keyboard != null && keyboard[Key.F1 + key].wasPressedThisFrame;
-#elif ENABLE_LEGACY_INPUT_MANAGER
-            return Input.GetKeyDown(KeyCode.F1 + key);
-#else
-            return false;
-#endif
         }
 
         #region Shapes in the world

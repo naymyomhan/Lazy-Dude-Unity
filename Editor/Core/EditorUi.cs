@@ -96,6 +96,16 @@ namespace LazyDude.EditorTools
             return section;
         }
 
+        /// <summary>Opens a dropdown menu below a button.</summary>
+        public static void DropDown(VisualElement below, params (string text, bool on, Action chosen)[] items)
+        {
+            var menu = new GenericMenu();
+            foreach (var (text, on, chosen) in items)
+                if (chosen == null) menu.AddDisabledItem(new GUIContent(text));
+                else menu.AddItem(new GUIContent(text), on, () => chosen());
+            menu.DropDown(below.worldBound);
+        }
+
         /// <summary>Whole line that opens or shows an asset.</summary>
         public static Button AssetLink(string path)
         {

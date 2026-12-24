@@ -8,27 +8,6 @@ using UnityEngine.UIElements;
 
 namespace LazyDude.Abilities.EditorTools
 {
-    /// <summary>A box at the top of an Inspector that says what the asset does, and what is wrong with it.</summary>
-    class SummaryBox : VisualElement
-    {
-        readonly Func<string> describe;
-        readonly Func<IEnumerable<string>> problems;
-
-        public SummaryBox(SerializedObject target, Func<string> describe, Func<IEnumerable<string>> problems)
-        {
-            (this.describe, this.problems) = (describe, problems);
-            this.TrackSerializedObjectValue(target, _ => Refresh());
-            Refresh();
-        }
-
-        void Refresh()
-        {
-            Clear();
-            Add(EditorUi.Box("summary", new Label(describe())));
-            foreach (string problem in problems()) Add(EditorUi.Box("summary summary--problem", new Label(problem)));
-        }
-    }
-
     /// <summary>Shows only the settings that count for the chosen duration and stacking.</summary>
     [CustomEditor(typeof(GameplayEffect)), CanEditMultipleObjects]
     class GameplayEffectEditor : Editor
@@ -119,20 +98,14 @@ namespace LazyDude.Abilities.EditorTools
             var root = new VisualElement();
             EditorUi.Style(root);
             var library = (GameplayCueLibrary)target;
-            root.Add(new SummaryBox(serializedObject, () => "A cue without an entry uses the one of its parent tag: Cue.Hit also covers Cue.Hit.Metal.", Problems));
+            root.Add(new SummaryBox(serializedObject, () => "A cue without an entry uses the one of its parent tag: Cue.Hit also covers Cue.Hit.Metal. An entry with a surface goes before the one without.",
+                () => { var problems = new List<string>(); library.Validate(problems); return problems; }));
             root.Add(new CardList(serializedObject.FindProperty("entries"), "Cue", null, entry => EditorUi.Box("cue",
                 new PropertyField(entry.FindPropertyRelative("tag"), "Cue"),
+                new PropertyField(entry.FindPropertyRelative("surface"), "On Surface"),
                 new CardList(entry.FindPropertyRelative("actions"), "Sound, Particles…", typeof(CueAction)))));
+            root.Add(EditorUi.Section("Surfaces", EditorUi.Field(serializedObject, "surfaces", "Library")));
             return root;
-
-            IEnumerable<string> Problems()
-            {
-                foreach (var group in library.entries.GroupBy(e => e.tag))
-                {
-                    if (!group.Key.IsValid) yield return "Choose the tag of every cue.";
-                    else if (group.Count() > 1) yield return $"{group.Key} is there {group.Count()} times; only the first one is used.";
-                }
-            }
         }
     }
 }

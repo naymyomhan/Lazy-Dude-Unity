@@ -18,7 +18,7 @@ namespace LazyDude.Tests
         {
             foreach (Match match in Namespaces.Matches(code))
                 if (!Known.Contains(match.Groups[1].Value)) yield return "namespace " + match.Groups[1].Value;
-            if (Regex.IsMatch(code, "\"Assets/[A-Za-z_]")) yield return "a path inside Assets";
+            if (Regex.IsMatch(code, "(?<!MenuItem\\()\"Assets/[A-Za-z_]")) yield return "a path inside Assets";
         }
 
         static IEnumerable<string> Sources()

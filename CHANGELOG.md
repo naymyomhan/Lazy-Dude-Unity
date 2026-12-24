@@ -9,3 +9,5 @@
 - Animation: montages and notifies with an editor, motion warping, animation import, locomotion parts.
 - Abilities: attributes, gameplay effects, abilities with tasks, gameplay cues.
 - Debugging: Gameplay Debugger over the game and as a window.
+- Gameplay: messages by tag, chooser tables, surface types; cues can differ by surface.
+- Tools: Play From Here, cheats, data validation, asset tables.

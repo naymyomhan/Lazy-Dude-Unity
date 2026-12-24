@@ -7,6 +7,8 @@
         "LazyDude.Tags.Editor",
         "LazyDude.Animation",
         "LazyDude.Animation.Editor",
+        "LazyDude.Core.Editor",
+        "LazyDude.Gameplay",
         "LazyDude.Abilities",
         "LazyDude.Debugging",
         "UnityEngine.TestRunner",

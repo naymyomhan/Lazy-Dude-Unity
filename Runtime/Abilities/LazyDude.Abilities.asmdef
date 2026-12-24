@@ -4,6 +4,7 @@
     "references": [
         "LazyDude.Core",
         "LazyDude.Tags",
+        "LazyDude.Gameplay",
         "LazyDude.Animation"
     ],
     "includePlatforms": [],

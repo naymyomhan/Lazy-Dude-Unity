@@ -19,6 +19,8 @@ namespace LazyDude.Abilities
         public Vector3 normal;
         /// <summary>The collider that was hit.</summary>
         public Collider collider;
+        /// <summary>What the thing that was hit is made of. When it is not set, the collider decides, or without one the character.</summary>
+        public GameplayTag surface;
         /// <summary>Anything else your game needs to know.</summary>
         public object data;
     }

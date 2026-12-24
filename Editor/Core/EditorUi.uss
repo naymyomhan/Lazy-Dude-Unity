@@ -82,3 +82,37 @@
 .magnitude__value { width: 70px; flex-shrink: 0; }
 .magnitude__value > FloatField > Label { display: none; }
 .magnitude__more { margin-left: 15px; }
+
+/* Data Validation */
+.tool__toolbar { flex-direction: row; align-items: center; flex-shrink: 0; margin-bottom: 4px; }
+.tool__main-button { padding: 3px 12px; -unity-font-style: bold; }
+.tool__inline-toggle { margin: 0 8px 0 6px; }
+.tool__inline-toggle > Label { min-width: 0; margin-right: 4px; }
+.problem { flex-direction: row; align-items: center; padding: 0 6px; }
+.problem > Image { width: 18px; height: 18px; margin-right: 7px; flex-shrink: 0; }
+.problem__lines { flex-grow: 1; flex-shrink: 1; }
+.problem__lines > Label { padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.problem__lines > #place { font-size: 11px; opacity: 0.6; }
+.required--empty { border-left-width: 3px; border-left-color: rgb(214, 136, 46); padding-left: 3px; }
+.required__note { margin: 0 0 2px 3px; font-size: 11px; color: rgb(220, 145, 60); }
+
+/* Chooser */
+.chooser__row { flex-direction: row; align-items: center; min-height: 26px; padding: 2px 0; border-bottom-width: 1px; border-bottom-color: rgba(128, 128, 128, 0.2); border-left-width: 3px; border-left-color: rgba(0, 0, 0, 0); }
+.chooser__row--chosen { background-color: rgba(94, 150, 206, 0.2); border-left-color: rgb(94, 150, 206); }
+.chooser__head { align-items: flex-end; -unity-font-style: bold; }
+.chooser__number { width: 20px; flex-shrink: 0; opacity: 0.6; -unity-text-align: middle-center; }
+.chooser__cell { width: 190px; flex-shrink: 0; flex-direction: row; align-items: flex-end; padding-right: 6px; }
+.chooser__cell > PropertyField { flex-grow: 1; flex-shrink: 1; }
+.chooser__column { flex-grow: 1; flex-shrink: 1; }
+.chooser__kind { margin-left: 3px; }
+.chooser__result { width: 170px; flex-shrink: 0; }
+.chooser__name { width: 100px; flex-shrink: 0; }
+.chooser__more { width: 22px; flex-shrink: 0; }
+.chooser__verdict { margin: 5px 3px 0 3px; -unity-font-style: bold; }
+.cell { flex-direction: row; align-items: center; flex-grow: 1; }
+.cell > Label { opacity: 0.6; padding: 0 1px; }
+.cell__field { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin: 0 1px; }
+
+/* Data tables */
+.table-cell { flex-grow: 1; justify-content: center; }
+.table-cell .unity-decorator-drawers-container { display: none; }

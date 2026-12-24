@@ -17,8 +17,9 @@ definition needs a reference to the modules it uses, for example `LazyDude.Tags`
 | `LazyDude.Core` | Interpolation, angles and poses; `ActorClock` and `WorldClock` for hit stops and slow motion; `OneShot` for pooled sounds and effects |
 | `LazyDude.Tags` | Gameplay tags: names in levels, containers, queries, counted tags and a project-wide list |
 | `LazyDude.Animation` | Montages with notifies, root motion with motion warping, foot-synced locomotion, distance-matched stops and turns, pose inertialization, orientation warping, foot placement |
+| `LazyDude.Gameplay` | Messages by tag, chooser tables (pick an asset by conditions), surface types of colliders and terrain |
 | `LazyDude.Abilities` | Attributes, gameplay effects, abilities, cues: what a character is, what happens to it and what it can do |
-| `LazyDude.Debugging` | Gameplay Debugger: what every character is doing, over the game (F1) or in a window |
+| `LazyDude.Debugging` | Gameplay Debugger: what every character is doing, over the game (F1) or in a window. Cheats: F4 |
 
 ## Abilities in five steps
 
@@ -29,6 +30,22 @@ definition needs a reference to the modules it uses, for example `LazyDude.Tags`
 4. Derive a class from `GameplayAbility`, override `OnActivate`, and call `End` when it is over. Tags, cost and
    cooldown are settings of its asset. Start it with `TryActivate` or give it a button and call `PressInput`.
 5. Create a cue library (**Create > LazyDude > Gameplay Cue Library**) for the sounds and visuals of the effects.
+
+## Tools for every day
+
+- **Play From Here**: the button in the Scene view, or Alt+Shift+P. The object with the `Player` tag starts where you
+  look; implement `ITeleportable` in it to bring its camera along.
+- **Cheats**: put `[Cheat("No Death")]` on a static property or method. F4 lists the cheats in the game, and so does
+  **Tools > LazyDude > Cheats**. A `CheatSpawner` in the scene adds a spawn cheat for each of its prefabs.
+- **Data Validation** (**Tools > LazyDude > Data Validation**) finds missing references, empty `[Required]` fields and
+  broken data. Add checks with `IValidated` or a `ValidationRule`. For a build server:
+  `-executeMethod LazyDude.EditorTools.DataValidation.RunFromCommandLine`, which exits with 1 when something is wrong.
+- **Compare in a Table**: right-click an asset to edit all assets of its kind side by side.
+- **Chooser** (**Create > LazyDude > Chooser**): the first row whose conditions fit gives the result. Try values in its
+  Inspector; while the game runs, the row it chose lights up.
+- **Surface Library** (**Create > LazyDude > Surface Library**): says which physics materials and terrain layers are
+  earth, stone or wood. A cue library with a surface library can hold one sound per surface.
+- **Messages**: `GameplayMessages.Send(tag, message)` reaches everyone who called `GameplayMessages.Listen`.
 
 ## Animation in five steps
 

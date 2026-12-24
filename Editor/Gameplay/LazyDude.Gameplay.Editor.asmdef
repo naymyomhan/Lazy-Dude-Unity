@@ -1,0 +1,15 @@
+{
+    "name": "LazyDude.Gameplay.Editor",
+    "rootNamespace": "LazyDude",
+    "references": [
+        "LazyDude.Core",
+        "LazyDude.Core.Editor",
+        "LazyDude.Tags",
+        "LazyDude.Tags.Editor",
+        "LazyDude.Gameplay"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": true
+}

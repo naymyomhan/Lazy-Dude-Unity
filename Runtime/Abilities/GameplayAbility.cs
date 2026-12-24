@@ -192,15 +192,15 @@ namespace LazyDude.Abilities
         protected bool Commit()
         {
             if (!CanPay() || CooldownLeft > 0f) return false;
-            if (cost) Owner.ApplyToSelf(MakeSpec(cost));
-            if (cooldown) Owner.ApplyToSelf(MakeSpec(cooldown));
+            if (cost && !AbilityCheats.NoCost) Owner.ApplyToSelf(MakeSpec(cost));
+            if (cooldown && !AbilityCheats.NoCooldown) Owner.ApplyToSelf(MakeSpec(cooldown));
             return true;
         }
 
         /// <summary>Whether the character has what the ability costs.</summary>
         public virtual bool CanPay()
         {
-            if (!cost) return true;
+            if (!cost || AbilityCheats.NoCost) return true;
             var spec = MakeSpec(cost);
             foreach (var modifier in cost.modifiers)
             {
@@ -220,7 +220,7 @@ namespace LazyDude.Abilities
 
         ActiveEffect FindCooldown()
         {
-            if (!cooldown) return null;
+            if (!cooldown || AbilityCheats.NoCooldown) return null;
             ActiveEffect longest = null;
             foreach (var effect in Owner.Effects)
             {
