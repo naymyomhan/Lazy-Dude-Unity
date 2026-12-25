@@ -1,0 +1,2 @@
+# usage: tests.sh <scenario...>  : several scenarios one after another, each with a sheet of its photos
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."; P="$(pwd -W)"; mkdir -p _Output/arena; for t in "$@"; do echo "=== $t"; bash Tools/arena/test.sh $t 2>&1 | grep -v "^$\|muted\|deleted\|started\|sound on"; python Tools/arena/sheet.py 3 >/dev/null; cp _Output/arena/sheet.png _Output/arena/sheet_$t.png; done

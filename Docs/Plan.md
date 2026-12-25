@@ -1,0 +1,105 @@
+# LazyDude package plan
+
+Task ID ရှေ့က `UE_` ဆိုတာ "Unreal ကနေ နမူနာယူတဲ့ system" လို့ ဆိုလိုတယ်။
+
+2026-12-25 · အခြေအနေ: **အကုန်ပြီးပြီ**
+
+**ပန်းတိုင်:** Unreal မှာ သုံးနေကျ gameplay system နဲ့ tool တွေကို Unity project တိုင်းမှာ ပြန်သုံးလို့ရတဲ့ package တစ်ခု။ Do Not Give Up က ပထမဆုံး သုံးတဲ့ project ဖြစ်ပြီး အလုပ်လုပ်မလုပ် စမ်းတဲ့နေရာလည်း ဖြစ်တယ်။
+
+## ၁။ ဘာတွေပါမလဲ
+
+| ID | Unreal မှာ | Package ထဲမှာ | အခုအခြေအနေ |
+|---|---|---|---|
+| UE_01 | Plugin / Module | Package အခြေခံ၊ assembly ခွဲတာ၊ test | ပြီးပြီ |
+| UE_02 | Gameplay Tags | `State.Attacking` လို အဆင့်ဆင့် tag၊ container၊ Inspector မှာ စာရင်းထဲက ရွေး | ပြီးပြီ |
+| UE_03 | Anim Montage, Anim Notify, Notify State | Montage player၊ Montage Editor၊ Animation Import။ Game တိုင်းက notify class ကိုယ်တိုင်ရေးလို့ရမယ် | ပြီးပြီ |
+| UE_04 | Motion Warping | Window တစ်ခုစီမှာ ရွှေ့ / လှည့် / အမြင့် ရွေး၊ Montage Editor မှာ ကြည့် | ပြီးပြီ |
+| UE_05 | Sync Groups, Distance Matching, Inertialization, Orientation Warping, Foot IK | Locomotion အတွက် အစိတ်အပိုင်းတွေ | ပြီးပြီ |
+| UE_06 | GAS: Attribute Set, Gameplay Effect | Attribute၊ Instant / Duration / Infinite effect၊ modifier၊ stacking၊ execution calculation | ပြီးပြီ |
+| UE_07 | GAS: Ability System Component, Gameplay Ability, Ability Task | Ability ပေး / စ / ရပ်၊ cost၊ cooldown၊ tag နဲ့ ပိတ်တာ၊ montage နဲ့ event စောင့်တဲ့ task | ပြီးပြီ |
+| UE_08 | GAS: Gameplay Cue | Tag တစ်ခုကနေ အသံ၊ effect ဖွင့် | ပြီးပြီ |
+| UE_09 | Gameplay Debugger | Play လုပ်နေတုန်း tag၊ attribute၊ effect၊ ability၊ AI ကို ပုံပေါ်မှာ ပြ | ပြီးပြီ |
+| UE_10 | Play From Here, Cheat Manager | ကြည့်နေတဲ့နေရာက စ၊ cheat command | ပြီးပြီ |
+| UE_11 | Data Validation | Asset အကုန်စစ်၊ game က စည်းမျဉ်းကိုယ်တိုင် ထည့် | ပြီးပြီ |
+| UE_12 | Data Table | Asset အများကြီးကို ဇယားတစ်ခုထဲ ယှဉ်ပြင် | ပြီးပြီ |
+| UE_13 | Contextual Animation | နှစ်ယောက်တွဲ animation ကို နေရာကိုက် ချိန် | ပြီးပြီ |
+| UE_14 | Environment Query System | AI က နေရာကောင်း ရွေး | ပြီးပြီ |
+| UE_15 | Look At | ခေါင်းနဲ့ ကြည့် | ပြီးပြီ |
+| UE_16 | Physical Animation | ထိရင် တုန်၊ သေရင် ragdoll | ပြီးပြီ |
+| UE_17 | Rewind Debugger | မှတ်ထားတဲ့ play ကို နောက်ပြန်ကြည့် | ပြီးပြီ |
+| UE_18 | — | လိုင်စင်စစ်၊ sample၊ လမ်းညွှန်၊ ပထမ version | ပြီးပြီ |
+| UE_19 | StateTree | AI နဲ့ boss phase ကို data အဖြစ် ဆောက် | ပြီးပြီ |
+| UE_20 | AI Perception | မြင် / ကြား / ထိ အာရုံ၊ မှတ်ဉာဏ် | ပြီးပြီ |
+| UE_21 | Custom Time Dilation | Character တစ်ယောက်ချင်း အချိန်နှေး | ပြီးပြီ |
+| UE_22 | SaveGame | Slot အလိုက် သိမ်း၊ version ပြောင်းလည်း ဖွင့်လို့ရ | ပြီးပြီ |
+| UE_23 | Gameplay Message (Lyra) | Tag နဲ့ သတင်းပို့ / နားထောင် | ပြီးပြီ |
+| UE_24 | Chooser | အခြေအနေအလိုက် animation ရွေးတဲ့ ဇယား | ပြီးပြီ |
+| UE_25 | Smart Objects | Level ထဲက သုံးလို့ရတဲ့ နေရာတွေ၊ ကြိုမှာထား | ပြီးပြီ |
+| UE_26 | Physical Material (Surface Type) | မျက်နှာပြင်အလိုက် အသံ၊ effect | ပြီးပြီ |
+
+**မပါတာ:** GAS ရဲ့ network replication နဲ့ prediction (single-player ဖြစ်လို့)၊ Blueprint graph (ability ကို C# နဲ့ ရေးမယ်၊ effect ကို Inspector မှာ data အဖြစ် ပြင်မယ်)၊ Motion Matching (clip အများကြီး လိုလို့)။
+
+## ၂။ ဘယ်အစဉ်နဲ့ လုပ်မလဲ
+
+| အဆင့် | Package | Game မှာ ချက်ချင်း သုံးမယ့်နေရာ |
+|---|---|---|
+| ၁ | UE_01, UE_02, UE_03, UE_04 | ရှိပြီးသား တိုက်ကွက်တွေ |
+| ၂ | UE_06, UE_07, UE_08, UE_09, UE_21 | `P5_06`, `P5_07`, `P5_09`, `P5_10` |
+| ၃ | UE_10, UE_11, UE_12, UE_23, UE_24, UE_26 | နေ့စဉ်အလုပ်၊ data၊ ခြေသံနဲ့ ထိသံ |
+| ၄ | UE_19, UE_20, UE_14, UE_25 | `P5_14`, `P5_18`, `P5_21`, `ST_01` |
+| ၅ | UE_05, UE_13, UE_15, UE_16, UE_17, UE_22 | `P5_11`, `P5_17`, `ST_01`, `ST_04` |
+| ၆ | UE_18 | တခြားသူတွေကို မပေးခင် |
+
+ID က အမြဲတမ်း နံပါတ်ပါ၊ လုပ်မယ့်အစဉ်က ဒီဇယားအတိုင်းပါ။
+
+**ပြီးပြီလို့ သတ်မှတ်ချက် (module တိုင်း):** spec နဲ့ စမ်းသပ်ဇယား အတည်ပြုပြီး၊ edit-mode test အောင်၊ Do Not Give Up က အဲ့ဒါကို တကယ်သုံးပြီး playtest ရလဒ် မပျက်၊ အဟောင်း code ဖယ်ပြီး။
+
+## ၃။ Package ပုံစံ
+
+```
+Packages/<package id>/
+  package.json  README.md  CHANGELOG.md  LICENSE.md
+  Runtime/   Tags  Animation  Abilities  AI  Debugging
+  Editor/    Tags  Animation  Abilities  Validation
+  Tests/     Editor  Runtime
+  Samples/
+```
+
+- Folder တစ်ခုစီက assembly (`.asmdef`) တစ်ခု။ Abilities က Tags နဲ့ Animation ကို သုံးတယ်၊ ပြောင်းပြန် မသုံးရ။ Montage ပဲ လိုတဲ့ project က GAS code ကို မထိဘဲ သုံးလို့ရမယ်။
+- **Package က game ကို မသိရ။** `CharacterMotor`၊ `CombatComponent`၊ prefab path တွေ package ထဲ မပါရ။ လိုရင် interface ဒါမှမဟုတ် setting နဲ့ ယူမယ်။
+- **Montage event:** အခု `MontageEvent` enum က ဒီ game အတွက် ပုံသေ။ Unreal လို `AnimNotify` နဲ့ `AnimNotifyState` class ဖြစ်မယ်၊ game တိုင်းက ကိုယ့် class ထည့်လို့ရမယ်။ Montage ၇ ခုကို ပုံစံသစ်ကို ပြောင်းပေးမယ်။
+- Package မှာ project နဲ့ git repo သက်သက် ရှိတယ်: `S:/Unity/LazyDude`။ Game တွေက အဲ့ဒီကနေ ယူသုံးတယ်၊ ဒီမှာပြင်ရင် game မှာ ချက်ချင်း ပေါ်တယ်။ (2026-12-25 မတိုင်ခင်က Do Not Give Up project ထဲမှာ ရှိခဲ့တယ်။)
+- ဖိုင်ရွှေ့ရင် `.meta` ပါ ရွှေ့မယ်။ GUID မပြောင်းလို့ prefab တွေ မပျက်ဘူး။
+
+## ၄။ GAS က Unreal က GAS ပဲလား
+
+ဟုတ်တယ်၊ အပိုင်း ၆ ခုလုံး ပါမယ်: **Ability System Component၊ Attribute Set၊ Gameplay Effect၊ Gameplay Ability၊ Gameplay Tag၊ Gameplay Cue**။ နာမည်နဲ့ အလုပ်လုပ်ပုံကို Unreal အတိုင်း ထားမယ်၊ ဒါမှ Unreal စာတွေ၊ video တွေကို ဖတ်ပြီး သုံးလို့ရမယ်။
+
+ဒါက အရင် plan ကို ပြောင်းတာပါ။ အရင်က `P5_07` မှာ "effect system မလုပ်၊ function တစ်ခုပဲ"၊ `P5_09` မှာ "ability class လေးတွေ" လို့ ရေးထားတယ်။ Project တစ်ခုတည်းအတွက်ဆို အဲ့ဒါက လုံလောက်တယ်။ Project တိုင်းအတွက်ဆို GAS အပြည့်က သင့်တော်တယ်။
+
+Unity အတွက် ရှိပြီးသား GAS ကို ယူသုံးမလား ရှာကြည့်ပြီးပြီ:
+- [sjai013/unity-gameplay-ability-system](https://awesome.ecosyste.ms/projects/github.com%2Fsjai013%2Funity-gameplay-ability-system): MIT လိုင်စင်၊ ဒါပေမဲ့ archive လုပ်ထားလို့ ဆက်မပြင်တော့ဘူး။
+- [Graypath](https://graypath.itch.io/unity-gameplayabilitysystem): Unity 6.1 မှာ စမ်းထားတယ်၊ ဆောက်နေဆဲ၊ လိုင်စင် ရှာမတွေ့။
+
+နှစ်ခုလုံးက ကျွန်တော်တို့ရဲ့ montage၊ tag၊ debugger နဲ့ တွဲမထားဘူး။ ဒါကြောင့် ကိုယ်တိုင်ရေးဖို့ အကြံပြုတယ်။ UE_06 spec မရေးခင် design ကို ယှဉ်ကြည့်မယ်။
+
+## ၅။ လိုင်စင် (တခြားသူကို ပေးမယ်ဆိုရင် အရေးကြီး)
+
+- **Unreal ရဲ့ source ကို ဖတ်ပြီး လေ့လာလို့ရတယ်၊ ကူးလို့ မရဘူး။** [Epic ရဲ့ FAQ](https://www.unrealengine.com/en-US/faq?active) က ကိုယ့် product အတွက် ဖတ်ပြီး လေ့လာခွင့် ပေးတယ်။ ဒါပေမဲ့ code နည်းနည်းလေး ပါသွားရင်တောင် product တစ်ခုလုံး Unreal EULA အောက် ရောက်မယ်။
+- အလုပ်လုပ်ပုံ: source ဖတ်ပြီး **သဘောတရားကို spec မှာ ကိုယ့်စကားနဲ့ ရေး**၊ code ကို spec ကနေပဲ ရေး။ တစ်ကြောင်းချင်း C# ဘာသာမပြန်ရ။
+- ရှိပြီးသား code တွေက Unreal project ကနေ port လုပ်ထားတာမို့ UE_18 မှာ ဖိုင်တစ်ခုချင်း ပြန်စစ်မယ်။
+- နာမည်မှာ Epic ရဲ့ `UE`၊ `Unreal` မပါအောင် **LazyDude** လို့ ပေးထားတယ် (user ရွေး၊ 2026-12-25)။ ကိုယ်တိုင်သုံးဖို့နဲ့ သူငယ်ချင်းတွေကို မျှပေးဖို့ပဲမို့ trademark မစစ်တော့ဘူး။
+- Mannequin၊ animation၊ အသံ မပါရ။ Sample အတွက် ကိုယ်ပိုင် ဒါမှမဟုတ် CC0 asset သုံးမယ်။
+
+## ၆။ အန္တရာယ်
+
+- **Tool ချည်း ဆောက်ပြီး game မတိုးတာ။** ဒါကြောင့် module တစ်ခုပြီးတိုင်း game မှာ ချက်ချင်း သုံးမယ်။ မသုံးသေးတဲ့ module ကို အဆင့် ၄ နဲ့ ၅ မှာ ထားတယ်။
+- **မလိုတဲ့ feature ပါလာတာ။** Unreal မှာ ရှိတိုင်း မထည့်ဘူး။ Spec မှာ "game ဘယ်နေရာက သုံးမလဲ" ကို ရေးမယ်။
+- **Combat feel ပျက်တာ။** ရွှေ့တိုင်း playtest ၁၃ မျိုးကို အရင်ရလဒ်နဲ့ ယှဉ်မယ်။
+
+## ၇။ အတည်ပြုရန်
+
+1. အပေါ်က စာရင်းနဲ့ အစဉ်။
+2. Package id: `com.lazydude.framework`။ နောက်မှပြောင်းရင် သုံးတဲ့ project တိုင်း ပြင်ရမယ်။
+
+Spec များ: [UE_01](UE_01_Package_Foundation.md) · [UE_02](UE_02_Gameplay_Tags.md) · [UE_03](UE_03_Montages_And_Notifies.md) · [UE_04](UE_04_Motion_Warping.md) · [UE_05](UE_05_Locomotion_Kit.md) · [UE_06](UE_06_Attributes_And_Effects.md) · [UE_07](UE_07_Abilities.md) · [UE_08](UE_08_Gameplay_Cues.md) · [UE_09](UE_09_Gameplay_Debugger.md) · [UE_10](UE_10_Play_From_Here_And_Cheats.md) · [UE_11](UE_11_Data_Validation.md) · [UE_12](UE_12_Data_Tables.md) · [UE_13](UE_13_Paired_Animation.md) · [UE_14](UE_14_Environment_Query.md) · [UE_15](UE_15_Look_At.md) · [UE_16](UE_16_Physical_Animation.md) · [UE_17](UE_17_Rewind.md) · [UE_18](UE_18_Samples_And_Release.md) · [UE_19](UE_19_State_Tree.md) · [UE_20](UE_20_Perception.md) · [UE_21](UE_21_Time_Dilation.md) · [UE_22](UE_22_Save_Game.md) · [UE_23](UE_23_Gameplay_Messages.md) · [UE_24](UE_24_Chooser.md) · [UE_25](UE_25_Smart_Objects.md) · [UE_26](UE_26_Surfaces.md)

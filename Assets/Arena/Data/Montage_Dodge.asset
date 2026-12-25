@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c140b6c9900a4184fa8feab052321920, type: 3}
+  m_Name: Montage_Dodge
+  m_EditorClassIdentifier: LazyDude.Animation::LazyDude.Animation.MontageAsset
+  mask: {fileID: 0}
+  blendIn: 0.08
+  blendOut: 0.25
+  holdAtEnd: 0
+  sections:
+  - name: Dodge
+    clip: {fileID: 7400000, guid: 16181f3ca0823fa4996e6aa68c278af3, type: 2}
+    length: 0.73333335
+    rate: 1
+    next: 
+    notifies:
+    - rid: 6248638395570717054
+    - rid: 6248638395570717055
+    - rid: 6248638395570717056
+  previewCharacter: {fileID: 3961258883870787709, guid: 2df00b4e2bbd1604c9d16fd8a50f614d, type: 3}
+  previewItem: {fileID: 0}
+  previewSocket: 
+  references:
+    version: 2
+    RefIds:
+    - rid: 6248638395570717054
+      type: {class: TagWindowNotify, ns: LazyDude.Animation, asm: LazyDude.Animation}
+      data:
+        time: 0.03
+        duration: 0.36
+        tags:
+          tags:
+          - tagName: State.Invulnerable
+    - rid: 6248638395570717055
+      type: {class: CueNotify, ns: LazyDude.Abilities, asm: LazyDude.Abilities}
+      data:
+        time: 0.38
+        cue:
+          tagName: Cue.Footstep
+        onGround: 1
+    - rid: 6248638395570717056
+      type: {class: EventNotify, ns: LazyDude.Animation, asm: LazyDude.Animation}
+      data:
+        time: 0.5
+        tag:
+          tagName: Event.Recover
