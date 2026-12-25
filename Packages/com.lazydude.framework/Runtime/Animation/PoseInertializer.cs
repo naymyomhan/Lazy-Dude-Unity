@@ -16,18 +16,11 @@ namespace LazyDude.Animation
         [Tooltip("First bone of the body. Empty: the hips of a Humanoid.")]
         [SerializeField] Transform hips;
 
-        struct Bone
-        {
-            public Transform transform;
-            public Quaternion raw, output;
-            public Vector3 outputSpeed;   // rotation vector, degrees per second
-            public Vector3 offset, offsetSpeed;
-        }
-
-        Bone[] bones;
-        Vector3 hipsRaw, hipsOutput, hipsOutputSpeed, hipsOffset, hipsOffsetSpeed;
+        Transform[] bones;
+        CarriedRotation[] rotations;
+        CarriedPosition hipsPosition;
         float requested, decay;
-        bool hasHistory, needsRawSpeed, active;
+        bool hasHistory, active;
 
         ActorClock clock;
 
@@ -35,14 +28,16 @@ namespace LazyDude.Animation
         {
             clock = ActorClock.Of(this);
             if (!hips) hips = GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Hips);
-            var transforms = hips.GetComponentsInChildren<Transform>();
-            bones = new Bone[transforms.Length];
-            for (int i = 0; i < bones.Length; i++) bones[i].transform = transforms[i];
+            bones = hips.GetComponentsInChildren<Transform>();
+            rotations = new CarriedRotation[bones.Length];
         }
 
         void OnDisable() => hasHistory = active = false;
 
-        /// <summary>Call in the frame that changes the pose. The old pose is gone after <paramref name="duration"/> seconds.</summary>
+        /// <summary>
+        /// Call in the frame that changes the pose. The old pose is gone after <paramref name="duration"/> seconds. Calls in
+        /// many frames in a row are fine: what is left of the older changes goes on fading.
+        /// </summary>
         public void Request(float duration) => requested = Mathf.Max(requested, duration, 0.01f);
 
         void LateUpdate()
@@ -50,78 +45,51 @@ namespace LazyDude.Animation
             float dt = clock.Delta();
             if (dt <= 0f) return;
 
-            bool start = requested > 0f && hasHistory;
-            if (start)
-            {
-                decay = 4.74f / requested;   // critically damped: 5% is left after the duration
-                active = needsRawSpeed = true;
-            }
+            if (!hasHistory) Begin();
+            else if (requested > 0f) Change(dt);
+            else Step(dt);
             requested = 0f;
+        }
 
+        void Begin()
+        {
+            for (int i = 0; i < bones.Length; i++) rotations[i].Begin(bones[i].localRotation);
+            hipsPosition.Begin(hips.localPosition);
+            hasHistory = true;
+        }
+
+        void Change(float dt)
+        {
+            for (int i = 0; i < bones.Length; i++)
+            {
+                rotations[i].Change(rotations[i].Raw(bones[i].localRotation), decay, dt);
+                bones[i].localRotation = rotations[i].Output;
+            }
+            hipsPosition.Change(hips.localPosition, decay, dt);
+            hips.localPosition = hipsPosition.Output;
+            decay = 4.74f / requested;   // critically damped: 5% is left after the duration
+            active = true;
+        }
+
+        void Step(float dt)
+        {
             float largest = 0f;
             for (int i = 0; i < bones.Length; i++)
             {
-                ref var bone = ref bones[i];
-                Quaternion read = bone.transform.localRotation;
-                // A bone without a curve still holds what was written last frame.
-                Quaternion raw = hasHistory && read == bone.output ? bone.raw : read;
-                if (start)
-                    bone.offset = RotationVector(FromVector(bone.outputSpeed * dt) * bone.output * Quaternion.Inverse(raw));
-                else if (active)
-                {
-                    if (needsRawSpeed)
-                        bone.offsetSpeed = Vector3.ClampMagnitude(bone.outputSpeed - RotationVector(raw * Quaternion.Inverse(bone.raw)) / dt, maxCarriedSpeed);
-                    Decay(ref bone.offset, ref bone.offsetSpeed, dt);
-                    largest = Mathf.Max(largest, bone.offset.sqrMagnitude);
-                }
-
-                Quaternion output = active ? FromVector(bone.offset) * raw : raw;
-                bone.outputSpeed = hasHistory ? RotationVector(output * Quaternion.Inverse(bone.output)) / dt : Vector3.zero;
-                bone.raw = raw;
-                bone.output = output;
-                if (active) bone.transform.localRotation = output;
+                rotations[i].Step(rotations[i].Raw(bones[i].localRotation), decay, maxCarriedSpeed, dt);
+                largest = Mathf.Max(largest, rotations[i].Distance);
             }
+            hipsPosition.Step(hips.localPosition, decay, dt);
+            if (!active) return;
 
-            Vector3 position = hips.localPosition;
-            if (start) hipsOffset = hipsOutput + hipsOutputSpeed * dt - position;
-            else if (active)
+            if (largest < 0.1f && hipsPosition.Distance < 1e-4f)
             {
-                if (needsRawSpeed) hipsOffsetSpeed = hipsOutputSpeed - (position - hipsRaw) / dt;
-                Decay(ref hipsOffset, ref hipsOffsetSpeed, dt);
+                active = false;
+                for (int i = 0; i < bones.Length; i++) rotations[i].Settle();
+                hipsPosition.Settle();
             }
-            Vector3 hipsNow = active ? position + hipsOffset : position;
-            hipsOutputSpeed = hasHistory ? (hipsNow - hipsOutput) / dt : Vector3.zero;
-            hipsRaw = position;
-            hipsOutput = hipsNow;
-            if (active) hips.localPosition = hipsNow;
-
-            hasHistory = true;
-            if (start) return;
-            needsRawSpeed = false;
-            if (active && largest < 0.01f && hipsOffset.sqrMagnitude < 1e-8f) active = false;
-        }
-
-        // Exact step of a critically damped spring towards zero.
-        void Decay(ref Vector3 offset, ref Vector3 speed, float dt)
-        {
-            Vector3 push = speed + decay * offset;
-            float left = Mathf.Exp(-decay * dt);
-            offset = (offset + push * dt) * left;
-            speed = (speed - decay * dt * push) * left;
-        }
-
-        static Vector3 RotationVector(Quaternion q)
-        {
-            if (q.w < 0f) q = new Quaternion(-q.x, -q.y, -q.z, -q.w);
-            var axis = new Vector3(q.x, q.y, q.z);
-            float sine = axis.magnitude;
-            return sine < 1e-6f ? Vector3.zero : axis * (2f * Mathf.Atan2(sine, q.w) * Mathf.Rad2Deg / sine);
-        }
-
-        static Quaternion FromVector(Vector3 v)
-        {
-            float angle = v.magnitude;
-            return angle < 1e-5f ? Quaternion.identity : Quaternion.AngleAxis(angle, v / angle);
+            for (int i = 0; i < bones.Length; i++) bones[i].localRotation = rotations[i].Output;
+            hips.localPosition = hipsPosition.Output;
         }
     }
 }

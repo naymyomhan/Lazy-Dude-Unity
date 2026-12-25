@@ -71,5 +71,65 @@ namespace LazyDude.Tests
             Assert.AreEqual(-2f, step.x, 1e-3f);
             Assert.AreEqual(0f, turn, 1e-3f);
         }
+
+        // A thigh that swings 900 degrees per second is at 20 degrees when its clip changes to one that holds it still.
+        const float Swing = 900f, Frame = 0.05f, Fade = 4.74f / 0.25f;
+
+        static CarriedRotation SwingingThigh(out float angle)
+        {
+            var bone = new CarriedRotation();
+            bone.Begin(Turned(20f - Swing * Frame));
+            bone.Step(Turned(angle = 20f), 0f, 2000f, Frame);
+            return bone;
+        }
+
+        static Quaternion Turned(float degrees) => Quaternion.AngleAxis(degrees, Vector3.right);
+
+        [Test] public void A_change_of_clip_goes_on_from_the_old_pose_at_the_old_speed()
+        {
+            var bone = SwingingThigh(out float angle);
+            bone.Change(Turned(-30f), 0f, 0.001f);
+            Assert.AreEqual(angle + Swing * 0.001f, Quaternion.Angle(Quaternion.identity, bone.Output), 0.05f);
+            float before = Quaternion.Angle(Turned(-30f), bone.Output);
+            bone.Step(Turned(-30f), Fade, 2000f, 0.001f);
+            Assert.AreEqual(Swing * 0.001f, Quaternion.Angle(Turned(-30f), bone.Output) - before, 0.1f);
+        }
+
+        [Test] public void The_old_pose_is_gone_after_the_duration()
+        {
+            var bone = SwingingThigh(out _);
+            bone.Change(Turned(-30f), 0f, Frame);
+            float start = bone.Distance;
+            for (int i = 0; i < 10; i++) bone.Step(Turned(-30f), Fade, 2000f, Frame);
+            Assert.Less(bone.Distance, start * 0.05f);
+        }
+
+        [Test] public void Changes_in_every_frame_do_not_carry_a_bone_away()
+        {
+            foreach (float frame in new[] { 1f / 60f, 1f / 30f, 1f / 20f })
+            {
+                var bone = SwingingThigh(out _);
+                bone.Change(Turned(20f), 0f, frame);
+                float furthest = 0f;
+                for (int i = 0; i < 60; i++)
+                {
+                    bone.Change(Turned(i % 2 == 0 ? 0f : 20f), Fade, frame);
+                    furthest = Mathf.Max(furthest, Quaternion.Angle(Turned(20f), bone.Output));
+                }
+                // One change with this speed overshoots by speed / (fade * e) = 17 degrees after its first frame.
+                Assert.Less(furthest, Swing * frame + 20f, $"at {frame:0.000} s a frame");
+                Assert.Less(Quaternion.Angle(Turned(10f), bone.Output), 15f, "it stays with the clips");
+            }
+        }
+
+        [Test] public void A_carried_position_fades_through_changes_in_every_frame()
+        {
+            var hips = new CarriedPosition();
+            hips.Begin(Vector3.zero);
+            hips.Step(Vector3.up * 0.1f, 0f, Frame);   // 2 m/s
+            hips.Change(Vector3.zero, 0f, Frame);
+            for (int i = 0; i < 40; i++) hips.Change(Vector3.zero, Fade, Frame);
+            Assert.Less(hips.Output.magnitude, 0.001f);
+        }
     }
 }

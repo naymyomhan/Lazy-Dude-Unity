@@ -15,5 +15,7 @@
 - Animation: paired animations, look at, hit reactions, ragdolls with a builder.
 - Debugging: Rewind, which records the last seconds and shows them again on the characters.
 - Saving: save games with slots, saved objects, upgrades and a window.
+- Fixed: legs flew up when the animation changed in several frames in a row (`PoseInertializer`). What is left of an older
+  change now goes on fading instead of being carried on at full speed.
 - Works with **Enter Play Mode Options** that skip the domain reload, the default of new projects: nothing of the last run
   is left in the next one.
