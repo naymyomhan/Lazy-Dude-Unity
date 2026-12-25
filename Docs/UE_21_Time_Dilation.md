@@ -14,10 +14,13 @@
 | # | စမ်းတာ | ရလဒ် |
 |---|---|---|
 | T1–T4 | အချိန်ကုန်၊ ဆင့်တာ၊ ပုံမှန်ကို ချောချောပြန်၊ ရပ် | အောင် |
+| T5 | ကမ္ဘာ 0.1၊ pause၊ ပုံမှန်ပြန် တစ်လျှောက် `KeepNormalSpeed` character ရဲ့ frame တိုင်း | အမြဲ 20 ms (အရင်က ပထမ frame 200 ms) |
 | C1 | Enemy ခုတ်နေတုန်း 0.25 | Montage 0.400 → 0.100 စက္ကန့် |
 | C2 | Player ပြေးနေတုန်း 0.25 | 1.75 m → 0.44 m၊ ခြေလှမ်း 0.160 → 0.040 |
 | C3 | ခုတ်နေတုန်း ရပ် 0 | လက် 0.00 mm ရွေ့၊ ပြီးရင် ဆက်ခုတ်ပြီး ထိ |
 | C4 | ကမ္ဘာ 0.2၊ player ပုံမှန် | Player 1.75 m၊ enemy montage 0.100 စက္ကန့် |
 | C5 | Pause | 0 စက္ကန့် |
+
+Unity က `timeScale` အသစ်ကို [နောက် frame မှ](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Time-timeScale.html) သုံးတယ်။ ဒါကြောင့် `KeepNormalSpeed` က ဒီ frame ကို တကယ်တွက်ခဲ့တဲ့ speed (`WorldClock.FrameScale`) နဲ့ ပြန်စားတယ်၊ တောင်းထားတဲ့ speed အသစ်နဲ့ မဟုတ်ဘူး။ ကမ္ဘာ 0 ဒါမှမဟုတ် pause မှာတော့ ဒီ character လည်း ရပ်တယ်။
 
 C1 က C5 ကို playtest `Clocks` နဲ့ စမ်းတယ်။ Hit stop ကို game မှာ ထည့်တာက P5_07။

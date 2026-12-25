@@ -16,9 +16,25 @@ namespace LazyDude
 
         readonly TimeScaleStack stack = new TimeScaleStack();
         bool paused;
+        float frameScale = 1f;
+        int frame = -1;
 
         /// <summary>Speed of the world without pause; 1 is normal.</summary>
         public static float Scale => instance ? instance.stack.Value : 1f;
+
+        /// <summary>
+        /// The speed that <see cref="Time.deltaTime"/> of this frame was made with. Unity uses a new time scale from the next
+        /// frame on, so in the frame of a change this is not yet <see cref="Scale"/>. It keeps its value while time stands still.
+        /// </summary>
+        internal static float FrameScale
+        {
+            get
+            {
+                if (!instance) return 1f;
+                instance.BeginFrame();
+                return instance.frameScale;
+            }
+        }
 
         /// <summary>Everything that follows game time stands still.</summary>
         public static bool Paused
@@ -45,12 +61,22 @@ namespace LazyDude
 
         void Update()
         {
+            BeginFrame();
             if (!paused) stack.Advance(Time.unscaledDeltaTime);
             Apply();
         }
 
+        /// <summary>Notes the time scale that the frame started with, before anything changes it.</summary>
+        void BeginFrame()
+        {
+            if (frame == Time.frameCount) return;
+            frame = Time.frameCount;
+            if (Time.timeScale > 0f) frameScale = Time.timeScale;
+        }
+
         void Apply()
         {
+            BeginFrame();
             Time.timeScale = paused ? 0f : stack.Value;
             // Physics steps as often per real second as before, or moving bodies would stutter in slow motion.
             Time.fixedDeltaTime = normalStep * Mathf.Clamp(stack.Value, 0.05f, 1f);

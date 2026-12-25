@@ -17,5 +17,7 @@
 - Saving: save games with slots, saved objects, upgrades and a window.
 - Fixed: legs flew up when the animation changed in several frames in a row (`PoseInertializer`). What is left of an older
   change now goes on fading instead of being carried on at full speed.
+- Fixed: a character with `ActorClock.KeepNormalSpeed` got one frame that was too long when a slow motion began, and frames that
+  were too short while it ended. The clock now makes up for the speed that the frame was made with, not for the next one.
 - Works with **Enter Play Mode Options** that skip the domain reload, the default of new projects: nothing of the last run
   is left in the next one.

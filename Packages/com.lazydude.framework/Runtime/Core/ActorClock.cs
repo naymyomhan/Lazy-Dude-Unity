@@ -30,8 +30,8 @@ namespace LazyDude
         public TimeScaleSource Slow(float scale, float seconds = float.PositiveInfinity, float blendOut = 0f) => stack.Add(scale, seconds, blendOut);
 
         /// <summary>
-        /// While this is asked for, the slow motion of <see cref="WorldClock"/> does not touch the character. Every true
-        /// needs a false later.
+        /// While this is asked for, the slow motion of <see cref="WorldClock"/> does not touch the character. In a pause, or
+        /// when the world stands still, it stands still too. Every true needs a false later.
         /// </summary>
         public void KeepNormalSpeed(bool keep) => keepNormal += keep ? 1 : -1;
 
@@ -44,7 +44,7 @@ namespace LazyDude
         {
             stack.Advance(Time.deltaTime);
             float scale = stack.Value;
-            if (keepNormal > 0 && WorldClock.Scale > 0f) scale /= WorldClock.Scale;
+            if (keepNormal > 0) scale /= WorldClock.FrameScale;
             DeltaTime = Time.deltaTime * scale;
             Now += DeltaTime;
             if (scale == Scale) return;

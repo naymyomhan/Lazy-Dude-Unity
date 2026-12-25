@@ -1,5 +1,8 @@
 using System;
+using System.Collections;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace LazyDude.Tests
 {
@@ -53,6 +56,49 @@ namespace LazyDude.Tests
             ((IDisposable)slow).Dispose();
             stack.Advance(0f);
             Assert.That((stack.Value, slow.IsActive), Is.EqualTo((1f, false)));
+        }
+
+        // T5
+        [UnityTest] public IEnumerator ACharacterThatKeepsNormalSpeedDoesNotNoticeSlowMotion()
+        {
+            const float frame = 0.02f;
+            yield return new EnterPlayMode();
+            Time.captureDeltaTime = frame;
+            var kept = new GameObject("Kept").AddComponent<ActorClock>();
+            var other = new GameObject("Other").AddComponent<ActorClock>();
+            kept.KeepNormalSpeed(true);
+            yield return null;
+            yield return null;
+
+            string wrong = "";
+            void Check(string when)
+            {
+                if (Mathf.Abs(kept.DeltaTime - frame) > 1e-4f) wrong += $"{when}: {kept.DeltaTime * 1000f:F1} ms\n";
+                if (Mathf.Abs(other.DeltaTime - Time.deltaTime) > 1e-6f) wrong += $"{when}: the other one {other.DeltaTime * 1000f:F1} ms\n";
+            }
+
+            var slow = WorldClock.Slow(0.1f, float.PositiveInfinity, 0.05f);
+            for (int i = 0; i < 4; i++) { yield return null; Check($"slow, frame {i}"); }
+            float slowWorld = Time.deltaTime;
+
+            WorldClock.Paused = true;
+            for (int i = 0; i < 3; i++) { yield return null; if (kept.DeltaTime != 0f) wrong += $"pause, frame {i}: {kept.DeltaTime * 1000f:F1} ms\n"; }
+            WorldClock.Paused = false;
+            for (int i = 0; i < 3; i++) { yield return null; Check($"after the pause, frame {i}"); }
+
+            slow.Stop();
+            for (int i = 0; i < 1000 && slow.IsActive; i++) { yield return null; Check($"back to normal, frame {i}"); }
+            for (int i = 0; i < 3; i++) { yield return null; Check($"normal, frame {i}"); }
+
+            Assert.That(wrong, Is.Empty);
+            Assert.That(slowWorld, Is.EqualTo(frame * 0.1f).Within(1e-5f), "the world was slow");
+            Assert.That(Time.deltaTime, Is.EqualTo(frame).Within(1e-5f), "the world is back");
+        }
+
+        [UnityTearDown] public IEnumerator LeavePlayMode()
+        {
+            Time.captureDeltaTime = 0f;
+            if (Application.isPlaying) yield return new ExitPlayMode();
         }
     }
 }
