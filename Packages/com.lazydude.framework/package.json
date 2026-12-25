@@ -16,12 +16,5 @@
     "com.unity.modules.physics": "1.0.0",
     "com.unity.modules.terrain": "1.0.0",
     "com.unity.modules.uielements": "1.0.0"
-  },
-  "samples": [
-    {
-      "displayName": "Arena",
-      "description": "A small ruined court with two guards: sword combo, dodge, backstab, ragdolls, AI, HUD and save games, made with the modules of this package. Needs the Universal Render Pipeline.",
-      "path": "Samples~/Arena"
-    }
-  ]
+  }
 }

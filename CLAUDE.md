@@ -12,8 +12,6 @@ The home of the Unity package `com.lazydude.framework`: gameplay systems and edi
 ## Facts
 
 - Plan and specs: `Docs/Plan.md`, tasks `UE_xx`. A change of a system also updates its spec, the README and the CHANGELOG of the package.
-- `bash Tools/compile.sh`, `bash Tools/test.sh` (package tests; also says when `Assets/Arena` was not saved into the package). The editor has to be open.
-- Playtests of the demo, with the Arena scene open: `bash Tools/arena/tests.sh Fight Guard Stab Rest Load`. They mute the sound.
-- `Tools/arena/make.sh` runs the makers of the Arena's model, clips, data and scene.
-- `_Output/` is scratch and not in git.
+- `bash Tools/compile.sh`, `bash Tools/test.sh` (package tests). The editor has to be open.
+- There is no demo game: the user does not want one in this project. The game below is where the systems are played.
 - The game `S:/Unity/Do_Not_Give_Up_Unity` uses the package from here by a relative path in its `Packages/manifest.json`: a change here is in the game at once, so run the playtests of the game after changing behaviour. Do not rename or move this folder without changing that line.

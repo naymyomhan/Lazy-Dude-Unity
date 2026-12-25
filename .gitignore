@@ -4,7 +4,6 @@
 /[Bb]uild*/
 /[Ll]ogs/
 /[Uu]ser[Ss]ettings/
-/_Output/
 *.csproj
 *.sln
 *.slnx

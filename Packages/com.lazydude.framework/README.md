@@ -10,11 +10,6 @@ Copy this folder to `Packages/com.lazydude.framework` of a project, or add it in
 Scripts that are not in an assembly definition can use every module at once. A script inside your own assembly
 definition needs a reference to the modules it uses, for example `LazyDude.Tags`.
 
-## Try the sample
-
-In the Package Manager window select LazyDude, open the **Samples** tab and import **Arena**: a ruined court with two guards,
-where every module below is at work. It needs the Universal Render Pipeline. Its own `README.md` says which file shows what.
-
 ## Modules
 
 | Assembly | What it is for |

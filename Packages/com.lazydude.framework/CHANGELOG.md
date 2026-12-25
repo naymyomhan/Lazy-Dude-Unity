@@ -15,6 +15,5 @@
 - Animation: paired animations, look at, hit reactions, ragdolls with a builder.
 - Debugging: Rewind, which records the last seconds and shows them again on the characters.
 - Saving: save games with slots, saved objects, upgrades and a window.
-- Sample: Arena, a small playable court that uses every module.
 - Works with **Enter Play Mode Options** that skip the domain reload, the default of new projects: nothing of the last run
   is left in the next one.

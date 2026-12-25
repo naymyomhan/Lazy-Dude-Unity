@@ -634,14 +634,14 @@ PlayerSettings:
   m_RenderingPath: 1
   m_MobileRenderingPath: 1
   windowsCopyVCRuntime: 1
-  metroPackageName: sampletest
+  metroPackageName: LazyDude
   metroPackageVersion: 
   metroCertificatePath: 
   metroCertificatePassword: 
   metroCertificateSubject: 
   metroCertificateIssuer: 
   metroCertificateNotAfter: 0000000000000000
-  metroApplicationDescription: sampletest
+  metroApplicationDescription: LazyDude
   wsaImages: {}
   metroTileShortName: 
   metroTileShowName: 0

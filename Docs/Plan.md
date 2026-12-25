@@ -27,7 +27,7 @@ Task ID ရှေ့က `UE_` ဆိုတာ "Unreal ကနေ နမူနာ�
 | UE_15 | Look At | ခေါင်းနဲ့ ကြည့် | ပြီးပြီ |
 | UE_16 | Physical Animation | ထိရင် တုန်၊ သေရင် ragdoll | ပြီးပြီ |
 | UE_17 | Rewind Debugger | မှတ်ထားတဲ့ play ကို နောက်ပြန်ကြည့် | ပြီးပြီ |
-| UE_18 | — | လိုင်စင်စစ်၊ sample၊ လမ်းညွှန်၊ ပထမ version | ပြီးပြီ |
+| UE_18 | — | လိုင်စင်စစ်၊ လမ်းညွှန်၊ ပထမ version | ပြီးပြီ |
 | UE_19 | StateTree | AI နဲ့ boss phase ကို data အဖြစ် ဆောက် | ပြီးပြီ |
 | UE_20 | AI Perception | မြင် / ကြား / ထိ အာရုံ၊ မှတ်ဉာဏ် | ပြီးပြီ |
 | UE_21 | Custom Time Dilation | Character တစ်ယောက်ချင်း အချိန်နှေး | ပြီးပြီ |
@@ -62,7 +62,6 @@ Packages/<package id>/
   Runtime/   Tags  Animation  Abilities  AI  Debugging
   Editor/    Tags  Animation  Abilities  Validation
   Tests/     Editor  Runtime
-  Samples/
 ```
 
 - Folder တစ်ခုစီက assembly (`.asmdef`) တစ်ခု။ Abilities က Tags နဲ့ Animation ကို သုံးတယ်၊ ပြောင်းပြန် မသုံးရ။ Montage ပဲ လိုတဲ့ project က GAS code ကို မထိဘဲ သုံးလို့ရမယ်။
@@ -89,7 +88,7 @@ Unity အတွက် ရှိပြီးသား GAS ကို ယူသု�
 - အလုပ်လုပ်ပုံ: source ဖတ်ပြီး **သဘောတရားကို spec မှာ ကိုယ့်စကားနဲ့ ရေး**၊ code ကို spec ကနေပဲ ရေး။ တစ်ကြောင်းချင်း C# ဘာသာမပြန်ရ။
 - ရှိပြီးသား code တွေက Unreal project ကနေ port လုပ်ထားတာမို့ UE_18 မှာ ဖိုင်တစ်ခုချင်း ပြန်စစ်မယ်။
 - နာမည်မှာ Epic ရဲ့ `UE`၊ `Unreal` မပါအောင် **LazyDude** လို့ ပေးထားတယ် (user ရွေး၊ 2026-12-25)။ ကိုယ်တိုင်သုံးဖို့နဲ့ သူငယ်ချင်းတွေကို မျှပေးဖို့ပဲမို့ trademark မစစ်တော့ဘူး။
-- Mannequin၊ animation၊ အသံ မပါရ။ Sample အတွက် ကိုယ်ပိုင် ဒါမှမဟုတ် CC0 asset သုံးမယ်။
+- Mannequin၊ animation၊ အသံ မပါရ။
 
 ## ၆။ အန္တရာယ်
 
@@ -102,4 +101,4 @@ Unity အတွက် ရှိပြီးသား GAS ကို ယူသု�
 1. အပေါ်က စာရင်းနဲ့ အစဉ်။
 2. Package id: `com.lazydude.framework`။ နောက်မှပြောင်းရင် သုံးတဲ့ project တိုင်း ပြင်ရမယ်။
 
-Spec များ: [UE_01](UE_01_Package_Foundation.md) · [UE_02](UE_02_Gameplay_Tags.md) · [UE_03](UE_03_Montages_And_Notifies.md) · [UE_04](UE_04_Motion_Warping.md) · [UE_05](UE_05_Locomotion_Kit.md) · [UE_06](UE_06_Attributes_And_Effects.md) · [UE_07](UE_07_Abilities.md) · [UE_08](UE_08_Gameplay_Cues.md) · [UE_09](UE_09_Gameplay_Debugger.md) · [UE_10](UE_10_Play_From_Here_And_Cheats.md) · [UE_11](UE_11_Data_Validation.md) · [UE_12](UE_12_Data_Tables.md) · [UE_13](UE_13_Paired_Animation.md) · [UE_14](UE_14_Environment_Query.md) · [UE_15](UE_15_Look_At.md) · [UE_16](UE_16_Physical_Animation.md) · [UE_17](UE_17_Rewind.md) · [UE_18](UE_18_Samples_And_Release.md) · [UE_19](UE_19_State_Tree.md) · [UE_20](UE_20_Perception.md) · [UE_21](UE_21_Time_Dilation.md) · [UE_22](UE_22_Save_Game.md) · [UE_23](UE_23_Gameplay_Messages.md) · [UE_24](UE_24_Chooser.md) · [UE_25](UE_25_Smart_Objects.md) · [UE_26](UE_26_Surfaces.md)
+Spec များ: [UE_01](UE_01_Package_Foundation.md) · [UE_02](UE_02_Gameplay_Tags.md) · [UE_03](UE_03_Montages_And_Notifies.md) · [UE_04](UE_04_Motion_Warping.md) · [UE_05](UE_05_Locomotion_Kit.md) · [UE_06](UE_06_Attributes_And_Effects.md) · [UE_07](UE_07_Abilities.md) · [UE_08](UE_08_Gameplay_Cues.md) · [UE_09](UE_09_Gameplay_Debugger.md) · [UE_10](UE_10_Play_From_Here_And_Cheats.md) · [UE_11](UE_11_Data_Validation.md) · [UE_12](UE_12_Data_Tables.md) · [UE_13](UE_13_Paired_Animation.md) · [UE_14](UE_14_Environment_Query.md) · [UE_15](UE_15_Look_At.md) · [UE_16](UE_16_Physical_Animation.md) · [UE_17](UE_17_Rewind.md) · [UE_18](UE_18_Release.md) · [UE_19](UE_19_State_Tree.md) · [UE_20](UE_20_Perception.md) · [UE_21](UE_21_Time_Dilation.md) · [UE_22](UE_22_Save_Game.md) · [UE_23](UE_23_Gameplay_Messages.md) · [UE_24](UE_24_Chooser.md) · [UE_25](UE_25_Smart_Objects.md) · [UE_26](UE_26_Surfaces.md)
