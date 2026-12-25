@@ -11,7 +11,7 @@ namespace LazyDude.Tests
         static Vector3 Authored(float t) { t /= Length; return new Vector3(0.2f * Mathf.Sin(t * Mathf.PI), 0.1f * t, 2f * t * t); }
         static float AuthoredYaw(float t) => 30f * t / Length;
 
-        static Pose Play(MotionWarpWindow window, System.Func<float, WarpTarget> target, int steps, bool still = false)
+        static Pose Play(MotionWarpWindow window, System.Func<float, WarpTarget> target, int steps, bool still = false, System.Action<float, Vector3> watch = null)
         {
             window.time = 0f;
             window.duration = Length;
@@ -23,9 +23,10 @@ namespace LazyDude.Tests
                 Vector3 World(Vector3 v) => Quaternion.Euler(0f, startYaw + turned - AuthoredYaw(from), 0f) * v;
                 Vector3 delta = still ? Vector3.zero : World(Authored(to) - Authored(from)), rest = still ? Vector3.zero : World(Authored(Length) - Authored(from));
                 float yaw = AuthoredYaw(to) - AuthoredYaw(from);
-                MotionWarping.Warp(window, target(from), pose, rest, still ? 0f : LazyMath.Flat(Authored(Length)).magnitude, AuthoredYaw(Length) - AuthoredYaw(from), dt / (Length - from), dt, ref delta, ref yaw);
+                MotionWarping.Warp(window, target(from), pose, rest, still ? 0f : LazyMath.Flat(Authored(Length)).magnitude, AuthoredYaw(Length) - AuthoredYaw(from), dt / (Length - from), dt, ref delta, ref yaw, from / Length);
                 turned += yaw;
                 pose = new Pose(pose.position + delta, Quaternion.Euler(0f, startYaw + turned, 0f));
+                watch?.Invoke(to / Length, pose.position);
             }
             return pose;
         }
@@ -76,6 +77,42 @@ namespace LazyDude.Tests
         [Test] public void Keep_leaves_the_turning()
         {
             Assert.AreEqual(70f, Yaw(Play(new MotionWarpWindow { rotation = WarpRotation.Keep }, _ => At(5f, 0f, 8f, 200f), 60)), 1e-2f);
+        }
+
+        [Test] public void A_jump_bows_upwards_and_lands_on_the_target([Values(1, 7, 60)] int steps, [Values] bool still)
+        {
+            float top = 0f;
+            var end = Play(new MotionWarpWindow { height = true, arc = 1.5f }, _ => At(5f, 2f, 9f, 40f), steps, still, (_, place) => top = Mathf.Max(top, place.y));
+            Assert.AreEqual(2f, end.position.y, 1e-3f);
+            Assert.AreEqual(9f, end.position.z, 1e-3f);
+            if (steps == 60) Assert.AreEqual(3.05f, top, 0.05f);   // half of the climb, the bow, and a little that lies behind the middle
+        }
+
+        // First up along the wall, then over the edge.
+        static AnimationCurve Early => AnimationCurve.Linear(0f, 0f, 0.5f, 1f);
+        static AnimationCurve Late => new AnimationCurve(new Keyframe(0f, 0f, 0f, 0f), new Keyframe(0.5f, 0f, 0f, 2f), new Keyframe(1f, 1f, 2f, 2f));
+
+        [Test] public void Curves_shape_the_way([Values] bool still)
+        {
+            var end = Play(new MotionWarpWindow { height = true, progress = Late, climb = Early }, _ => At(5f, 3f, 7f, 40f), 60, still, (share, place) =>
+            {
+                Assert.AreEqual(1f + 2f * Mathf.Clamp01(share * 2f), place.y, 0.01f);
+                Assert.AreEqual(5f + 2f * Mathf.Clamp01(share * 2f - 1f), place.z, 0.01f);
+            });
+            Assert.AreEqual(0f, (end.position - new Vector3(5f, 3f, 7f)).magnitude, 1e-3f);
+        }
+
+        [Test] public void Curves_keep_to_the_limit([Values(1, 60)] int steps)
+        {
+            var end = Play(new MotionWarpWindow { maxDistance = 3f, progress = Late }, _ => At(5f, 0f, 25f, 0f), steps);
+            Assert.AreEqual(3f, Flat(end.position, new Vector3(5f, 0f, 5f)), 0.01f);
+        }
+
+        [Test] public void Tells_what_is_wrong_with_the_curves()
+        {
+            Assert.IsNull(new MotionWarpWindow { target = "T", height = true, arc = 1f, climb = Early }.Problem);
+            Assert.IsNotNull(new MotionWarpWindow { target = "T", arc = 1f }.Problem);
+            Assert.IsNotNull(new MotionWarpWindow { target = "T", progress = AnimationCurve.Linear(0f, 0f, 1f, 0.5f) }.Problem);
         }
     }
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0] - 2026-12-26
+
+- New: `LimbIK` keeps hands and feet exactly at a place, on any Humanoid: from code with `Hold`, or in a montage with a
+  **Limb IK** window. The hips give way when a limb is too short.
+- New: `LimbStepper` lets a character climb a ladder rung by rung.
+- `MotionWarpWindow` has `Progress` and `Climb`, curves for when the way and the height are covered, and `Arc` for jumps.
+  Montages that do not use them play as before.
+
 ## [0.1.1] - 2026-12-26
 
 - Fixed: a copy of a character that already runs (`Instantiate` on an object of the scene) stood without animation. `AnimatorGraph`

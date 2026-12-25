@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.1.1
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.2.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -21,7 +21,7 @@ definition needs a reference to the modules it uses, for example `LazyDude.Tags`
 |---|---|
 | `LazyDude.Core` | Interpolation, angles and poses; `ActorClock` and `WorldClock` for hit stops and slow motion; `OneShot` for pooled sounds and effects |
 | `LazyDude.Tags` | Gameplay tags: names in levels, containers, queries, counted tags and a project-wide list |
-| `LazyDude.Animation` | Montages with notifies, root motion with motion warping, foot-synced locomotion, distance-matched stops and turns, pose inertialization, orientation warping, foot placement; paired animations, look at, hit reactions, ragdolls |
+| `LazyDude.Animation` | Montages with notifies, root motion with motion warping, foot-synced locomotion, distance-matched stops and turns, pose inertialization, orientation warping, foot placement; hands and feet that reach an exact place, ladders; paired animations, look at, hit reactions, ragdolls |
 | `LazyDude.Gameplay` | Messages by tag, chooser tables (pick an asset by conditions), surface types of colliders and terrain |
 | `LazyDude.Abilities` | Attributes, gameplay effects, abilities, cues: what a character is, what happens to it and what it can do |
 | `LazyDude.AI` | State trees with an editor, perception (sight, hearing, damage, closeness), environment queries, smart objects, path following |
@@ -90,10 +90,16 @@ definition needs a reference to the modules it uses, for example `LazyDude.Tags`
 4. Call `montages.Play(montage, "Section")` and `montages.Tick(Time.deltaTime)` once per frame.
 5. For your own events derive from `AnimNotify` or `AnimNotifyState`; they show up in the Montage Editor.
 
+A **Motion Warping** window can also carry a clip that stays in place: `Progress` and `Climb` say when it goes forward and up,
+`Arc` bends the way into a jump.
+
 For more, next to the Animator of a Humanoid:
 
 - `LookAt`: set `Target` and the character looks at it.
 - `HitReaction`: `AddHit(point, impulse)` lets the body give way to a blow, on top of any animation.
+- `LimbIK`: `Hold(Limb.LeftHand, new LimbTarget(place, rotation))` keeps the palm or the ball of a foot exactly there, for ledges,
+  handles and rungs; `Release()` gives it back to the animation. In a montage, add a **Limb IK** window and call `SetTarget`.
+- `LimbStepper`: moves hands and feet from rung to rung of a ladder by the height that was climbed.
 - `Ragdoll`: press **Build** in its Inspector, then call `Fall` and `GetUp`. Switch off what moves the character meanwhile.
 - **Create > LazyDude > Paired Animation**: a backstab or a grab. Set the places of both characters in its Inspector,
   then `if (scene.CanPlay(a, b)) scene.Play(a, b);`

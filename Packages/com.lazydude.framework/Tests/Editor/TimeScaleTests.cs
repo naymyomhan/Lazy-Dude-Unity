@@ -63,6 +63,7 @@ namespace LazyDude.Tests
         {
             const float frame = 0.02f;
             yield return new EnterPlayMode();
+            Application.runInBackground = true;   // or no frame goes by while another window is in front
             Time.captureDeltaTime = frame;
             var kept = new GameObject("Kept").AddComponent<ActorClock>();
             var other = new GameObject("Other").AddComponent<ActorClock>();

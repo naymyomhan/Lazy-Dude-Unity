@@ -51,11 +51,24 @@ namespace LazyDude.Animation
         /// <summary>Longest way to a target in metres; a target that is farther away is only approached. 0 for no limit.</summary>
         [Min(0f), Tooltip("Longest way the window may carry the character, in metres. A target farther away is only approached. 0: no limit.")]
         public float maxDistance;
+        /// <summary>Share of the way over the ground by the share of the window. Without keys the clip decides.</summary>
+        [Tooltip("Share of the way over the ground by the share of the window. Without keys the clip decides, and a clip that stands still moves evenly.")]
+        public AnimationCurve progress = new AnimationCurve();
+        /// <summary>Share of the climb by the share of the window, when <see cref="height"/> is on. Without keys the clip decides.</summary>
+        [Tooltip("Share of the climb by the share of the window, when Height is on. Without keys the clip decides, and a clip that stands still rises evenly.")]
+        public AnimationCurve climb = new AnimationCurve();
+        /// <summary>How far the way bows upwards in its middle, in metres, when <see cref="height"/> is on: a jump.</summary>
+        [Min(0f), Tooltip("How far the way bows upwards in its middle, in metres, when Height is on: a jump.")]
+        public float arc;
 
         /// <inheritdoc/>
         public override string Label => string.IsNullOrEmpty(target) ? null : target;
         /// <inheritdoc/>
-        public override string Problem => string.IsNullOrEmpty(target) ? "Name the target." : !translation && !height && rotation == WarpRotation.Keep ? "Warps nothing." : null;
+        public override string Problem => string.IsNullOrEmpty(target) ? "Name the target." : !translation && !height && rotation == WarpRotation.Keep ? "Warps nothing."
+            : !height && (arc > 0f || HasKeys(climb)) ? "Climb and Arc need Height." : !Arrives(progress) || !Arrives(climb) ? "A curve has to end at 1, or it never arrives." : null;
+
+        internal static bool HasKeys(AnimationCurve curve) => curve != null && curve.length > 0;
+        static bool Arrives(AnimationCurve curve) => !HasKeys(curve) || Mathf.Abs(curve.Evaluate(1f) - 1f) < 0.01f;
     }
 
     /// <summary>Where a warp ends. It may follow an object that moves.</summary>
@@ -166,7 +179,7 @@ namespace LazyDude.Animation
             span.Clip.RootDelta(span.From, window.End, out var localRest, out float yawRest);
             span.Clip.RootDelta(window.time, window.End, out var localWay, out _);
             float share = (span.To - span.From) / Mathf.Max(window.End - span.From, 1e-4f);
-            Warp(window, target, actor, actor.rotation * localRest, LazyMath.Flat(localWay).magnitude, yawRest, share, dt, ref delta, ref yawDelta);
+            Warp(window, target, actor, actor.rotation * localRest, LazyMath.Flat(localWay).magnitude, yawRest, share, dt, ref delta, ref yawDelta, Mathf.Clamp01((span.From - window.time) / window.duration));
             return window;
         }
 
@@ -188,12 +201,25 @@ namespace LazyDude.Animation
         /// <param name="dt">Length of the step.</param>
         /// <param name="delta">The authored way of this step; gets the bent one.</param>
         /// <param name="yawDelta">The authored turning of this step; gets the bent one.</param>
-        public static void Warp(MotionWarpWindow window, in WarpTarget target, Pose actor, Vector3 rest, float way, float yawRest, float timeShare, float dt, ref Vector3 delta, ref float yawDelta)
+        /// <param name="over">Share of the window that is over at the start of the step, for its curves.</param>
+        public static void Warp(MotionWarpWindow window, in WarpTarget target, Pose actor, Vector3 rest, float way, float yawRest, float timeShare, float dt, ref Vector3 delta, ref float yawDelta, float over = 0f)
         {
             timeShare = Mathf.Clamp01(timeShare);
+            float then = over + (1f - over) * timeShare;   // share of the window that is over at the end of the step
             Vector3 toTarget = target.Position - actor.position;
-            if (window.translation) delta = Skew(LazyMath.Flat(delta), LazyMath.Flat(rest), Reachable(LazyMath.Flat(toTarget), window, LazyMath.Flat(rest).magnitude, way, timeShare, dt), timeShare) + Vector3.up * delta.y;
-            if (window.height) delta.y += (toTarget.y - rest.y) * timeShare;
+            if (window.translation && MotionWarpWindow.HasKeys(window.progress))
+            {
+                float done = window.progress.Evaluate(over);
+                delta = Reachable(LazyMath.Flat(toTarget), window, 1f - done, 1f, timeShare, dt) * ShareOfRest(window.progress, over, then) + Vector3.up * delta.y;
+            }
+            else if (window.translation) delta = Skew(LazyMath.Flat(delta), LazyMath.Flat(rest), Reachable(LazyMath.Flat(toTarget), window, LazyMath.Flat(rest).magnitude, way, timeShare, dt), timeShare) + Vector3.up * delta.y;
+            if (window.height)
+            {
+                // The bow lies on top of the way, so what is left of the way is seen from below it.
+                float bow = Bow(over) * window.arc, left = toTarget.y + bow;
+                delta.y = MotionWarpWindow.HasKeys(window.climb) ? left * ShareOfRest(window.climb, over, then) : delta.y + (left - rest.y) * timeShare;
+                delta.y += Bow(then) * window.arc - bow;
+            }
 
             if (window.rotation == WarpRotation.Keep) return;
             float yaw = actor.rotation.eulerAngles.y, wanted = target.Rotation.eulerAngles.y;
@@ -204,6 +230,17 @@ namespace LazyDude.Animation
             }
             yawDelta += Mathf.DeltaAngle(yaw + yawRest, wanted) * timeShare;
             if (window.maxTurnRate > 0f) yawDelta = Mathf.Clamp(yawDelta, -window.maxTurnRate * dt, window.maxTurnRate * dt);
+        }
+
+        // A jump without a push on its way: fastest at both ends, and highest in the middle.
+        static float Bow(float share) => 4f * share * (1f - share);
+
+        // How much of what is left a step takes, so that the way also ends at a target that moved.
+        static float ShareOfRest(AnimationCurve curve, float from, float to)
+        {
+            if (to >= 1f) return 1f;
+            float done = curve.Evaluate(from), rest = 1f - done;
+            return Mathf.Abs(rest) < 1e-4f ? 0f : (curve.Evaluate(to) - done) / rest;
         }
 
         // The limit counts for the whole window, so the rest of it only gets its share: of the authored way, or of the

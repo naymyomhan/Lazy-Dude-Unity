@@ -26,25 +26,31 @@ namespace LazyDude.Tests
             ("RightUpperArm", "Chest", new Vector3(0.18f, 1.4f, 0f)), ("RightLowerArm", "RightUpperArm", new Vector3(0.45f, 1.4f, 0f)), ("RightHand", "RightLowerArm", new Vector3(0.7f, 1.4f, 0f)),
         };
 
-        public static Animator Make(List<Object> made)
+        /// <param name="lying">Like a model from a file with another up axis: the avatar has the turn in the root, the model in the object below it.</param>
+        public static Animator Make(List<Object> made, bool lying = false)
         {
             var body = new GameObject("Body");
             made.Add(body);
+            var file = new GameObject("File").transform;
+            file.SetParent(body.transform, false);
+            var turn = Quaternion.Euler(-90f, 0f, 0f);
+            if (lying) body.transform.rotation = turn;
             var all = new Dictionary<string, Transform> { ["Body"] = body.transform };
             foreach (var (bone, parent, place) in Bones)
             {
                 var made1 = new GameObject(bone).transform;
-                made1.SetParent(all[parent], false);
-                made1.position = place;
+                made1.SetParent(parent == "Body" ? file : all[parent], false);
+                made1.SetPositionAndRotation(place, Quaternion.identity);
                 all.Add(bone, made1);
             }
             var avatar = AvatarBuilder.BuildHumanAvatar(body, new HumanDescription
             {
                 human = Bones.Select(b => new HumanBone { boneName = b.bone, humanName = b.bone, limit = new HumanLimit { useDefaultValues = true } }).ToArray(),
-                skeleton = all.Values.Select(t => new SkeletonBone { name = t.name, position = t.localPosition, rotation = t.localRotation, scale = Vector3.one }).ToArray(),
+                skeleton = all.Values.Append(file).Select(t => new SkeletonBone { name = t.name, position = t.localPosition, rotation = t.localRotation, scale = Vector3.one }).ToArray(),
                 upperArmTwist = 0.5f, lowerArmTwist = 0.5f, upperLegTwist = 0.5f, lowerLegTwist = 0.5f, armStretch = 0.05f, legStretch = 0.05f,
             });
             made.Add(avatar);
+            if (lying) (body.transform.rotation, file.localRotation) = (Quaternion.identity, turn);
             var animator = body.AddComponent<Animator>();
             animator.avatar = avatar;
             return animator;
