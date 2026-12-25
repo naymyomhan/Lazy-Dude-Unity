@@ -4,7 +4,7 @@ Task ID ရှေ့က `UE_` ဆိုတာ "Unreal ကနေ နမူနာ�
 
 2026-12-25 · အခြေအနေ: **အကုန်ပြီးပြီ**
 
-**ပန်းတိုင်:** Unreal မှာ သုံးနေကျ gameplay system နဲ့ tool တွေကို Unity project တိုင်းမှာ ပြန်သုံးလို့ရတဲ့ package တစ်ခု။ Do Not Give Up က ပထမဆုံး သုံးတဲ့ project ဖြစ်ပြီး အလုပ်လုပ်မလုပ် စမ်းတဲ့နေရာလည်း ဖြစ်တယ်။
+**ပန်းတိုင်:** Unreal မှာ သုံးနေကျ gameplay system နဲ့ tool တွေကို Unity project တိုင်းမှာ ပြန်သုံးလို့ရတဲ့ package တစ်ခု။ Game တစ်ခုက ပထမဆုံး သုံးတဲ့ project ဖြစ်ပြီး အလုပ်လုပ်မလုပ် စမ်းတဲ့နေရာလည်း ဖြစ်တယ်။
 
 ## ၁။ ဘာတွေပါမလဲ
 
@@ -52,7 +52,7 @@ Task ID ရှေ့က `UE_` ဆိုတာ "Unreal ကနေ နမူနာ�
 
 ID က အမြဲတမ်း နံပါတ်ပါ၊ လုပ်မယ့်အစဉ်က ဒီဇယားအတိုင်းပါ။
 
-**ပြီးပြီလို့ သတ်မှတ်ချက် (module တိုင်း):** spec နဲ့ စမ်းသပ်ဇယား အတည်ပြုပြီး၊ edit-mode test အောင်၊ Do Not Give Up က အဲ့ဒါကို တကယ်သုံးပြီး playtest ရလဒ် မပျက်၊ အဟောင်း code ဖယ်ပြီး။
+**ပြီးပြီလို့ သတ်မှတ်ချက် (module တိုင်း):** spec နဲ့ စမ်းသပ်ဇယား အတည်ပြုပြီး၊ edit-mode test အောင်၊ အဲ့ဒီ game က ဒါကို တကယ်သုံးပြီး playtest ရလဒ် မပျက်၊ အဟောင်း code ဖယ်ပြီး။
 
 ## ၃။ Package ပုံစံ
 
@@ -67,7 +67,7 @@ Packages/<package id>/
 - Folder တစ်ခုစီက assembly (`.asmdef`) တစ်ခု။ Abilities က Tags နဲ့ Animation ကို သုံးတယ်၊ ပြောင်းပြန် မသုံးရ။ Montage ပဲ လိုတဲ့ project က GAS code ကို မထိဘဲ သုံးလို့ရမယ်။
 - **Package က game ကို မသိရ။** `CharacterMotor`၊ `CombatComponent`၊ prefab path တွေ package ထဲ မပါရ။ လိုရင် interface ဒါမှမဟုတ် setting နဲ့ ယူမယ်။
 - **Montage event:** အခု `MontageEvent` enum က ဒီ game အတွက် ပုံသေ။ Unreal လို `AnimNotify` နဲ့ `AnimNotifyState` class ဖြစ်မယ်၊ game တိုင်းက ကိုယ့် class ထည့်လို့ရမယ်။ Montage ၇ ခုကို ပုံစံသစ်ကို ပြောင်းပေးမယ်။
-- Package မှာ project နဲ့ git repo သက်သက် ရှိတယ်: `S:/Unity/LazyDude`။ Game တွေက အဲ့ဒီကနေ ယူသုံးတယ်၊ ဒီမှာပြင်ရင် game မှာ ချက်ချင်း ပေါ်တယ်။ (2026-12-25 မတိုင်ခင်က Do Not Give Up project ထဲမှာ ရှိခဲ့တယ်။)
+- Package မှာ project နဲ့ git repo သက်သက် ရှိတယ်: [Lazy-Dude-Unity](https://github.com/naymyomhan/Lazy-Dude-Unity)။ Game တွေက အဲ့ဒီကနေ version tag နဲ့ ယူသုံးတယ်၊ ဒီမှာပြင်ရင် version အသစ်ထုတ်ပြီး game က အဲ့ဒါကို ရွေးမှ ရောက်တယ်။ ထုတ်နည်းက `README.md` မှာ။
 - ဖိုင်ရွှေ့ရင် `.meta` ပါ ရွှေ့မယ်။ GUID မပြောင်းလို့ prefab တွေ မပျက်ဘူး။
 
 ## ၄။ GAS က Unreal က GAS ပဲလား

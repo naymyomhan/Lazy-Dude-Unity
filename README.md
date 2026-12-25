@@ -12,7 +12,26 @@ Open it with Unity 6000.7.
 
 ## Use the package in a game
 
-- **On this computer:** in the game open the Package Manager, press **+**, choose **Install package from disk** and pick
-  `Packages/com.lazydude.framework/package.json` of this project. A change made here is in the game at once.
-- **For a friend:** give them the folder `Packages/com.lazydude.framework`; they put it into the `Packages` folder of
-  their project.
+In the game open the Package Manager, press **+**, choose **Install package from git URL** and enter:
+
+```
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.1.0
+```
+
+Or write it into `Packages/manifest.json`:
+
+```json
+"com.lazydude.framework": "https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.1.0"
+```
+
+The end of the address is the version. To update, write a newer one there; the
+[changelog](Packages/com.lazydude.framework/CHANGELOG.md) says what changed. Git has to be installed.
+
+## Release a version
+
+1. Run the package tests: `bash Tools/test.sh`.
+2. When behaviour changed, play a game that uses the package against this folder: in a copy of the game, let its manifest
+   point here with `file:<this folder>/Packages/com.lazydude.framework`.
+3. Raise `version` in `package.json`, give the changelog a section with that number, and write it into the addresses above
+   and in the README of the package.
+4. Commit, tag the commit `v<version>`, push the branch and the tag. A tag that was pushed never moves.

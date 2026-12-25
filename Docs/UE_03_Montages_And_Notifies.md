@@ -29,4 +29,4 @@ Animation တစ်ခုကို အပိုင်း (section) တွေခ�
 | M10 | Editor: ဆွဲရွှေ့၊ အရှည်ပြင်၊ copy / paste၊ ဖျက်၊ ခလုတ်များ၊ montage ပြောင်းဖွင့် (mouse event အစစ်နဲ့) | အောင် |
 | M11 | Game: playtest ၁၃ မျိုး | ခုတ်၊ ရှောင်၊ ဓားထိ ရလဒ် အရင်အတိုင်း |
 
-M1 က M9 ကို `Tests/Editor/MontageTests.cs` မှာ၊ M10 ကို Do Not Give Up project ရဲ့ `AgentScripts/UiCheck.cs` နဲ့ စမ်းတယ်။
+M1 က M9 ကို `Tests/Editor/MontageTests.cs` မှာ၊ M10 ကို package ကို သုံးတဲ့ game ထဲမှာ စမ်းတယ်။

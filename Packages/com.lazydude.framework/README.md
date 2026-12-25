@@ -4,8 +4,13 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 
 ## Install
 
-Copy this folder to `Packages/com.lazydude.framework` of a project, or add it in the Package Manager window with
-**Install package from disk** and pick its `package.json`.
+In the Package Manager window press **+**, choose **Install package from git URL** and enter:
+
+```
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.1.0
+```
+
+The end of the address is the version; write a newer one there to update.
 
 Scripts that are not in an assembly definition can use every module at once. A script inside your own assembly
 definition needs a reference to the modules it uses, for example `LazyDude.Tags`.

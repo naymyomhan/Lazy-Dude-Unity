@@ -1,6 +1,6 @@
 # LazyDude
 
-The home of the Unity package `com.lazydude.framework`: gameplay systems and editor tools for the user's own games and friends. It is not a public release; do not raise licences or trademarks unless the user says they will publish it.
+The home of the Unity package `com.lazydude.framework`: gameplay systems and editor tools for the user's own games and friends. Licence: Apache 2.0.
 
 - Always reply to the user in **Burmese**, short and complete: the point first. They know C# well.
 - Code, comments and commit messages are in English. Every public member of the package has a doc comment.
@@ -14,4 +14,6 @@ The home of the Unity package `com.lazydude.framework`: gameplay systems and edi
 - Plan and specs: `Docs/Plan.md`, tasks `UE_xx`. A change of a system also updates its spec, the README and the CHANGELOG of the package.
 - `bash Tools/compile.sh`, `bash Tools/test.sh` (package tests). The editor has to be open.
 - There is no demo game: the user does not want one in this project. The game below is where the systems are played.
-- The game `S:/Unity/Do_Not_Give_Up_Unity` uses the package from here by a relative path in its `Packages/manifest.json`: a change here is in the game at once, so run the playtests of the game after changing behaviour. Do not rename or move this folder without changing that line.
+- Public repo: `https://github.com/naymyomhan/Lazy-Dude-Unity`. Everything pushed can be read by anyone: no private names, paths or keys.
+- Games use the package by a version tag of that repo, so a change here reaches a game only when a new version is released and the game asks for it. How to release: `README.md`. Never move a tag that was pushed.
+- When behaviour changed, run the playtests of a game against this folder before releasing.
