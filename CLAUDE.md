@@ -7,7 +7,7 @@ The home of the Unity package `com.lazydude.framework`: gameplay systems and edi
 - **No hot fixes.** Find the root cause and build the proper solution; do not offer the shortcut.
 - Never guess: check names, menus and behaviour in the docs, the source or the project first.
 - The package never names a game, a game's folders or "Unreal". Unreal source may be read to learn an idea, never copied or translated.
-- Commit after each finished task. Push only when asked.
+- Commit after each finished task. A tested fix or feature is released as a new version and pushed without asking (the user agreed on 2026-12-25); how: `README.md`. A fault that a game finds in the package is fixed here, never worked around in the game.
 
 ## Facts
 
