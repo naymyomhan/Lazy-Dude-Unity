@@ -1,0 +1,74 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd80d26403691784fa192b42c33a1c00, type: 3}
+  m_Name: Query_Circle
+  m_EditorClassIdentifier: LazyDude.AI::LazyDude.AI.EnvironmentQuery
+  points:
+    rid: 6248638395570717057
+  tests:
+  - rid: 6248638395570717058
+  - rid: 6248638395570717059
+  - rid: 6248638395570717060
+  - rid: 6248638395570717061
+  choice: 0.4
+  references:
+    version: 2
+    RefIds:
+    - rid: 6248638395570717057
+      type: {class: RingGenerator, ns: LazyDude.AI, asm: LazyDude.AI}
+      data:
+        around: 1
+        navMeshDistance: 1
+        innerRadius: 2.7
+        outerRadius: 3.6
+        rings: 2
+        pointsPerRing: 14
+        arc: 360
+        towardsOther: 1
+    - rid: 6248638395570717058
+      type: {class: DistanceTest, ns: LazyDude.AI, asm: LazyDude.AI}
+      data:
+        weight: 1
+        from: 0
+        min: 0.8
+        max: 5
+        best: 1.8
+    - rid: 6248638395570717059
+      type: {class: SpacingTest, ns: LazyDude.AI, asm: LazyDude.AI}
+      data:
+        weight: 1
+        others:
+          all:
+            tags:
+            - tagName: Team.Guards
+          any:
+            tags: []
+          none:
+            tags: []
+        min: 1.4
+        enough: 3
+    - rid: 6248638395570717060
+      type: {class: SightTest, ns: LazyDude.AI, asm: LazyDude.AI}
+      data:
+        weight: 1
+        to: 1
+        hidden: 0
+        eyeHeight: 1.5
+        walls:
+          serializedVersion: 2
+          m_Bits: 1
+    - rid: 6248638395570717061
+      type: {class: PathTest, ns: LazyDude.AI, asm: LazyDude.AI}
+      data:
+        weight: 1
+        from: 0
+        maxLength: 8

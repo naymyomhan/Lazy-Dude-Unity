@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd80d26403691784fa192b42c33a1c00, type: 3}
+  m_Name: Query_Stroll
+  m_EditorClassIdentifier: LazyDude.AI::LazyDude.AI.EnvironmentQuery
+  points:
+    rid: 6248638395570717090
+  tests:
+  - rid: 6248638395570717091
+  choice: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 6248638395570717090
+      type: {class: RingGenerator, ns: LazyDude.AI, asm: LazyDude.AI}
+      data:
+        around: 0
+        navMeshDistance: 1
+        innerRadius: 2.5
+        outerRadius: 5
+        rings: 2
+        pointsPerRing: 10
+        arc: 360
+        towardsOther: 0
+    - rid: 6248638395570717091
+      type: {class: PathTest, ns: LazyDude.AI, asm: LazyDude.AI}
+      data:
+        weight: 1
+        from: 0
+        maxLength: 8

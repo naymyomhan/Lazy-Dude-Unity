@@ -1,0 +1,13 @@
+{
+    "name": "LazyDude.Saving.Editor",
+    "rootNamespace": "LazyDude",
+    "references": [
+        "LazyDude.Core",
+        "LazyDude.Core.Editor",
+        "LazyDude.Saving"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": true
+}

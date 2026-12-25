@@ -1,0 +1,27 @@
+{
+  "name": "com.lazydude.framework",
+  "displayName": "LazyDude",
+  "version": "0.1.0",
+  "unity": "6000.7",
+  "description": "Gameplay systems and editor tools for action games: gameplay tags, montages, motion warping, abilities, AI and more. Every module is its own assembly, so a project only references what it uses.",
+  "keywords": ["gameplay", "abilities", "montage", "ai", "tools"],
+  "dependencies": {
+    "com.unity.modules.ai": "1.0.0",
+    "com.unity.modules.animation": "1.0.0",
+    "com.unity.modules.audio": "1.0.0",
+    "com.unity.modules.director": "1.0.0",
+    "com.unity.modules.imgui": "1.0.0",
+    "com.unity.modules.jsonserialize": "1.0.0",
+    "com.unity.modules.particlesystem": "1.0.0",
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.terrain": "1.0.0",
+    "com.unity.modules.uielements": "1.0.0"
+  },
+  "samples": [
+    {
+      "displayName": "Arena",
+      "description": "A small ruined court with two guards: sword combo, dodge, backstab, ragdolls, AI, HUD and save games, made with the modules of this package. Needs the Universal Render Pipeline.",
+      "path": "Samples~/Arena"
+    }
+  ]
+}

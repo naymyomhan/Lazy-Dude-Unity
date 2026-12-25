@@ -1,0 +1,459 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace LazyDude.EditorTools
+{
+    /// <summary>A bar on a <see cref="TimelineView"/>.</summary>
+    public struct TimelineItem
+    {
+        /// <summary>Texts of the bar.</summary>
+        public string label, tooltip;
+        /// <summary>Fill of the bar.</summary>
+        public Color color;
+        /// <summary>Row.</summary>
+        public int track;
+        /// <summary>Seconds.</summary>
+        public float start, duration;
+        /// <summary>Has a length that can be dragged.</summary>
+        public bool window;
+    }
+
+    /// <summary>
+    /// A time ruler above named tracks of items. Items are dragged and windows are also resized at their ends (Shift
+    /// moves the playhead along). The wheel zooms, the middle button pans, a click on a track moves the playhead.
+    /// </summary>
+    public class TimelineView : VisualElement
+    {
+        /// <summary>Frames per second that times snap to.</summary>
+        public const float FrameRate = 60f;
+        const float EdgeWidth = 7f, PointWidth = 9f, LaneHeight = 22f, SnapPixels = 6f, ShortestView = 0.1f;
+
+        readonly VisualElement ruler = new VisualElement(), overlay = new VisualElement { pickingMode = PickingMode.Ignore };
+        readonly VisualElement playhead = new VisualElement { pickingMode = PickingMode.Ignore };
+        readonly Label readout = new Label { pickingMode = PickingMode.Ignore };
+        readonly ScrollView tracksView = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden };
+        readonly List<VisualElement> bars = new List<VisualElement>(), lanes = new List<VisualElement>();
+        readonly List<TimelineItem> items = new List<TimelineItem>();
+        string[] trackNames = Array.Empty<string>();
+        float duration = 1f, viewStart, viewLength = 1f, time, blendIn, blendOut;
+        readonly bool readOnly;
+        int selected = -1;
+
+        /// <summary>The playhead moved.</summary>
+        public event Action<float> TimeChanged;
+        /// <summary>Index of the item, or -1 when nothing is selected any more.</summary>
+        public event Action<int> Selected;
+        /// <summary>Index, new start, new duration; the last argument is true once the drag is finished.</summary>
+        public event Action<int, float, float, bool> Moved;
+        /// <summary>Fills the right-click menu of a track; the number is the time under the pointer.</summary>
+        public Action<DropdownMenu, int, float> TrackMenu;
+        /// <summary>Fills the right-click menu of an item.</summary>
+        public Action<DropdownMenu, int> ItemMenu;
+
+        /// <summary>The track is a heading of those below it.</summary>
+        public Func<int, bool> IsHeading;
+
+        /// <summary>An empty timeline.</summary>
+        /// <param name="readOnly">The items cannot be changed; each track is one line high.</param>
+        public TimelineView(bool readOnly = false)
+        {
+            this.readOnly = readOnly;
+            styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>("Packages/com.lazydude.framework/Editor/Core/Timeline.uss"));
+            AddToClassList("timeline");
+            EnableInClassList("timeline--read-only", readOnly);
+            ruler.AddToClassList("timeline__ruler");
+            ruler.generateVisualContent += DrawRuler;
+            ruler.AddManipulator(new DragManipulator((x, _, _, _) => SetTime(TimeAt(x), true)));
+            tracksView.AddToClassList("timeline__tracks");
+            overlay.AddToClassList("timeline__overlay");
+            overlay.generateVisualContent += DrawGrid;
+            playhead.AddToClassList("timeline__playhead");
+            var head = new VisualElement { pickingMode = PickingMode.Ignore };
+            head.AddToClassList("timeline__playhead-head");
+            playhead.Add(head);
+            readout.AddToClassList("timeline__readout");
+            readout.style.display = DisplayStyle.None;
+            overlay.Add(playhead);
+            overlay.Add(readout);
+            Add(ruler);
+            Add(tracksView);
+            Add(overlay);
+
+            overlay.RegisterCallback<GeometryChangedEvent>(_ => { StackAll(); Layout(); });
+            RegisterCallback<WheelEvent>(OnWheel, TrickleDown.TrickleDown);
+            RegisterCallback<PointerDownEvent>(StartPan);
+            RegisterCallback<PointerMoveEvent>(Pan);
+            RegisterCallback<PointerUpEvent>(EndPan);
+        }
+
+        float Width => Mathf.Max(1f, overlay.resolvedStyle.width);
+        /// <summary>Seconds at the playhead.</summary>
+        public float Time => time;
+        /// <summary>Seconds shown at most.</summary>
+        public float Duration => duration;
+
+        float XOf(float t) => (t - viewStart) / viewLength * Width;
+        float TimeAt(float x) => viewStart + x / Width * viewLength;
+        static float Snap(float t) => Mathf.Round(t * FrameRate) / FrameRate;
+
+        /// <summary>Time and frame, as every read-out of the tools shows it.</summary>
+        public static string Clock(float t) => $"{t:0.000} s  ·  frame {t * FrameRate:0}";
+
+        /// <summary>Moves the playhead and scrolls to it.</summary>
+        public void SetTime(float value, bool notify)
+        {
+            time = Mathf.Clamp(value, 0f, duration);
+            if (time < viewStart || time > viewStart + viewLength) SetView(time < viewStart || time > viewStart + 2f * viewLength ? time : viewStart + viewLength, viewLength);
+            playhead.style.left = Mathf.Round(XOf(time));
+            if (notify) TimeChanged?.Invoke(time);
+        }
+
+        /// <summary>Shades where the montage blends in and out.</summary>
+        public void SetBlend(float fadeIn, float fadeOut)
+        {
+            (blendIn, blendOut) = (fadeIn, fadeOut);
+            overlay.MarkDirtyRepaint();
+        }
+
+        /// <summary>Shows other content.</summary>
+        public void SetItems(float length, string[] tracks, IEnumerable<TimelineItem> content, int selection)
+        {
+            length = Mathf.Max(length, 0.01f);
+            if (length != duration) { duration = length; Fit(); }
+            trackNames = tracks;
+            items.Clear();
+            items.AddRange(content);
+            selected = selection;
+            Build();
+        }
+
+        #region Building
+        void Build()
+        {
+            tracksView.Clear();
+            bars.Clear();
+            lanes.Clear();
+            bars.AddRange(items.Select(CreateBar));
+            for (int i = 0; i < trackNames.Length; i++)
+            {
+                var row = new VisualElement();
+                row.AddToClassList("timeline__track");
+                row.EnableInClassList("timeline__track--head", IsHeading?.Invoke(i) == true);
+                var name = new Label(trackNames[i]) { tooltip = readOnly ? trackNames[i] : null };
+                name.AddToClassList("timeline__track-name");
+                var lane = new VisualElement();
+                lane.AddToClassList("timeline__lane");
+                foreach (int index in ItemsOf(i)) lane.Add(bars[index]);
+                int track = i;
+                lane.AddManipulator(new DragManipulator((x, grabbed, _, _) =>
+                {
+                    if (grabbed != null && selected >= 0) Select(-1);
+                    SetTime(TimeAt(x), true);
+                }));
+                if (!readOnly) lane.AddManipulator(new ContextualMenuManipulator(e =>
+                    TrackMenu?.Invoke(e.menu, track, Mathf.Clamp(Snap(TimeAt(lane.WorldToLocal(e.mousePosition).x)), 0f, duration))));
+                row.Add(name);
+                row.Add(lane);
+                tracksView.Add(row);
+                lanes.Add(lane);
+            }
+            StackAll();
+            Layout();
+        }
+
+        IEnumerable<int> ItemsOf(int track) => Enumerable.Range(0, items.Count).Where(i => items[i].track == track).OrderBy(i => items[i].start);
+
+        /// <summary>Depends on the width of the window, not on the zoom, so items keep their lane while zooming.</summary>
+        void StackAll()
+        {
+            for (int i = 0; i < lanes.Count; i++) lanes[i].style.height = Stack(i) * LaneHeight;
+        }
+
+        /// <summary>Puts items whose bars or labels would cover each other on lanes below; returns the number of lanes.</summary>
+        int Stack(int track)
+        {
+            if (readOnly) return 1;
+            var ends = new List<float>();
+            foreach (int index in ItemsOf(track))
+            {
+                var item = items[index];
+                float left = item.start / duration * Width, right = left + Mathf.Max(item.duration / duration * Width, 16f + item.label.Length * 6.5f);
+                int lane = ends.FindIndex(end => end <= left);
+                if (lane < 0) { lane = ends.Count; ends.Add(0f); }
+                ends[lane] = right;
+                bars[index].style.top = lane * LaneHeight + 2f;
+            }
+            return Mathf.Max(1, ends.Count);
+        }
+
+        VisualElement CreateBar(TimelineItem item, int index)
+        {
+            var bar = new VisualElement { tooltip = item.tooltip };
+            bar.AddToClassList("timeline__bar");
+            bar.AddToClassList(item.window ? "timeline__bar--window" : "timeline__bar--point");
+            bar.style.backgroundColor = item.color;
+            bar.EnableInClassList("timeline__bar--selected", index == selected);
+            var label = new Label(item.label) { pickingMode = PickingMode.Ignore };
+            label.AddToClassList("timeline__label");
+            bar.Add(label);
+            if (readOnly) { bar.style.top = 2f; return bar; }   // presses go on to the track and move the playhead
+            if (item.window) { bar.Add(Edge("left")); bar.Add(Edge("right")); }
+            bar.AddManipulator(new DragManipulator((x, grabbed, finished, shift) => Drag(index, x, grabbed, finished, shift)));
+            bar.AddManipulator(new ContextualMenuManipulator(e => { Select(index); ItemMenu?.Invoke(e.menu, index); e.StopPropagation(); }));
+            return bar;
+        }
+
+        /// <summary>Only shows the resize cursor; the bar itself handles the drag.</summary>
+        static VisualElement Edge(string side)
+        {
+            var edge = new VisualElement();
+            edge.AddToClassList("timeline__edge");
+            edge.AddToClassList("timeline__edge--" + side);
+            return edge;
+        }
+
+        void Layout()
+        {
+            for (int i = 0; i < bars.Count; i++) Place(i);
+            playhead.style.left = Mathf.Round(XOf(time));
+            ruler.MarkDirtyRepaint();
+            overlay.MarkDirtyRepaint();
+        }
+
+        void Place(int index)
+        {
+            float x = XOf(items[index].start);
+            bars[index].style.left = items[index].window ? x : Mathf.Min(x, XOf(duration) - PointWidth);
+            bars[index].EnableInClassList("timeline__bar--late", !items[index].window && x > Width * 0.85f);
+            if (items[index].window) bars[index].style.width = Mathf.Max(3f, items[index].duration / viewLength * Width);
+        }
+        #endregion
+
+        #region Dragging
+        enum Grip { Whole, Start, End }
+        Grip grip;
+        TimelineItem original;
+
+        void Drag(int index, float x, float? grabbed, bool finished, bool scrub)
+        {
+            if (grabbed is float inside)
+            {
+                original = items[index];
+                float barWidth = bars[index].resolvedStyle.width;
+                grip = !original.window ? Grip.Whole : inside < EdgeWidth ? Grip.Start : inside > barWidth - EdgeWidth ? Grip.End : Grip.Whole;
+                Select(index);
+                return;
+            }
+            float delta = x / Width * viewLength;
+            float start = original.start, end = original.start + original.duration, frame = 1f / FrameRate;
+            if (Mathf.Abs(x) >= 1f)
+            {
+                if (grip == Grip.Whole)
+                {
+                    start = Mathf.Clamp(SnapTo(start + delta), 0f, Mathf.Max(0f, duration - original.duration));
+                    end = start + original.duration;
+                }
+                else if (grip == Grip.Start) start = Mathf.Clamp(SnapTo(start + delta), 0f, end - frame);
+                else end = Mathf.Clamp(SnapTo(end + delta), start + frame, duration);
+            }
+
+            var item = items[index];
+            item.start = start;
+            item.duration = original.window ? end - start : 0f;
+            items[index] = item;
+            Place(index);
+            float held = grip == Grip.End ? end : start;
+            ShowReadout(held, !finished);
+            if (scrub) SetTime(held, true);
+            Moved?.Invoke(index, item.start, item.duration, finished);
+        }
+
+        /// <summary>To the playhead when it is close, otherwise to whole frames.</summary>
+        float SnapTo(float t) => Mathf.Abs(XOf(t) - XOf(time)) < SnapPixels ? time : Snap(t);
+
+        void ShowReadout(float t, bool visible)
+        {
+            readout.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            readout.text = Clock(t);
+            readout.style.left = Mathf.Clamp(XOf(t) + 8f, 0f, Mathf.Max(0f, Width - 130f));
+        }
+
+        void Select(int index)
+        {
+            selected = index;
+            for (int i = 0; i < bars.Count; i++) bars[i].EnableInClassList("timeline__bar--selected", i == index);
+            Selected?.Invoke(index);
+        }
+        #endregion
+
+        #region Zoom and pan
+        float panX;
+        bool panning;
+
+        /// <summary>Shows the whole length.</summary>
+        public void Fit() => SetView(0f, duration);
+
+        void SetView(float start, float length)
+        {
+            viewLength = Mathf.Clamp(length, Mathf.Min(ShortestView, duration), duration);
+            viewStart = Mathf.Clamp(start, 0f, duration - viewLength);
+            Layout();
+        }
+
+        void OnWheel(WheelEvent e)
+        {
+            float x = overlay.WorldToLocal(e.mousePosition).x;
+            if (x < 0f) return;   // over the track names the list scrolls
+            float under = TimeAt(x), length = viewLength * Mathf.Pow(1.1f, Mathf.Clamp(e.delta.y, -5f, 5f));
+            SetView(under - x / Width * Mathf.Clamp(length, Mathf.Min(ShortestView, duration), duration), length);
+            e.StopPropagation();
+        }
+
+        void StartPan(PointerDownEvent e)
+        {
+            if (e.button != (int)MouseButton.MiddleMouse) return;
+            panning = true;
+            panX = e.position.x;
+            this.CapturePointer(e.pointerId);
+        }
+
+        void Pan(PointerMoveEvent e)
+        {
+            if (!panning) return;
+            SetView(viewStart - (e.position.x - panX) / Width * viewLength, viewLength);
+            panX = e.position.x;
+        }
+
+        void EndPan(PointerUpEvent e)
+        {
+            if (!panning) return;
+            panning = false;
+            this.ReleasePointer(e.pointerId);
+        }
+        #endregion
+
+        #region Drawing
+        static readonly float[] Steps = { 0.05f, 0.1f, 0.25f, 0.5f, 1f, 5f, 10f };
+
+        /// <summary>Seconds between two labels: the smallest step that leaves room for the text.</summary>
+        float LabelStep => Steps.FirstOrDefault(s => s / viewLength * Width >= 70f) is > 0f and var step ? step : 30f;
+
+        void DrawRuler(MeshGenerationContext context)
+        {
+            var painter = context.painter2D;
+            painter.lineWidth = 1f;
+            painter.strokeColor = new Color(0.6f, 0.6f, 0.6f, 0.7f);
+            float step = LabelStep, small = step / 5f;
+            for (int i = Mathf.CeilToInt(viewStart / small - 1e-3f); i * small <= viewStart + viewLength + 1e-4f; i++)
+            {
+                bool labelled = i % 5 == 0;
+                float x = XOf(i * small);
+                painter.BeginPath();
+                painter.MoveTo(new Vector2(x, labelled ? 10f : 17f));
+                painter.LineTo(new Vector2(x, 24f));
+                painter.Stroke();
+                if (labelled) context.DrawText((i * small).ToString(step < 0.1f ? "0.00" : "0.0#"), new Vector2(x + 4f, 5f), 10f, new Color(0.6f, 0.6f, 0.6f));
+            }
+        }
+
+        void DrawGrid(MeshGenerationContext context)
+        {
+            var painter = context.painter2D;
+            float height = overlay.resolvedStyle.height;
+            Blend(0f, blendIn, true);
+            Blend(duration - blendOut, duration, false);
+
+            painter.lineWidth = 1f;
+            painter.strokeColor = new Color(0.5f, 0.5f, 0.5f, 0.13f);
+            for (int i = Mathf.CeilToInt(viewStart / LabelStep); i * LabelStep <= viewStart + viewLength; i++)
+            {
+                painter.BeginPath();
+                painter.MoveTo(new Vector2(XOf(i * LabelStep), 24f));
+                painter.LineTo(new Vector2(XOf(i * LabelStep), height));
+                painter.Stroke();
+            }
+
+            // Darker where the montage has less weight.
+            void Blend(float from, float to, bool rising)
+            {
+                if (to <= from) return;
+                painter.fillColor = new Color(0f, 0f, 0f, 0.16f);
+                painter.BeginPath();
+                painter.MoveTo(new Vector2(XOf(from), 24f));
+                painter.LineTo(new Vector2(XOf(to), 24f));
+                painter.LineTo(new Vector2(XOf(rising ? from : to), height));
+                painter.ClosePath();
+                painter.Fill();
+            }
+        }
+        #endregion
+    }
+
+    /// <summary>
+    /// Reports a drag: position, <c>grabbed</c> (position inside the target, only while pressing), finished, Shift held.
+    /// An item gets the distance from where it was pressed; a ruler or lane, which stay in place, get the position.
+    /// </summary>
+    class DragManipulator : PointerManipulator
+    {
+        readonly Action<float, float?, bool, bool> moved;
+        float pressed;
+        bool dragging;
+
+        public DragManipulator(Action<float, float?, bool, bool> moved)
+        {
+            this.moved = moved;
+            activators.Add(new ManipulatorActivationFilter { button = MouseButton.LeftMouse });
+            activators.Add(new ManipulatorActivationFilter { button = MouseButton.LeftMouse, modifiers = EventModifiers.Shift });
+        }
+
+        protected override void RegisterCallbacksOnTarget()
+        {
+            target.RegisterCallback<PointerDownEvent>(Down);
+            target.RegisterCallback<PointerMoveEvent>(Move);
+            target.RegisterCallback<PointerUpEvent>(Up);
+            target.RegisterCallback<PointerCaptureOutEvent>(Lost);
+        }
+
+        protected override void UnregisterCallbacksFromTarget()
+        {
+            target.UnregisterCallback<PointerDownEvent>(Down);
+            target.UnregisterCallback<PointerMoveEvent>(Move);
+            target.UnregisterCallback<PointerUpEvent>(Up);
+            target.UnregisterCallback<PointerCaptureOutEvent>(Lost);
+        }
+
+        // Bars move under the pointer, so distances are measured in the window.
+        bool IsBar => target.ClassListContains("timeline__bar");
+        float Position(Vector3 local, Vector3 inWindow) => IsBar ? inWindow.x - pressed : local.x;
+
+        void Down(PointerDownEvent e)
+        {
+            if (dragging || !CanStartManipulation(e)) return;
+            dragging = true;
+            pressed = e.position.x;
+            target.CapturePointer(e.pointerId);
+            moved(e.localPosition.x, e.localPosition.x, false, e.shiftKey);
+            e.StopPropagation();
+        }
+
+        void Move(PointerMoveEvent e)
+        {
+            if (dragging) moved(Position(e.localPosition, e.position), null, false, e.shiftKey);
+        }
+
+        void Up(PointerUpEvent e)
+        {
+            if (!dragging) return;
+            dragging = false;
+            target.ReleasePointer(e.pointerId);
+            moved(Position(e.localPosition, e.position), null, true, e.shiftKey);
+            e.StopPropagation();
+        }
+
+        void Lost(PointerCaptureOutEvent e) => dragging = false;
+    }
+}

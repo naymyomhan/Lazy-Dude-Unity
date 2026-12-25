@@ -1,0 +1,33 @@
+{
+    "name": "LazyDude.Tests",
+    "rootNamespace": "LazyDude",
+    "references": [
+        "LazyDude.Core",
+        "LazyDude.Tags",
+        "LazyDude.Tags.Editor",
+        "LazyDude.Animation",
+        "LazyDude.Animation.Editor",
+        "LazyDude.Core.Editor",
+        "LazyDude.Gameplay",
+        "LazyDude.Abilities",
+        "LazyDude.AI",
+        "LazyDude.AI.Editor",
+        "LazyDude.Debugging",
+        "LazyDude.Debugging.Editor",
+        "LazyDude.Saving",
+        "LazyDude.Saving.Editor",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ]
+}

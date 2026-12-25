@@ -1,0 +1,10 @@
+{
+    "name": "LazyDude.Gameplay",
+    "rootNamespace": "LazyDude",
+    "references": [
+        "LazyDude.Core",
+        "LazyDude.Tags"
+    ],
+    "includePlatforms": [],
+    "autoReferenced": true
+}

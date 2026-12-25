@@ -1,0 +1,17 @@
+{
+    "name": "LazyDude.Debugging",
+    "rootNamespace": "LazyDude",
+    "references": [
+        "LazyDude.Core",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "autoReferenced": true,
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.0.0",
+            "define": "LAZYDUDE_INPUT_SYSTEM"
+        }
+    ]
+}

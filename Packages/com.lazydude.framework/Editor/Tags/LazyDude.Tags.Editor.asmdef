@@ -1,0 +1,13 @@
+{
+    "name": "LazyDude.Tags.Editor",
+    "rootNamespace": "LazyDude",
+    "references": [
+        "LazyDude.Core",
+        "LazyDude.Core.Editor",
+        "LazyDude.Tags"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": true
+}

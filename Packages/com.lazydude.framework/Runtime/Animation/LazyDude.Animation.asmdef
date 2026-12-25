@@ -1,0 +1,10 @@
+{
+    "name": "LazyDude.Animation",
+    "rootNamespace": "LazyDude",
+    "references": [
+        "LazyDude.Core",
+        "LazyDude.Tags"
+    ],
+    "includePlatforms": [],
+    "autoReferenced": true
+}

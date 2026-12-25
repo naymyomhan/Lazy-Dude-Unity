@@ -1,0 +1,12 @@
+{
+    "name": "LazyDude.Abilities",
+    "rootNamespace": "LazyDude",
+    "references": [
+        "LazyDude.Core",
+        "LazyDude.Tags",
+        "LazyDude.Gameplay",
+        "LazyDude.Animation"
+    ],
+    "includePlatforms": [],
+    "autoReferenced": true
+}

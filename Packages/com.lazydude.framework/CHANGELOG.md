@@ -1,0 +1,20 @@
+# Changelog
+
+## [0.1.0]
+
+- First modules, still changing without notice.
+- Core: interpolation, angle and pose helpers.
+- Tags: gameplay tags with containers, queries, counters, pickers and the Gameplay Tags window.
+- Core: a clock per character and one for the world, pooled one-shot sounds and effects.
+- Animation: montages and notifies with an editor, motion warping, animation import, locomotion parts.
+- Abilities: attributes, gameplay effects, abilities with tasks, gameplay cues.
+- Debugging: Gameplay Debugger over the game and as a window.
+- Gameplay: messages by tag, chooser tables, surface types; cues can differ by surface.
+- AI: state trees with an editor window, perception, environment queries, smart objects.
+- Tools: Play From Here, cheats, data validation, asset tables.
+- Animation: paired animations, look at, hit reactions, ragdolls with a builder.
+- Debugging: Rewind, which records the last seconds and shows them again on the characters.
+- Saving: save games with slots, saved objects, upgrades and a window.
+- Sample: Arena, a small playable court that uses every module.
+- Works with **Enter Play Mode Options** that skip the domain reload, the default of new projects: nothing of the last run
+  is left in the next one.
