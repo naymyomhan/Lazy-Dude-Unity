@@ -52,6 +52,9 @@ namespace LazyDude.Animation
 
         static AvatarMask wholeBody;
 
+        // Saved, so that a copy of a running character has it too: the Animator it is copied from has no controller any more.
+        [SerializeField, HideInInspector] RuntimeAnimatorController playedController;
+
         readonly List<Layer> layers = new List<Layer>();
         Animator animator;
         PlayableGraph graph;
@@ -92,7 +95,8 @@ namespace LazyDude.Animation
             animator = GetComponent<Animator>();
             graph = PlayableGraph.Create(name);
             graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
-            controller = AnimatorControllerPlayable.Create(graph, animator.runtimeAnimatorController);
+            if (animator.runtimeAnimatorController) playedController = animator.runtimeAnimatorController;
+            controller = AnimatorControllerPlayable.Create(graph, playedController);
             animator.runtimeAnimatorController = null;   // it would run a second time
             mixer = AnimationLayerMixerPlayable.Create(graph, 1);
             graph.Connect(controller, 0, mixer, 0);

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.1] - 2026-12-26
+
+- Fixed: a copy of a character that already runs (`Instantiate` on an object of the scene) stood without animation. `AnimatorGraph`
+  now hands its Animator Controller on to the copy.
+
 ## [0.1.0] - 2026-12-25
 
 - First modules, still changing without notice.

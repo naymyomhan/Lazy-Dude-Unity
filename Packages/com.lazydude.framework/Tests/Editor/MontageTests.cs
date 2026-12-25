@@ -63,9 +63,17 @@ namespace LazyDude.Tests
 
         [TearDown] public void Clean()
         {
-            if (graph && graph.Graph.IsValid()) graph.Graph.Destroy();
+            foreach (var played in made.OfType<GameObject>().Where(g => g).Select(g => g.GetComponent<AnimatorGraph>())) if (played && played.Graph.IsValid()) played.Graph.Destroy();
             foreach (var item in made) if (item) Object.DestroyImmediate(item);
             made.Clear();
+        }
+
+        [Test] public void ACopyOfARunningCharacterPlaysTheSameController()
+        {
+            Assert.AreEqual(1, graph.Controller.GetLayerCount());
+            var copy = Keep(Object.Instantiate(graph.gameObject)).GetComponent<AnimatorGraph>();
+            Assert.AreEqual(1, copy.Controller.GetLayerCount());
+            Assert.IsFalse(copy.Graph.Equals(graph.Graph));
         }
 
         void Run(float seconds, float dt = 0.1f)
