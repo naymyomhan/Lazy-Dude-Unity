@@ -32,7 +32,8 @@ public static class ArenaModel
         m.SetColor("_BaseColor", color);
         if (m.HasProperty("_Smoothness")) { m.SetFloat("_Smoothness", smooth); m.SetFloat("_Metallic", metal); }
         if (map != null) { m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{Art}/{map}.png")); m.SetTextureScale("_BaseMap", Vector2.one * tiling); }
-        if (glow is { } g) { m.EnableKeyword("_EMISSION"); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; m.SetColor("_EmissionColor", g); }
+        if (glow is { } g) { m.EnableKeyword("_EMISSION"); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission;   // without it URP switches the glow off when it saves the material
+            m.SetColor("_EmissionColor", g); m.SetTexture("_EmissionMap", m.GetTexture("_BaseMap")); }   // coals glow unevenly
         EditorUtility.SetDirty(m);
         return m;
     }

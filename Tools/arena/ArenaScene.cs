@@ -80,7 +80,7 @@ public static class ArenaScene
         dice = new System.Random(11); AssetDatabase.Refresh(); AssetDatabase.DeleteAsset(Art + "/ArenaMeshes.asset");
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         Material stone = ArenaModel.Mat("Stone", new Color(.62f, .6f, .57f), .22f, map: "Stone"), earth = ArenaModel.Mat("Ground", new Color(.5f, .47f, .42f), .06f, map: "Ground"), wood = ArenaModel.Mat("Wood", new Color(.52f, .46f, .4f), .12f, map: "Wood"),
-            rock = ArenaModel.Mat("Rock", new Color(.72f, .7f, .67f), .12f, map: "Ground"), clay = ArenaModel.Mat("Clay", new Color(.36f, .2f, .13f), .3f), embers = ArenaModel.Mat("Embers", new Color(.05f, .03f, .02f), .1f, 0, new Color(5.5f, 1.3f, .2f), "Ground"), cloth = ArenaModel.Mat("Banner", new Color(.24f, .045f, .04f), .05f); cloth.SetFloat("_Cull", 0);
+            rock = ArenaModel.Mat("Rock", new Color(.72f, .7f, .67f), .12f, map: "Ground"), clay = ArenaModel.Mat("Clay", new Color(.36f, .2f, .13f), .3f), embers = ArenaModel.Mat("Embers", new Color(.05f, .03f, .02f), .1f, 0, new Color(13f, 2.4f, .3f), "Ground"), cloth = ArenaModel.Mat("Banner", new Color(.24f, .045f, .04f), .05f); cloth.SetFloat("_Cull", 0);
 
         #region The court
         var level = new GameObject("Level").transform; Pile stones = new Pile(), slabs = new Pile(), soil = new Pile(), beams = new Pile(), cloths = new Pile();
