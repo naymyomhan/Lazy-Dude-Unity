@@ -25,3 +25,4 @@ Unreal ရဲ့ [Contextual Animation](https://dev.epicgames.com/documentation/
 | P4 | တစ်ယောက် နှေးရင် နှစ်ယောက်လုံး တစ်ချိန်တည်း | အောင် |
 | P5 | တစ်ယောက် ပြတ်ရင် အကုန်ပြတ်၊ `Ended` တစ်ခါပဲ | အောင် |
 | P6 | Collider မတိုက်တာ scene အတွင်းပဲ (`holdAtEnd` ပါ) | အောင် |
+| P7 | အချိန် ရပ်နေတုန်း (hit stop) Animator က frame တိုင်း မေး (v0.2.2) | နေရာ 0 mm ရွေ့ (အရင်က နောက်ဆုံး frame ရဲ့ လမ်းကို ထပ်ပေါင်းလို့ ပြန်လှုပ်ချိန် ခုန်) |

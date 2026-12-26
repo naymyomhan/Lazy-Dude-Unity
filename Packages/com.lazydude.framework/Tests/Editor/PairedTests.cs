@@ -101,6 +101,21 @@ namespace LazyDude.Tests
             Assert.IsFalse(scene.CanPlay(attacker));
         }
 
+        [Test] public void A_scene_that_stands_still_goes_on_from_the_same_place()
+        {
+            scene.Play(attacker, victim);
+            void Both(float dt) { Frame(attacker, dt); Frame(victim, dt); }
+            for (int i = 0; i < 5; i++) Both(0.1f);
+            Vector3 a = attacker.transform.position, v = victim.transform.position;
+            // The Animator still updates while nobody moves the montages on.
+            for (int i = 0; i < 6; i++) foreach (var player in new[] { attacker, victim }) player.GetComponent<MotionWarping>().Call("OnAnimatorMove");
+            Assert.Less(Vector3.Distance(a, attacker.transform.position), 1e-4f);
+            Assert.Less(Vector3.Distance(v, victim.transform.position), 1e-4f);
+            Both(0.1f);
+            Assert.AreEqual(0.05f, Vector3.Distance(a, attacker.transform.position), 1e-3f, "one step of its clip");
+            Assert.AreEqual(0.1f, Vector3.Distance(v, victim.transform.position), 1e-2f, "one step of its clip");
+        }
+
         [Test] public void Places_turn_with_the_anchor()
         {
             var place = scene.PlaceOf(0, new Pose(new Vector3(5f, 0f, 5f), Quaternion.Euler(0f, 90f, 0f)));

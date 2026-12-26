@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.2] - 2026-12-26
+
+- Fixed: while the clocks of a paired animation stood still, for example in a hit stop, the way of the last frame was counted again
+  every frame, so both characters jumped when time went on.
+
 ## [0.2.1] - 2026-12-26
 
 - Fixed: while the clock of a character stood still, `PoseInertializer` let the pose of the clip through, so a pose change that

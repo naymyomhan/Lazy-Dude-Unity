@@ -1,7 +1,7 @@
 {
   "name": "com.lazydude.framework",
   "displayName": "LazyDude",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "unity": "6000.7",
   "description": "Gameplay systems and editor tools for action games: gameplay tags, montages, motion warping, abilities, AI and more. Every module is its own assembly, so a project only references what it uses.",
   "keywords": ["gameplay", "abilities", "montage", "ai", "tools"],

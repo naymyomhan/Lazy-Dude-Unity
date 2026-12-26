@@ -108,7 +108,7 @@ namespace LazyDude.Animation
             public Pose path;
             public Vector3 aside;
             public float asideYaw, lived;
-            public bool done;
+            public bool stepped, done;
         }
 
         readonly List<Actor> actors = new List<Actor>();
@@ -176,6 +176,7 @@ namespace LazyDude.Animation
             }
             float step = total - actor.lived;
             actor.lived = total;
+            actor.stepped = true;
             return step;
         }
 
@@ -184,9 +185,13 @@ namespace LazyDude.Animation
         // Where the character belongs now: on the way of its clip, plus what is left of the way to its place.
         Pose Advance(Actor actor, IReadOnlyList<MontageSpan> spans)
         {
+            // The Animator asks every frame, also while the clock of the character stands still and its montage is not moved on:
+            // the way of a step counts once.
+            bool stepped = actor.stepped;
+            actor.stepped = false;
             foreach (var span in spans)
             {
-                if (span.Clip == null) continue;
+                if (!stepped || span.Clip == null) continue;
                 span.Clip.RootDelta(span.From, span.To, out var step, out float turn);
                 actor.path = new Pose(actor.path.position + actor.path.rotation * step, actor.path.rotation * Quaternion.Euler(0f, turn, 0f));
             }
