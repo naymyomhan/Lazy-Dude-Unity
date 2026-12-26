@@ -112,7 +112,8 @@ namespace LazyDude.AI
             }
         }
 
-        bool Concerns(PerceptionTarget target) => whom.IsEmpty || target.Tags != null && whom.Matches(target.Tags);
+        /// <summary>Somebody it deals with at all, whether it notices them now or not.</summary>
+        public bool Concerns(PerceptionTarget target) => whom.IsEmpty || target.Tags != null && whom.Matches(target.Tags);
 
         void Look(PerceptionTarget target)
         {

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.0] - 2026-12-27
+
+- New: an AI can go over NavMesh links in its own way, such as jumping down a ledge. Implement `ILinkCrosser` beside
+  `IPathMover`: the `PathFollower` stops at the start of a link, asks the body to cross it, and finds its way anew from where
+  it arrives. A body without it walks straight over a link, as before.
+- `PathFollower.IsLink` tells whether the way between two corners of a path goes over a link, which `NavMeshPath` does not.
+- `Perception.Concerns` is public now: whether somebody matters to this AI at all.
+
 ## [0.8.0] - 2026-12-27
 
 - The Montage Editor draws the path of every sweep window with that window's own edge, so a blade and a fist in one montage are

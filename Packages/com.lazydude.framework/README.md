@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.8.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.9.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -42,7 +42,8 @@ definition needs a reference to the modules it uses, for example `LazyDude.Tags`
 
 1. Add `Perception` to the AI, and `PerceptionTarget` to everybody it should notice.
 2. Implement `IAgent` in the script of the AI: whom it is after, its `PathFollower` and the point it looks at.
-   Implement `IPathMover` in the script that moves the character.
+   Implement `IPathMover` in the script that moves the character, and `ILinkCrosser` beside it when it can go over
+   NavMesh links: the follower stops at a link and hands it over, for example to an ability that jumps down.
 3. Create a state tree (**Create > LazyDude > State Tree**) and double-click it. A state has conditions (when it is
    entered), tasks (what it does) and transitions (how it goes on). Write your own by deriving from `StateCondition`
    and `StateTask`.

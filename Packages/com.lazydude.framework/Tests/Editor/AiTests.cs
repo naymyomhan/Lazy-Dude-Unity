@@ -13,6 +13,7 @@ namespace LazyDude.Tests
     {
         readonly List<GameObject> made = new List<GameObject>();
         NavMeshDataInstance navMesh;
+        NavMeshLinkInstance link;
 
         // Far away from everything that the open scene may contain.
         static readonly Vector3 Origin = new Vector3(5000f, 0f, 5000f);
@@ -20,6 +21,7 @@ namespace LazyDude.Tests
         [TearDown] public void TearDown()
         {
             navMesh.Remove();
+            link.Remove();
             foreach (var thing in made) if (thing) Object.DestroyImmediate(thing);
             made.Clear();
         }
@@ -61,10 +63,12 @@ namespace LazyDude.Tests
             Physics.SyncTransforms();
         }
 
-        void Floor(float size, params (Vector3 at, Vector3 size)[] holes)
+        void Floor(float size, params (Vector3 at, Vector3 size)[] holes) => Floor(size, 1, holes);   // area 1: not walkable
+
+        void Floor(float size, int area, params (Vector3 at, Vector3 size)[] boxes)
         {
             var sources = new List<NavMeshBuildSource> { Box(Vector3.down * 0.5f, new Vector3(size, 1f, size), 0) };
-            foreach (var hole in holes) sources.Add(Box(hole.at, hole.size, 1));   // area 1: not walkable
+            foreach (var box in boxes) sources.Add(Box(box.at, box.size, area));
             var settings = NavMesh.GetSettingsByIndex(0);
             var data = NavMeshBuilder.BuildNavMeshData(settings, sources, new Bounds(Origin, Vector3.one * (size + 10f)), Vector3.zero, Quaternion.identity);
             navMesh = NavMesh.AddNavMeshData(data);
@@ -328,6 +332,99 @@ namespace LazyDude.Tests
             Assert.That(side, Is.GreaterThan(4.5f));
             follower.MoveTo(Origin + Vector3.forward * 500f, 0.1f);
             Assert.That(follower.Status, Is.EqualTo(MoveStatus.Failed), "no NavMesh there");
+        }
+
+        class Climber : Walker, ILinkCrosser
+        {
+            public bool busy;
+            public int asked, crossed;
+            public Vector3 from, to;
+            public bool IsCrossing { get; set; }
+            public bool Cross(Vector3 from, Vector3 to)
+            {
+                asked++;
+                if (busy) return false;
+                (this.from, this.to, IsCrossing) = (from, to, true);
+                crossed++;
+                return true;
+            }
+            public void Arrive() => (Feet, IsCrossing) = (to, false);
+        }
+
+        // A block of 3 m with a way down in the middle of one side.
+        void Ledge()
+        {
+            Floor(40f, 0, (new Vector3(0f, 1.5f, -8f), new Vector3(10f, 3f, 6f)));
+            link = NavMesh.AddLink(new NavMeshLinkData
+            {
+                startPosition = Origin + new Vector3(0f, 3f, -5.5f), endPosition = Origin + new Vector3(0f, 0f, -3f),
+                width = 4f, costModifier = -1f, area = 2, bidirectional = false, agentTypeID = NavMesh.GetSettingsByIndex(0).agentTypeID,
+            });
+        }
+
+        [Test] public void HandsLinksOverToTheBody([Values(0f, 3f)] float side)   // W4
+        {
+            Ledge();
+            var climber = new Climber { Feet = Origin + new Vector3(side, 3f, -9f), busy = true };
+            var follower = new PathFollower(climber);
+            follower.MoveTo(Origin + Vector3.forward * 6f, 0.1f);
+            for (int i = 0; i < 200; i++) follower.Tick();
+            Assert.That(climber.asked, Is.GreaterThan(10), "asks until it is not busy any more");
+            Assert.That(LazyMath.Flat(climber.Feet - Origin).z, Is.EqualTo(-5.5f).Within(0.3f), "waits at the edge");
+            climber.busy = false;
+            follower.Tick();
+            Assert.That(climber.crossed, Is.EqualTo(1));
+            Assert.That(climber.from.y - Origin.y, Is.EqualTo(3f).Within(0.2f));
+            Assert.That(climber.to.y - Origin.y, Is.EqualTo(0f).Within(0.2f));
+            Vector3 onTheWay = climber.Feet;
+            for (int i = 0; i < 50; i++) follower.Tick();
+            Assert.That(climber.Feet, Is.EqualTo(onTheWay), "does not walk while it crosses");
+            Assert.That(follower.IsCrossing && follower.IsMoving);
+            climber.Arrive();
+            for (int i = 0; i < 1000 && follower.IsMoving; i++) follower.Tick();
+            Assert.That(follower.Status, Is.EqualTo(MoveStatus.Reached));
+            Assert.That(climber.crossed, Is.EqualTo(1));
+        }
+
+        [Test] public void FindsANewWayAfterTheLink()   // W5
+        {
+            Ledge();
+            var climber = new Climber { Feet = Origin + new Vector3(0f, 3f, -6f) };
+            var follower = new PathFollower(climber);
+            follower.MoveTo(Origin + Vector3.forward * 6f, 0.1f);
+            for (int i = 0; i < 200 && !climber.IsCrossing; i++) follower.Tick();
+            climber.Feet = Origin + new Vector3(0f, 9f, -4f);   // in the air, far from any ground
+            follower.MoveTo(Origin + Vector3.right * 8f, 0.1f);
+            Assert.That(follower.Status, Is.EqualTo(MoveStatus.Moving), "it goes there from where it lands");
+            climber.Arrive();
+            for (int i = 0; i < 1000 && follower.IsMoving; i++) follower.Tick();
+            Assert.That(follower.Status, Is.EqualTo(MoveStatus.Reached));
+            Assert.That(climber.Feet.x - Origin.x, Is.GreaterThan(7f));
+        }
+
+        [Test] public void TellsLinksFromGround([NUnit.Framework.Range(1, 12)] int seed)   // W6
+        {
+            Random.InitState(seed);
+            var blocks = Enumerable.Range(0, 25).Select(_ => (new Vector3(Random.Range(-18f, 18f), 0f, Random.Range(-18f, 18f)), new Vector3(Random.Range(0.5f, 5f), Random.Range(0.4f, 4f), Random.Range(0.5f, 5f)))).ToArray();
+            Floor(40f, 0, blocks);
+            int legs = 0;
+            var path = new NavMeshPath();
+            for (int i = 0; i < 400; i++)
+            {
+                Vector3 a = Origin + new Vector3(Random.Range(-19f, 19f), 0f, Random.Range(-19f, 19f)), b = Origin + new Vector3(Random.Range(-19f, 19f), 0f, Random.Range(-19f, 19f));
+                if (!NavMesh.SamplePosition(b, out var end, 1f, NavMesh.AllAreas) || !PathFollower.CalculatePath(a, end.position, path)) continue;
+                for (int k = 0; k + 1 < path.corners.Length; k++, legs++) Assert.That(PathFollower.IsLink(path.corners[k], path.corners[k + 1]), Is.False, $"{path.corners[k]} to {path.corners[k + 1]}");
+            }
+            Assert.That(legs, Is.GreaterThan(500));
+        }
+
+        [Test] public void ALinkToTheFloorBelowIsOne()   // W6
+        {
+            Floor(40f, 0, (new Vector3(0f, 4f, 0f), new Vector3(8f, 0.4f, 8f)));   // a roof with ground below
+            Assert.That(NavMesh.SamplePosition(Origin + new Vector3(1f, 4.2f, 0f), out var up, 0.5f, NavMesh.AllAreas));
+            Assert.That(NavMesh.SamplePosition(Origin + new Vector3(-1f, 0f, 0f), out var down, 0.5f, NavMesh.AllAreas));
+            Assert.That(PathFollower.IsLink(up.position, down.position));
+            Assert.That(PathFollower.IsLink(down.position, up.position));
         }
 
         class Circler : MonoBehaviour, IAgent, IPathMover

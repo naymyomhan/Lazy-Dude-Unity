@@ -20,6 +20,7 @@ namespace LazyDude.AI
     /// <summary>
     /// Walks a NavMesh path with the character's own movement, so that it accelerates and brakes like the player's does.
     /// (A NavMeshAgent would move the transform itself.) Create one per character and call <see cref="Tick"/> once per frame.
+    /// A body that is an <see cref="ILinkCrosser"/> as well also goes over NavMesh links in its own way.
     /// </summary>
     public class PathFollower
     {
@@ -28,23 +29,30 @@ namespace LazyDude.AI
         const float RepathDistance = 0.5f;
         const float BlockedTime = 1.5f;
         const float StrayedRadius = 3f;
+        const float EdgeStep = 0.1f;
+        const float EdgeWidth = 0.075f;
+        const float FloorHeight = 0.5f;
 
         readonly IPathMover body;
+        readonly ILinkCrosser crosser;
         readonly ActorClock clock;
         readonly NavMeshPath path = new NavMeshPath();
         Vector3[] corners;
         int corner;
         Vector3 goal, pathGoal, lastProgressPosition;
         float acceptance, nextRepathTime, lastProgressTime;
+        bool needsPath;
 
         /// <summary>A follower for a body.</summary>
         /// <param name="clock">The character's own time; null for the time of the world.</param>
-        public PathFollower(IPathMover body, ActorClock clock = null) => (this.body, this.clock) = (body, clock);
+        public PathFollower(IPathMover body, ActorClock clock = null) => (this.body, crosser, this.clock) = (body, body as ILinkCrosser, clock);
 
         /// <summary>How far it is.</summary>
         public MoveStatus Status { get; private set; } = MoveStatus.Idle;
         /// <summary>It is on its way.</summary>
         public bool IsMoving => Status == MoveStatus.Moving;
+        /// <summary>The body is on its way over a link. It gets there also when the walk is stopped meanwhile.</summary>
+        public bool IsCrossing => crosser is { IsCrossing: true };
         /// <summary>Where it goes.</summary>
         public Vector3 Goal => goal;
         /// <summary>The corners of the path; null before the first walk.</summary>
@@ -65,7 +73,8 @@ namespace LazyDude.AI
             acceptance = acceptanceRadius + body.Radius + targetRadius;
             lastProgressTime = Now;
             lastProgressPosition = body.Feet;
-            Status = HasReachedGoal() ? MoveStatus.Reached : FindPath() ? MoveStatus.Moving : MoveStatus.Failed;
+            needsPath = IsCrossing;   // in the middle of a link there is no ground to start a path from
+            Status = needsPath ? MoveStatus.Moving : HasReachedGoal() ? MoveStatus.Reached : FindPath() ? MoveStatus.Moving : MoveStatus.Failed;
         }
 
         /// <summary>New position of a moving goal.</summary>
@@ -86,11 +95,26 @@ namespace LazyDude.AI
         public void Tick()
         {
             if (Status != MoveStatus.Moving) return;
+            if (IsCrossing)
+            {
+                needsPath = true;
+                lastProgressTime = Now;
+                return;
+            }
             if (HasReachedGoal()) { Status = MoveStatus.Reached; return; }
-            if (Now >= nextRepathTime && (goal - pathGoal).magnitude > RepathDistance && !FindPath()) { Status = MoveStatus.Failed; return; }
+            bool repath = needsPath || Now >= nextRepathTime && (goal - pathGoal).magnitude > RepathDistance;
+            if (repath && !FindPath()) { Status = MoveStatus.Failed; return; }
 
             Vector3 position = body.Feet;
-            while (corner < corners.Length && LazyMath.Flat(corners[corner] - position).magnitude <= CornerRadius) corner++;
+            while (corner < corners.Length && LazyMath.Flat(corners[corner] - position).magnitude <= CornerRadius)
+            {
+                if (IsLinkAfter(corner))
+                {
+                    if (!crosser.Cross(corners[corner], corners[corner + 1]) && IsBlocked(position)) Status = MoveStatus.Failed;
+                    return;
+                }
+                corner++;
+            }
             if (corner >= corners.Length)
             {
                 // End of a partial path: as close as it gets.
@@ -123,11 +147,38 @@ namespace LazyDude.AI
         {
             nextRepathTime = Now + RepathInterval;
             pathGoal = goal;
+            needsPath = false;
             if (!NavMesh.SamplePosition(goal, out var end, StrayedRadius, NavMesh.AllAreas)) return false;
             if (!CalculatePath(body.Feet, end.position, path)) return false;
             corners = path.corners;
-            corner = Mathf.Min(1, corners.Length - 1);
+            corner = IsLinkAfter(0) ? 0 : Mathf.Min(1, corners.Length - 1);
             return corners.Length > 0;
+        }
+
+        bool IsLinkAfter(int index) => crosser != null && index + 1 < corners.Length && IsLink(corners[index], corners[index + 1]);
+
+        /// <summary>
+        /// Between these two neighbouring corners of a path the way goes over a NavMesh link, and not over the ground.
+        /// (NavMeshPath itself does not tell.)
+        /// </summary>
+        public static bool IsLink(Vector3 from, Vector3 to)
+        {
+            // Corners lie on the very edge of the NavMesh, and a way along an edge leaves it for a hair's breadth again and
+            // again. So the ray goes on wherever there is ground right ahead; at a link there is none.
+            Vector3 way = LazyMath.Flat(to - from), direction = way.normalized, start = from;
+            float gone = 0f;
+            NavMeshHit edge;
+            while (NavMesh.Raycast(start, to, out edge, NavMesh.AllAreas))
+            {
+                gone = Mathf.Max(gone, Vector3.Dot(edge.position - from, direction)) + EdgeStep;
+                if (gone >= way.magnitude) return Mathf.Abs(edge.position.y - to.y) > FloorHeight;
+                Vector3 ahead = from + direction * gone;
+                ahead.y = edge.position.y;
+                if (!NavMesh.SamplePosition(ahead, out var ground, FloorHeight, NavMesh.AllAreas) || LazyMath.Flat(ground.position - ahead).magnitude > EdgeWidth) return true;
+                start = ground.position;
+            }
+            // The end has to be on the floor where the ray arrives, not on another one above or below.
+            return Mathf.Abs(edge.position.y - to.y) > FloorHeight;
         }
 
         /// <summary>The NavMesh goes on straight ahead: no wall and no edge is in the way.</summary>
