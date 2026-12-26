@@ -151,6 +151,104 @@ namespace LazyDude.AI
         public override string Describe() => keepLooking ? "keep looking at target" : "face target";
     }
 
+    /// <summary>
+    /// Goes around the target at a distance and keeps looking at it. It chooses a side when the state begins and stays on it
+    /// until a wall or an edge is in the way. Along an edge that leaves its circle it goes on as near to the circle as the
+    /// ground allows. It turns back only when there is room to go on the other side, and stands and
+    /// looks when there is none. Too near or too far, it goes back to the middle between its two distances, so
+    /// it does not cling to the limit it has just crossed. It never ends the state: put a <see cref="WaitTask"/> beside it or leave by a
+    /// transition. Derive from it when the distances come from elsewhere.
+    /// </summary>
+    [Serializable] public abstract class CircleTask : StateTask
+    {
+        // So much of the way ahead has to be free, and so much on the other side before it turns back: more, or it would tremble in a narrow place. From so far beside the middle it goes straight to it, and with this share of its speed at least.
+        const float LookAhead = 0.75f, TurnRoom = 2f, Correction = 1.5f, LeastCorrection = 0.3f;
+
+        // To keep to the ground it may leave its circle by so many degrees, inwards or outwards, and in such steps it looks for a free way.
+        const float MaxDetour = 45f, DetourStep = 15f;
+
+        int correcting;   // 1 outwards, -1 inwards, 0 not at all
+
+        /// <summary>1 when it goes to its own right, -1 to its left.</summary>
+        public int Side { get; private set; }
+
+        /// <summary>The nearest and the farthest it wants to be, from middle to middle.</summary>
+        protected abstract (float min, float max) Distance { get; }
+
+        /// <inheritdoc/>
+        protected internal override TaskResult OnEnter()
+        {
+            Side = UnityEngine.Random.value < 0.5f ? 1 : -1;
+            correcting = 0;
+            return Agent == null ? TaskResult.Failed : TaskResult.Running;
+        }
+
+        /// <inheritdoc/>
+        protected internal override TaskResult OnTick(float dt)
+        {
+            var target = Agent.Target;
+            if (!target) return TaskResult.Failed;
+            Agent.LookAt = target.position;
+            Vector3 position = Owner.transform.position, away = LazyMath.Flat(position - target.position);
+            var (min, max) = Distance;
+            float distance = away.magnitude;
+            Vector3 outwards = distance > 0.01f ? away / distance : -Owner.transform.forward;
+            float toMiddle = (min + max) * 0.5f - distance;
+            if (distance < min) correcting = 1;
+            else if (distance > max) correcting = -1;
+            else if (toMiddle * correcting <= 0f) correcting = 0;
+            float correction = correcting * Mathf.Clamp(Mathf.Abs(toMiddle) / Correction, LeastCorrection, 1f);
+            if (FindWay(position, outwards, correction, out var way)) Agent.Mover.Steer(way);
+            return TaskResult.Running;
+        }
+
+        // The free way on its side that is nearest to the one it wants, and then the same on the other side.
+        bool FindWay(Vector3 position, Vector3 outwards, float correction, out Vector3 way)
+        {
+            float wanted = Mathf.Atan2(correction, 1f - Mathf.Abs(correction)) * Mathf.Rad2Deg;   // degrees outwards from the circle
+            for (int i = 0; i < 2; i++, Side = -Side)
+            {
+                float room = i == 0 ? LookAhead : TurnRoom;
+                Vector3 around = Vector3.Cross(outwards, Vector3.up) * Side;
+                if (IsFree(wanted, out way)) return true;
+                for (float detour = DetourStep; detour <= MaxDetour + Mathf.Abs(wanted); detour += DetourStep)
+                {
+                    if (wanted - detour >= -MaxDetour && IsFree(wanted - detour, out way)) return true;
+                    if (wanted + detour <= MaxDetour && IsFree(wanted + detour, out way)) return true;
+                }
+
+                bool IsFree(float degrees, out Vector3 direction)
+                {
+                    direction = around * Mathf.Cos(degrees * Mathf.Deg2Rad) + outwards * Mathf.Sin(degrees * Mathf.Deg2Rad);
+                    return PathFollower.IsFree(position, direction, room);
+                }
+            }
+            way = default;
+            return false;
+        }
+
+        /// <inheritdoc/>
+        protected internal override void OnExit() { if (Agent != null) Agent.LookAt = null; }
+    }
+
+    /// <summary>Goes around the target at a distance, looks at it and never ends the state.</summary>
+    [Serializable] public class CircleTargetTask : CircleTask
+    {
+        /// <summary>Nearer than this it steps back.</summary>
+        [Tooltip("Nearer than this it steps back; from middle to middle.")]
+        [Min(0f)] public float minDistance = 3f;
+        /// <summary>Farther than this it comes closer.</summary>
+        [Tooltip("Farther than this it comes closer; from middle to middle.")]
+        [Min(0f)] public float maxDistance = 4f;
+
+        /// <inheritdoc/>
+        protected override (float min, float max) Distance => (minDistance, maxDistance);
+        /// <inheritdoc/>
+        public override string Describe() => $"circle target at {minDistance:0.#} to {maxDistance:0.#} m";
+        /// <inheritdoc/>
+        public override void Validate(List<string> problems) { if (minDistance > maxDistance) problems.Add("Circle Target: Min Distance must not be larger than Max Distance."); }
+    }
+
     /// <summary>Plays a montage and is done when it ends.</summary>
     [Serializable] public class PlayMontageTask : StateTask
     {

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.0] - 2026-12-26
+
+- New: the state tree task **Circle Target** goes around the target at a distance and keeps looking at it. It stays on one side,
+  follows an edge that leaves its circle, turns back at a wall, and stands when there is no room. Derive from `CircleTask` when the distances come from your own data.
+- New: `PathFollower.Steer` walks in a direction without a path, and `PathFollower.IsFree` tells whether the NavMesh goes on that way.
+
 ## [0.3.0] - 2026-12-26
 
 - New: a montage section can begin anywhere in its clip (`MontageSection.start`), so the good part of one clip can follow the good

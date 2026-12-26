@@ -22,10 +22,11 @@
 | `StateTreeInstance` | Character တစ်ကောင်စီရဲ့ မိတ္တူ။ Task တွေ မရောဘူး |
 | `StateTreeRunner` | Character ပေါ်က component။ Debugger မှာ state နဲ့ နောက်ဆုံးပြောင်းလဲမှု ပြ |
 | `IAgent` | Character က target၊ လမ်းလျှောက်၊ မျက်နှာမူ ကို ဒီ interface နဲ့ ပေး |
-| `PathFollower` | NavMesh လမ်းအတိုင်း `IPathMover` ကို မောင်း |
+| `PathFollower` | NavMesh လမ်းအတိုင်း `IPathMover` ကို မောင်း။ `Steer` က လမ်းမရှာဘဲ ဘက်တစ်ဖက်ကို တည့်တည့်သွား |
+| `CircleTask` | Target ကို ကြည့်ရင်း အကွာတစ်ခုမှာ ပတ်။ အကွာ လွတ်သွားရင် အလယ်အကွာကို ပြန်သွား (အစွန်းမှာ ကပ်မနေ)။ ဘက်တစ်ဖက်ကိုပဲ ဆက်သွား၊ အစွန်းက စက်ဝိုင်းကို ဖြတ်ရင် အစွန်းအတိုင်း ဆက်သွား (45° အထိ)၊ ရှေ့မှာ ပိတ်ပြီး တစ်ဖက်မှာ 2 m လွတ်မှ ပြောင်း။ Query နဲ့ မလုပ်တာက target ရွေ့တိုင်း အကောင်းဆုံးနေရာ ပြောင်းပြီး ဘယ်ညာ ခုန်မှာမို့ |
 
 Condition: Has Target, Target Distance, Tags, Attribute, Cooldown, Active Time, Chance, Any Of။
-Task: Wait, Move, Face Target, Play Montage, Activate Ability, Give Tags, Use Smart Object။
+Task: Wait, Move, Face Target, Circle Target, Play Montage, Activate Ability, Give Tags, Use Smart Object။
 
 **စည်းမျဉ်း:** တစ် tick မှာ (၁) ဖြတ်တဲ့ transition၊ အတွင်းကနေ အပြင် (၂) task (၃) ပြီးသွားတဲ့ transition။ Transition မကိုက်ရင် အပေါ် state ကို မေး၊ အဲ့ဒါမှမရှိရင် အစကပြန်။ ဝင်ပြီးသား အပေါ် state က ဆက် run တယ်။
 
@@ -43,4 +44,7 @@ Task: Wait, Move, Face Target, Play Montage, Activate Ability, Give Tags, Use Sm
 | T13–T15 | မိတ္တူခွဲ၊ အမှားရှာ၊ cooldown | အောင် |
 | E1–E5 | Window: ထည့်၊ ပွား၊ ဖျက်၊ ရွှေ့၊ undo | အောင် |
 | W1 | အပေါက်ကို ကွေ့သွား | အောင် |
+| W2 | Circle Target: နီး / မှန် / ဝေး ကနေစပြီး အကွာထိန်း၊ ဘက်မပြောင်းဘဲ ပတ် | အောင် |
+| W3 | အစွန်းမှာ ဘက်ပြောင်း၊ ပလက်ဖောင်းငယ်ပေါ်မှာ အစွန်းအတိုင်း တစ်ပတ်ပြည့် ပတ်၊ ကျဉ်းတဲ့နေရာမှာ ဘယ်ညာ တုန်မနေ | အောင် |
+| W4 | နေရာမရှိရင် ရပ်ကြည့် | အောင် |
 | Game | Playtest ၁၄ မျိုး | အရင်အတိုင်း |

@@ -70,6 +70,14 @@ namespace LazyDude.AI
         /// <summary>Stands still.</summary>
         public void Stop() => Status = MoveStatus.Idle;
 
+        /// <summary>Walks straight in a direction in this frame, without a path; for a way that changes all the time.</summary>
+        /// <param name="direction">Level and one unit long. Ask <see cref="IsFree"/> first.</param>
+        public void Steer(Vector3 direction)
+        {
+            Stop();
+            body.Walk(direction);
+        }
+
         /// <summary>Walks on.</summary>
         public void Tick()
         {
@@ -115,6 +123,11 @@ namespace LazyDude.AI
             corner = Mathf.Min(1, corners.Length - 1);
             return corners.Length > 0;
         }
+
+        /// <summary>The NavMesh goes on straight ahead: no wall and no edge is in the way.</summary>
+        public static bool IsFree(Vector3 from, Vector3 direction, float distance)
+            => NavMesh.SamplePosition(from, out var start, 1f, NavMesh.AllAreas)
+               && !NavMesh.Raycast(start.position, start.position + direction * distance, out _, NavMesh.AllAreas);
 
         /// <summary>A path over the NavMesh; also from a place a little beside it, where an attack may carry a character.</summary>
         public static bool CalculatePath(Vector3 from, Vector3 to, NavMeshPath result)

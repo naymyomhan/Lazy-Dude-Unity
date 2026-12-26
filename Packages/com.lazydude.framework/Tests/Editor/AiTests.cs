@@ -8,7 +8,7 @@ using UnityEngine.AI;
 
 namespace LazyDude.Tests
 {
-    /// <summary>Senses, places and walking: P1 to P6, Q1 to Q6, O1 to O3 and W1 of the test tables.</summary>
+    /// <summary>Senses, places and walking: P1 to P6, Q1 to Q6, O1 to O3 and W1 to W4 of the test tables.</summary>
     public class AiTests
     {
         readonly List<GameObject> made = new List<GameObject>();
@@ -328,6 +328,121 @@ namespace LazyDude.Tests
             Assert.That(side, Is.GreaterThan(4.5f));
             follower.MoveTo(Origin + Vector3.forward * 500f, 0.1f);
             Assert.That(follower.Status, Is.EqualTo(MoveStatus.Failed), "no NavMesh there");
+        }
+
+        class Circler : MonoBehaviour, IAgent, IPathMover
+        {
+            public Transform target;
+            Transform IAgent.Target => target;
+            public PathFollower Mover { get; private set; }
+            public Vector3? LookAt { get; set; }
+            public Vector3 Feet => transform.position;
+            public float Radius => 0.4f;
+            public float Height => 1.8f;
+            public int walked;
+            public void Walk(Vector3 direction) { transform.position += direction * (1.85f / 60f); walked++; }
+            public void Prepare() => Mover = new PathFollower(this);
+        }
+
+        StateTreeInstance Circle(Vector3 from, out Circler circler, out CircleTargetTask task)
+        {
+            circler = Make("circler", from).AddComponent<Circler>();
+            circler.target = Make("target", Vector3.zero).transform;
+            circler.Prepare();
+            var tree = ScriptableObject.CreateInstance<StateTree>();
+            tree.Add("Circle").tasks.Add(new CircleTargetTask { minDistance = 3f, maxDistance = 4f });
+            var run = new StateTreeInstance(tree, circler.gameObject);
+            Object.DestroyImmediate(tree);
+            run.Start();
+            task = (CircleTargetTask)run.Current.tasks[0];
+            return run;
+        }
+
+        [Test] public void CirclesAtItsDistance([Values(1f, 3.5f, 7f)] float from)   // W2
+        {
+            Floor(40f);
+            var run = Circle(Vector3.forward * from, out var circler, out var task);
+            int side = task.Side;
+            float angle = 0f;
+            Vector3 before = circler.Feet - Origin;
+            for (int i = 0; i < 900; i++)
+            {
+                run.Tick(1f / 60f);
+                Vector3 now = circler.Feet - Origin;
+                angle += Vector3.SignedAngle(before, now, Vector3.up);
+                before = now;
+                if (i > 300) Assert.That(now.magnitude, Is.InRange(3f, 4f));
+            }
+            Assert.That(task.Side, Is.EqualTo(side), "nothing was in the way, so it stays on its side");
+            Assert.That(-angle * side, Is.GreaterThan(200f), "around, to its own right against the clock");
+            if (from != 3.5f) Assert.That(before.magnitude, Is.EqualTo(3.5f).Within(0.3f), "went back to the middle, not only to the limit");
+            Assert.That(circler.LookAt, Is.EqualTo(Origin));
+            run.Dispose();
+            Assert.That(circler.LookAt, Is.Null, "looks where it walks again");
+        }
+
+        [Test] public void CirclesBackAtAnEdge()   // W3
+        {
+            Floor(40f, (new Vector3(0f, 0.5f, 12f), new Vector3(60f, 3f, 20f)));   // the ground ends 2 m behind the target
+            var run = Circle(Vector3.back * 3.5f, out var circler, out var task);
+            int turns = 0, side = task.Side;
+            float farthest = float.NegativeInfinity;
+            for (int i = 0; i < 3600; i++)
+            {
+                run.Tick(1f / 60f);
+                if (task.Side != side) { side = task.Side; turns++; }
+                farthest = Mathf.Max(farthest, circler.Feet.z - Origin.z);
+            }
+            Assert.That(farthest, Is.LessThan(2f));
+            Assert.That(turns, Is.InRange(2, 12), "turns back at each end and does not tremble");
+            run.Dispose();
+        }
+
+        [Test] public void GoesOnAlongTheEdgeOfAPlatform([Values(4f, 5f, 6f)] float size, [Values(1, 2, 3)] int seed)   // W3
+        {
+            Random.InitState(seed);
+            Floor(size);   // smaller than its circle
+            var run = Circle(new Vector3(0.3f, 0f, size * 0.5f - 0.6f), out var circler, out var task);
+            int turns = 0, side = task.Side;
+            float angle = 0f;
+            Vector3 before = circler.Feet - Origin;
+            for (int i = 0; i < 1200; i++)
+            {
+                run.Tick(1f / 60f);
+                Vector3 now = circler.Feet - Origin;
+                angle += Vector3.SignedAngle(before, now, Vector3.up);
+                before = now;
+                if (task.Side != side) { side = task.Side; turns++; }
+            }
+            Assert.That(turns, Is.EqualTo(0));
+            Assert.That(Mathf.Abs(angle), Is.GreaterThan(360f), "all around the target");
+            run.Dispose();
+        }
+
+        [Test] public void DoesNotTrembleInANarrowPlace([Values(1f, 1.5f, 2f, 3f)] float half)   // W3
+        {
+            Floor(half);
+            var run = Circle(Vector3.zero, out var circler, out var task);
+            circler.target.position = Origin + Vector3.forward * 3.5f;
+            int turns = 0, side = task.Side;
+            for (int i = 0; i < 1200; i++)
+            {
+                run.Tick(1f / 60f);
+                if (task.Side != side) { side = task.Side; turns++; }
+            }
+            Assert.That(turns, Is.LessThanOrEqualTo(24), "in 20 s");
+            run.Dispose();
+        }
+
+        [Test] public void StandsWhereThereIsNoRoomToCircle()   // W4
+        {
+            Floor(1.5f);
+            var run = Circle(Vector3.zero, out var circler, out _);
+            circler.target.position = Origin + Vector3.forward * 3.5f;
+            for (int i = 0; i < 300; i++) run.Tick(1f / 60f);
+            Assert.That(circler.walked, Is.EqualTo(0));
+            Assert.That(circler.LookAt, Is.Not.Null, "it still looks");
+            run.Dispose();
         }
     }
 }
