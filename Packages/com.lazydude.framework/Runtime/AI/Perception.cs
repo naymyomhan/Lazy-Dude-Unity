@@ -37,7 +37,7 @@ namespace LazyDude.AI
     public class Perception : MonoBehaviour, IDebugInfo, IValidated
     {
         [SerializeReference, SubclassPicker] List<PerceptionSense> senses = new List<PerceptionSense> { new SightSense() };
-        [Tooltip("Whom it notices, by their gameplay tags. Empty: everybody.")]
+        [Tooltip("Whom it notices, by their gameplay tags. Empty: everybody. Somebody who does not fit any more, for example because he died, is forgotten at once.")]
         [SerializeField] GameplayTagQuery whom = new GameplayTagQuery();
         [Tooltip("Middle of its body, from its feet.")]
         [SerializeField] Vector3 center = Vector3.up;
@@ -105,7 +105,7 @@ namespace LazyDude.AI
             for (int i = targets.Count - 1; i >= 0; i--)
             {
                 var known = targets[i];
-                bool gone = !known.Target || !known.Target.isActiveAndEnabled;
+                bool gone = !known.Target || !known.Target.isActiveAndEnabled || !Concerns(known.Target);
                 if (!gone && (known.IsNoticed || now <= known.ForgottenAt)) continue;
                 targets.RemoveAt(i);
                 Forgotten?.Invoke(known);

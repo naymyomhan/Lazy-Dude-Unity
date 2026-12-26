@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using LazyDude.Abilities;
 using LazyDude.AI;
 using LazyDude.Tags;
 using NUnit.Framework;
@@ -8,7 +9,7 @@ using UnityEngine.AI;
 
 namespace LazyDude.Tests
 {
-    /// <summary>Senses, places and walking: P1 to P6, Q1 to Q6, O1 to O3 and W1 to W4 of the test tables.</summary>
+    /// <summary>Senses, places and walking: P1 to P7, Q1 to Q6, O1 to O3 and W1 to W4 of the test tables.</summary>
     public class AiTests
     {
         readonly List<GameObject> made = new List<GameObject>();
@@ -126,6 +127,32 @@ namespace LazyDude.Tests
             watcher.Tick(0.3f);
             Assert.That(log, Is.EqualTo(new[] { "noticed", "lost", "forgotten" }));
             Assert.That(watcher.Targets, Is.Empty);
+            Sleep(target);
+        }
+
+        [Test] public void ForgetsWhomItDoesNotCareAboutAnyMore()   // P7
+        {
+            GameplayTag dead = new GameplayTag("Test.Dead");
+            var watcher = Watcher(new SightSense { memory = 2f }, new DamageSense { memory = 3f });
+            var whom = new GameplayTagQuery();
+            whom.none.Add(dead);
+            typeof(Perception).GetField("whom", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(watcher, whom);
+            var thing = Make("target", new Vector3(0f, 0f, 5f));
+            var body = thing.AddComponent<AbilitySystemComponent>();
+            var target = Wake(thing.AddComponent<PerceptionTarget>());
+            int forgotten = 0;
+            watcher.Forgotten += _ => forgotten++;
+            watcher.Tick(0.1f);
+            Assert.That(watcher.Sees(target), Is.True);
+            body.Tags.Add(dead);
+            watcher.Tick(0.1f);
+            Assert.That(watcher.Find(target), Is.Null, "in full view, and still in its memory");
+            Assert.That(forgotten, Is.EqualTo(1));
+            watcher.ReportDamage(target);
+            Assert.That(watcher.Find(target), Is.Null);
+            body.Tags.Remove(dead);
+            watcher.Tick(0.1f);
+            Assert.That(watcher.Sees(target), Is.True, "it matters again");
             Sleep(target);
         }
 

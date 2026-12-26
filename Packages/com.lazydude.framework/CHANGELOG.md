@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.10.2] - 2026-12-27
+
+- Fixed: `Perception` never let go of somebody who was in sight when he stopped mattering to it, for example because he died
+  and its `Whom` leaves the dead out. Whoever does not fit `Whom` any more is forgotten at once, with the event `Forgotten`.
+
 ## [0.10.1] - 2026-12-27
 
 - Fixed: with `FootPlacement`, both legs flew backwards as soon as a foot came over a slope, a step or the edge of something. The
