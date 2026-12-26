@@ -133,6 +133,43 @@ namespace LazyDude.Tests
         }
         #endregion
 
+        #region Pose inertializer
+        [Test] public void A_pose_change_waits_while_time_stands_still()
+        {
+            var smoother = human.gameObject.AddComponent<PoseInertializer>().Wake();
+            var head = Bone(HumanBodyBones.Head);
+            float Angle(float clip, float dt) { head.localRotation = Quaternion.Euler(0f, clip, 0f); smoother.Call("Smooth", dt); return Mathf.DeltaAngle(0f, head.localEulerAngles.y); }
+            for (int i = 0; i < 3; i++) Angle(0f, 0.02f);
+
+            smoother.Request(0.2f);
+            for (int i = 0; i < 4; i++) Assert.AreEqual(0f, Angle(40f, 0f), 0.01f, "still the pose from before the change");
+            Assert.AreEqual(0f, Angle(40f, 0.02f), 0.01f, "the change starts now");
+            float half = 0f;
+            for (int i = 0; i < 3; i++) half = Angle(40f, 0.02f);
+            Assert.That(half, Is.InRange(5f, 35f));
+
+            for (int i = 0; i < 4; i++) Assert.AreEqual(half, Angle(40f, 0f), 0.01f, "stands in the middle of the change");
+            Assert.Greater(Angle(40f, 0.02f), half);
+        }
+
+        [Test] public void A_slow_bone_follows_its_clip_and_stands_exactly()
+        {
+            var smoother = human.gameObject.AddComponent<PoseInertializer>().Wake();
+            Transform head = Bone(HumanBodyBones.Head), finger = Bone(HumanBodyBones.LeftHand);
+            Quaternion Pose(float clip, float dt) { head.localRotation = Quaternion.Euler(0f, clip, 0f); smoother.Call("Smooth", dt); return head.localRotation; }
+            float clip = 0f;
+            for (int i = 0; i < 5; i++) Pose(clip += 0.05f, 0.02f);
+            var drawn = Pose(clip += 0.05f, 0.02f);
+            Assert.IsTrue(drawn.Equals(Pose(clip + 0.05f, 0f)), "nothing may move, not by a tenth of a degree");
+
+            smoother.Request(0.1f);
+            var still = finger.localRotation;
+            for (int i = 0; i < 60; i++) Pose(clip += 0.05f, 0.02f);
+            Assert.AreEqual(clip, head.localEulerAngles.y, 0.005f, "no steps on the way");
+            Assert.Greater(Quaternion.Dot(still, finger.localRotation), 0.999999f, "a bone without a curve stays where it is");
+        }
+        #endregion
+
         #region Ragdoll
         [Test] public void Builds_a_body_with_the_right_weight()
         {

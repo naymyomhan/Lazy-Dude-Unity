@@ -40,15 +40,24 @@ namespace LazyDude.Animation
         /// </summary>
         public void Request(float duration) => requested = Mathf.Max(requested, duration, 0.01f);
 
-        void LateUpdate()
+        void LateUpdate() => Smooth(clock.Delta());
+
+        internal void Smooth(float dt)
         {
-            float dt = clock.Delta();
-            if (dt <= 0f) return;
+            if (dt <= 0f) { Hold(); return; }
 
             if (!hasHistory) Begin();
             else if (requested > 0f) Change(dt);
             else Step(dt);
             requested = 0f;
+        }
+
+        // No time passes, but the Animator writes its pose all the same. What was drawn last stays; a change waits.
+        void Hold()
+        {
+            if (!hasHistory) return;
+            for (int i = 0; i < bones.Length; i++) rotations[i].Draw(bones[i]);
+            hips.localPosition = hipsPosition.Output;
         }
 
         void Begin()
@@ -63,7 +72,7 @@ namespace LazyDude.Animation
             for (int i = 0; i < bones.Length; i++)
             {
                 rotations[i].Change(rotations[i].Raw(bones[i].localRotation), decay, dt);
-                bones[i].localRotation = rotations[i].Output;
+                rotations[i].Draw(bones[i]);
             }
             hipsPosition.Change(hips.localPosition, decay, dt);
             hips.localPosition = hipsPosition.Output;
@@ -88,7 +97,7 @@ namespace LazyDude.Animation
                 for (int i = 0; i < bones.Length; i++) rotations[i].Settle();
                 hipsPosition.Settle();
             }
-            for (int i = 0; i < bones.Length; i++) bones[i].localRotation = rotations[i].Output;
+            for (int i = 0; i < bones.Length; i++) rotations[i].Draw(bones[i]);
             hips.localPosition = hipsPosition.Output;
         }
     }

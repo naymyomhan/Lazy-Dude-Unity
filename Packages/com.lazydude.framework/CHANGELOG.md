@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1] - 2026-12-26
+
+- Fixed: while the clock of a character stood still, `PoseInertializer` let the pose of the clip through, so a pose change that
+  was fading jumped. It now holds the pose it drew last.
+- Fixed: `PoseInertializer` compared rotations with `==`, which takes a tenth of a degree for nothing, so slow bones followed their
+  clip in small steps.
+
 ## [0.2.0] - 2026-12-26
 
 - New: `LimbIK` keeps hands and feet exactly at a place, on any Humanoid: from code with `Hold`, or in a montage with a

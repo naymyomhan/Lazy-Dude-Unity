@@ -21,8 +21,18 @@ namespace LazyDude.Animation
         /// <summary>How far it still is from the clip, in degrees.</summary>
         public float Distance => offset.magnitude;
 
-        /// <summary>The clip's rotation: a bone that no curve moves still holds what was drawn last frame.</summary>
-        public Quaternion Raw(Quaternion read) => read == Output ? raw : read;
+        /// <summary>
+        /// The clip's rotation: a bone that no curve moves still holds what was drawn last frame. Equals, because == takes
+        /// rotations for the same that differ by a tenth of a degree, and a slow bone would follow its clip in steps.
+        /// </summary>
+        public Quaternion Raw(Quaternion read) => read.Equals(Output) ? raw : read;
+
+        /// <summary>Puts the pose on the bone and remembers it as the bone gives it back, for <see cref="Raw"/>.</summary>
+        public void Draw(Transform bone)
+        {
+            bone.localRotation = Output;
+            Output = bone.localRotation;
+        }
 
         /// <summary>The first frame there is.</summary>
         public void Begin(Quaternion pose)
