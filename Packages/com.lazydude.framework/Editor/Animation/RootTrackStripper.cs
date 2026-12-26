@@ -1,7 +1,10 @@
 using System;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using UnityEditor;
 using UnityEngine;
+
+[assembly: InternalsVisibleTo("LazyDude.Tests")]
 
 namespace LazyDude.Animation.EditorTools
 {
@@ -16,7 +19,7 @@ namespace LazyDude.Animation.EditorTools
         /// The movement to take out. It is stored with the FBX import settings, because an import may not
         /// depend on another asset being imported first.
         /// </summary>
-        [Serializable] class RootTrack
+        [Serializable] internal class RootTrack
         {
             public float rate, humanScale;
             public Vector3[] positions;
@@ -31,14 +34,14 @@ namespace LazyDude.Animation.EditorTools
             }
         }
 
-        // The Humanoid body and its IK goals; all are stored in root space, in units of the avatar's scale.
-        static readonly string[] Tracks = { "Root", "LeftFoot", "RightFoot", "LeftHand", "RightHand" };
-        static readonly string[] Channels = { "T.x", "T.y", "T.z", "Q.x", "Q.y", "Q.z", "Q.w" };
+        // The Humanoid body, in units of the avatar's scale. The IK goals of hands and feet (LeftFootT and so on) are stored
+        // relative to this body, so they already go where it goes and have to stay as they are.
+        static readonly string[] Channels = { "RootT.x", "RootT.y", "RootT.z", "RootQ.x", "RootQ.y", "RootQ.z", "RootQ.w" };
 
         const string Mark = "LazyDude.RootTrack ";
 
         /// <inheritdoc/>
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
 
         /// <summary>Keeps the movement with the FBX; the next import takes it out.</summary>
         public static void Store(ModelImporter importer, RawClip raw, float humanScale)
@@ -50,15 +53,14 @@ namespace LazyDude.Animation.EditorTools
         void OnPostprocessAnimation(GameObject model, AnimationClip clip)
         {
             if (!assetImporter.userData.StartsWith(Mark)) return;
-            var root = JsonUtility.FromJson<RootTrack>(assetImporter.userData.Substring(Mark.Length));
-            foreach (string track in Tracks) Strip(clip, track, root);
+            Strip(clip, JsonUtility.FromJson<RootTrack>(assetImporter.userData.Substring(Mark.Length)));
         }
 
-        static void Strip(AnimationClip clip, string track, RootTrack root)
+        internal static void Strip(AnimationClip clip, RootTrack root)
         {
-            var bindings = Channels.Select(c => EditorCurveBinding.FloatCurve("", typeof(Animator), track + c)).ToArray();
+            var bindings = Channels.Select(c => EditorCurveBinding.FloatCurve("", typeof(Animator), c)).ToArray();
             var source = bindings.Select(b => AnimationUtility.GetEditorCurve(clip, b)).ToArray();
-            if (source.Any(c => c == null)) return;   // the clip does not animate this limb
+            if (source.Any(c => c == null)) return;   // not a Humanoid clip
 
             var result = Channels.Select(_ => new AnimationCurve()).ToArray();
             var previous = Quaternion.identity;

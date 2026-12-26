@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.10.1] - 2026-12-27
+
+- Fixed: with `FootPlacement`, both legs flew backwards as soon as a foot came over a slope, a step or the edge of something. The
+  import of a clip took its movement out of the IK goals of hands and feet as well, although Unity stores them relative to the
+  body; the further a clip had moved, the further behind the body its goals were. Clips are imported again by themselves.
+
 ## [0.10.0] - 2026-12-27
 
 - New: Animation Import takes clips that were made for another human skeleton, for example by Mixamo. Add one character with that

@@ -1,6 +1,7 @@
 using LazyDude.Animation;
 using LazyDude.Animation.EditorTools;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace LazyDude.Tests
@@ -257,6 +258,34 @@ namespace LazyDude.Tests
             hips.Change(Vector3.zero, 0f, Frame);
             for (int i = 0; i < 40; i++) hips.Change(Vector3.zero, Fade, Frame);
             Assert.Less(hips.Output.magnitude, 0.001f);
+        }
+
+        // Runs 6 units forward and turns to the right; the feet are where the body has them.
+        [Test] public void Taking_out_the_movement_leaves_hands_and_feet_at_the_body()
+        {
+            var clip = new AnimationClip();
+            void Set(string channel, float from, float to) => AnimationUtility.SetEditorCurve(clip,
+                EditorCurveBinding.FloatCurve("", typeof(Animator), channel), AnimationCurve.Linear(0f, from, 1f, to));
+            float Get(string channel, float time) => AnimationUtility.GetEditorCurve(clip,
+                EditorCurveBinding.FloatCurve("", typeof(Animator), channel)).Evaluate(time);
+            float half = 45f * Mathf.Deg2Rad;
+            foreach (var (channel, from, to) in new[] { ("RootT.x", 0f, 0f), ("RootT.y", 1f, 1f), ("RootT.z", 0f, 6f),
+                ("RootQ.x", 0f, 0f), ("RootQ.y", 0f, Mathf.Sin(half)), ("RootQ.z", 0f, 0f), ("RootQ.w", 1f, Mathf.Cos(half)) }) Set(channel, from, to);
+            foreach (string limb in new[] { "LeftFoot", "RightFoot", "LeftHand", "RightHand" })
+                foreach (var (channel, value) in new[] { ("T.x", 0.1f), ("T.y", -0.8f), ("T.z", 0.4f), ("Q.x", 0f), ("Q.y", 0f), ("Q.z", 0f), ("Q.w", 1f) })
+                    Set(limb + channel, value, value);
+
+            // Metres, for an avatar of scale 0.5.
+            RootTrackStripper.Strip(clip, new RootTrackStripper.RootTrack { rate = 1f, humanScale = 0.5f, positions = new[] { Vector3.zero, Vector3.forward * 3f }, yaw = new[] { 0f, 90f } });
+
+            Assert.AreEqual(0f, Get("RootT.z", 1f), 1e-3f, "the body stays in place");
+            Assert.AreEqual(1f, Get("RootQ.w", 1f), 1e-3f, "and keeps its front");
+            foreach (string limb in new[] { "LeftFoot", "RightFoot", "LeftHand", "RightHand" })
+            {
+                Assert.AreEqual(0.1f, Get(limb + "T.x", 1f), 1e-3f, limb);
+                Assert.AreEqual(0.4f, Get(limb + "T.z", 1f), 1e-3f, limb);
+                Assert.AreEqual(1f, Get(limb + "Q.w", 1f), 1e-3f, limb);
+            }
         }
     }
 }
