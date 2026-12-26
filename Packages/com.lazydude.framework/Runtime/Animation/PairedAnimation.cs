@@ -199,7 +199,7 @@ namespace LazyDude.Animation
             var pose = new Pose(actor.path.position + actor.aside * left, actor.path.rotation * Quaternion.Euler(0f, actor.asideYaw * left, 0f));
             // A montage that holds its last pose never blends out, but it is over.
             var playback = actor.playback;
-            if (playback.Montage.holdAtEnd && playback.Time >= playback.Section.length && string.IsNullOrEmpty(playback.nextOverride ?? playback.Section.next)) Finish(actor, false);
+            if (playback.Montage.holdAtEnd && playback.Time >= playback.Section.end && string.IsNullOrEmpty(playback.nextOverride ?? playback.Section.next)) Finish(actor, false);
             return pose;
         }
 

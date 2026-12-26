@@ -40,7 +40,7 @@ namespace LazyDude.Tests
             var montage = Keep(ScriptableObject.CreateInstance<MontageAsset>());
             montage.blendOut = 0.1f;
             montage.holdAtEnd = hold;
-            montage.sections = new[] { new MontageSection { name = "A", clip = clip, length = 1f } };
+            montage.sections = new[] { new MontageSection { name = "A", clip = clip, end = 1f } };
             return montage;
         }
 

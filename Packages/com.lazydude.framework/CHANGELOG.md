@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0] - 2026-12-26
+
+- New: a montage section can begin anywhere in its clip (`MontageSection.start`), so the good part of one clip can follow the good
+  part of another. All times of a section, its notifies and `MontagePlayback.Time` are seconds of the clip.
+- New: a section can bring its own blend (`ownBlend`, `blendIn`) instead of the one of the montage.
+- The Montage Editor shows the part of the clip that is played and warns about sections outside their clip and events before
+  the section.
+- Changed: `MontageSection.length` is now `end`; `Length` tells how much is played. Assets keep their values; code that made
+  sections or read `length` has to use the new names.
+- Changed: a section that goes on somewhere else in the same clip is blended too; before, the pose jumped.
+
 ## [0.2.2] - 2026-12-26
 
 - Fixed: while the clocks of a paired animation stood still, for example in a hit stop, the way of the last frame was counted again

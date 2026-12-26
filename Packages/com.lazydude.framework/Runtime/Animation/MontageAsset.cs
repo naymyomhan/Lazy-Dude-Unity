@@ -1,24 +1,34 @@
 using System;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace LazyDude.Animation
 {
-    /// <summary>A clip of a montage with its notifies.</summary>
+    /// <summary>A stretch of a clip with its notifies. All its times are seconds of the clip.</summary>
     [Serializable] public class MontageSection
     {
         /// <summary>Name that code plays it by.</summary>
         public string name;
         /// <summary>The clip.</summary>
         public AnimationClip clip;
-        /// <summary>Seconds of the clip that are used, from its start.</summary>
-        public float length;
+        /// <summary>Seconds of the clip where the section begins.</summary>
+        public float start;
+        /// <summary>Seconds of the clip where the section ends.</summary>
+        [FormerlySerializedAs("length")] public float end;
         /// <summary>Playback speed.</summary>
         public float rate = 1f;
         /// <summary>Section that follows by itself: empty ends the montage, its own name repeats it.</summary>
         [Tooltip("Section that follows by itself. Empty ends the montage, its own name repeats the section.")]
         public string next = "";
+        /// <summary>The pose changes to this section with <see cref="blendIn"/> instead of the blend of the montage.</summary>
+        public bool ownBlend;
+        /// <summary>Seconds, when <see cref="ownBlend"/> is on.</summary>
+        public float blendIn;
         /// <summary>What happens during the section.</summary>
         [SerializeReference] public AnimNotify[] notifies = Array.Empty<AnimNotify>();
+
+        /// <summary>Seconds of the clip that are played.</summary>
+        public float Length => end - start;
     }
 
     /// <summary>

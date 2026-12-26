@@ -138,11 +138,11 @@ namespace LazyDude.Animation.EditorTools
             // The same steps as in the game, at 60 frames per second.
             foreach (var window in section.notifies.OfType<MotionWarpWindow>())
                 if (!string.IsNullOrEmpty(window.target) && !warpTargets.ContainsKey(window.target)) warpTargets[window.target] = FirstTarget(window);
-            warpedWay = new Pose[Mathf.CeilToInt(section.length / WarpStep) + 1];
+            warpedWay = new Pose[Mathf.CeilToInt(section.Length / WarpStep) + 1];
             warpedWay[0] = UnityEngine.Pose.identity;
             for (int i = 1; i < warpedWay.Length; i++)
             {
-                var span = new MontageSpan(section, info, (i - 1) * WarpStep, Mathf.Min(i * WarpStep, section.length));
+                var span = new MontageSpan(section, info, section.start + (i - 1) * WarpStep, Mathf.Min(section.start + i * WarpStep, section.end));
                 MotionWarping.Step(span, warpedWay[i - 1], warpTargets, WarpStep / section.rate, out var step, out float turn);
                 warpedWay[i] = new Pose(warpedWay[i - 1].position + step, Quaternion.Euler(0f, turn, 0f) * warpedWay[i - 1].rotation);
             }
@@ -151,7 +151,7 @@ namespace LazyDude.Animation.EditorTools
         // A little farther than the clip goes by itself, so there is something to see.
         WarpTarget FirstTarget(MotionWarpWindow window)
         {
-            info.SampleRoot(window.End, out var position, out float yaw);
+            info.RootDelta(Start, window.End, out var position, out float yaw);
             return new WarpTarget { position = LazyMath.Flat(position) + LazyMath.YawToDirection(yaw + 20f) * 1f, rotation = Quaternion.Euler(0f, yaw + 20f, 0f) };
         }
 
@@ -222,14 +222,17 @@ namespace LazyDude.Animation.EditorTools
             Refresh();
         }
 
+        // The section begins where the character stands.
+        float Start => section?.start ?? 0f;
+
         Pose RootAt(float moment)
         {
             if (warpedWay == null)
             {
-                info.SampleRoot(moment, out var position, out float yaw);
+                info.RootDelta(Start, moment, out var position, out float yaw);
                 return new Pose(position, Quaternion.Euler(0f, yaw, 0f));
             }
-            float index = Mathf.Clamp(moment / WarpStep, 0f, warpedWay.Length - 1);
+            float index = Mathf.Clamp((moment - Start) / WarpStep, 0f, warpedWay.Length - 1);
             int from = Mathf.Min((int)index, warpedWay.Length - 2);
             return new Pose(Vector3.Lerp(warpedWay[from].position, warpedWay[from + 1].position, index - from), Quaternion.Slerp(warpedWay[from].rotation, warpedWay[from + 1].rotation, index - from));
         }
@@ -265,7 +268,7 @@ namespace LazyDude.Animation.EditorTools
         void DrawWarp()
         {
             var own = new Vector3[warpedWay.Length];
-            for (int i = 0; i < own.Length; i++) info.SampleRoot(Mathf.Min(i * WarpStep, section.length), out own[i], out _);
+            for (int i = 0; i < own.Length; i++) info.RootDelta(section.start, Mathf.Min(section.start + i * WarpStep, section.end), out own[i], out _);
             Handles.color = WayColor;
             Handles.DrawAAPolyLine(2f, own);
             Handles.color = WarpColor;

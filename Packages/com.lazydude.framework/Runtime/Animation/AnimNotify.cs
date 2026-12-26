@@ -30,7 +30,7 @@ namespace LazyDude.Animation
     /// </summary>
     [Serializable] public abstract class AnimNotify
     {
-        /// <summary>Seconds from the start of the section.</summary>
+        /// <summary>Seconds of the clip of the section.</summary>
         public float time;
 
         /// <summary>Text on the timeline; null shows the name of the kind.</summary>
@@ -50,7 +50,7 @@ namespace LazyDude.Animation
         /// <summary>Seconds.</summary>
         public float duration = 0.2f;
 
-        /// <summary>Seconds from the start of the section to the end of the window.</summary>
+        /// <summary>Seconds of the clip at the end of the window.</summary>
         public float End => time + duration;
 
         /// <summary>The window opens. What is returned comes back in the other calls.</summary>

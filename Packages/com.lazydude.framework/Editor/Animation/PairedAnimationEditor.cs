@@ -120,7 +120,7 @@ namespace LazyDude.Animation.EditorTools
             float start = 0f;
             foreach (var section in PairedPreview.Sections(role).ToArray())
             {
-                float length = section.length / section.rate;
+                float length = section.Length / section.rate;
                 yield return new TimelineItem { label = section.name, tooltip = $"{role.name}: {section.name}", track = track, color = PairedPreview.ColorOf(track) * 0.75f + Color.black * 0.25f, start = start, duration = length, window = true };
                 start += length;
             }

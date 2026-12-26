@@ -39,7 +39,7 @@ namespace LazyDude.EditorTools
         readonly List<VisualElement> bars = new List<VisualElement>(), lanes = new List<VisualElement>();
         readonly List<TimelineItem> items = new List<TimelineItem>();
         string[] trackNames = Array.Empty<string>();
-        float duration = 1f, viewStart, viewLength = 1f, time, blendIn, blendOut;
+        float duration = 1f, start, viewStart, viewLength = 1f, time, blendIn, blendOut;
         readonly bool readOnly;
         int selected = -1;
 
@@ -95,6 +95,13 @@ namespace LazyDude.EditorTools
         public float Time => time;
         /// <summary>Seconds shown at most.</summary>
         public float Duration => duration;
+
+        /// <summary>Seconds where the content begins; what lies before is shaded and takes no items.</summary>
+        public float Start
+        {
+            get => start;
+            set { start = value; overlay.MarkDirtyRepaint(); }
+        }
 
         float XOf(float t) => (t - viewStart) / viewLength * Width;
         float TimeAt(float x) => viewStart + x / Width * viewLength;
@@ -254,10 +261,10 @@ namespace LazyDude.EditorTools
             {
                 if (grip == Grip.Whole)
                 {
-                    start = Mathf.Clamp(SnapTo(start + delta), 0f, Mathf.Max(0f, duration - original.duration));
+                    start = Mathf.Clamp(SnapTo(start + delta), Start, Mathf.Max(Start, duration - original.duration));
                     end = start + original.duration;
                 }
-                else if (grip == Grip.Start) start = Mathf.Clamp(SnapTo(start + delta), 0f, end - frame);
+                else if (grip == Grip.Start) start = Mathf.Clamp(SnapTo(start + delta), Start, end - frame);
                 else end = Mathf.Clamp(SnapTo(end + delta), start + frame, duration);
             }
 
@@ -364,7 +371,18 @@ namespace LazyDude.EditorTools
         {
             var painter = context.painter2D;
             float height = overlay.resolvedStyle.height;
-            Blend(0f, blendIn, true);
+            if (start > 0f)
+            {
+                painter.fillColor = new Color(0f, 0f, 0f, 0.35f);
+                painter.BeginPath();
+                painter.MoveTo(new Vector2(XOf(0f), 24f));
+                painter.LineTo(new Vector2(XOf(start), 24f));
+                painter.LineTo(new Vector2(XOf(start), height));
+                painter.LineTo(new Vector2(XOf(0f), height));
+                painter.ClosePath();
+                painter.Fill();
+            }
+            Blend(start, start + blendIn, true);
             Blend(duration - blendOut, duration, false);
 
             painter.lineWidth = 1f;

@@ -207,7 +207,7 @@ namespace LazyDude.Tests
             serialized.FindProperty("graph").objectReferenceValue = graph;
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
-            MontageSection Section(string name, string next, params AnimNotify[] notifies) => new MontageSection { name = name, next = next, clip = Keep(new AnimationClip()), length = 0.4f, notifies = notifies };
+            MontageSection Section(string name, string next, params AnimNotify[] notifies) => new MontageSection { name = name, next = next, clip = Keep(new AnimationClip()), end = 0.4f, notifies = notifies };
             var montage = Keep(ScriptableObject.CreateInstance<MontageAsset>());
             montage.sections = new[]
             {

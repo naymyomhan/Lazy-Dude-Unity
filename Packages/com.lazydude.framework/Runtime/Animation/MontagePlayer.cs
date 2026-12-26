@@ -15,7 +15,7 @@ namespace LazyDude.Animation
 
         internal AnimatorGraph.Layer layer;
         internal AnimationClipPlayable playable;
-        internal float weight, blendOutDuration, blendOutLeft;
+        internal float weight, blendIn, blendOutDuration, blendOutLeft;
         internal readonly List<OpenWindow> openWindows = new List<OpenWindow>();
         internal readonly List<MontageSpan> spans = new List<MontageSpan>();
         internal string nextOverride;
@@ -25,7 +25,7 @@ namespace LazyDude.Animation
         public MontageAsset Montage { get; internal set; }
         /// <summary>The section that plays now.</summary>
         public MontageSection Section { get; internal set; }
-        /// <summary>Seconds into the section.</summary>
+        /// <summary>Where the clip of the section is, in its own seconds: from the start of the section to its end.</summary>
         public float Time { get; internal set; }
         /// <summary>Speed on top of the section's own.</summary>
         public float Rate { get; set; } = 1f;
@@ -55,9 +55,9 @@ namespace LazyDude.Animation
         public readonly MontageSection Section;
         /// <summary>Gameplay data of its clip; null when the clip is not in the database.</summary>
         public readonly ClipInfo Clip;
-        /// <summary>Seconds into the section at the start of the frame.</summary>
+        /// <summary>Seconds of the clip at the start of the frame.</summary>
         public readonly float From;
-        /// <summary>Seconds into the section at the end of the frame.</summary>
+        /// <summary>Seconds of the clip at the end of the frame.</summary>
         public readonly float To;
         /// <summary>Describes a stretch.</summary>
         public MontageSpan(MontageSection section, ClipInfo clip, float from, float to) => (Section, Clip, From, To) = (section, clip, from, to);
@@ -116,13 +116,13 @@ namespace LazyDude.Animation
         {
             var first = montage ? montage.Section(section) : null;
             if (first == null || !first.clip) return null;
-            if (Current != null) BeginBlendOut(Current, montage.blendIn, true);
+            if (Current != null) BeginBlendOut(Current, BlendInto(montage, first), true);
 
-            var playback = new MontagePlayback { Montage = montage, Rate = rate, weight = Snaps(montage) ? 1f : 0f };
+            var playback = new MontagePlayback { Montage = montage, Rate = rate, blendIn = BlendInto(montage, first), weight = Snaps(montage) ? 1f : 0f };
             Current = playback;
             playbacks.Add(playback);
-            EnterSection(playback, first, 0f);
-            if (Snaps(montage)) inertializer.Request(montage.blendIn);
+            EnterSection(playback, first);
+            if (Snaps(montage)) inertializer.Request(playback.blendIn);
             Show(playback, 0f);
             Started?.Invoke(playback);
             return playback;
@@ -146,8 +146,8 @@ namespace LazyDude.Animation
             var target = Current is { IsBlendingOut: false } ? Current.Montage.Section(section) : null;
             if (target == null || !target.clip) return false;
             CloseWindows(Current);
-            if (Snaps(Current.Montage)) inertializer.Request(Current.Montage.blendIn);
-            EnterSection(Current, target, 0f);
+            if (Snaps(Current.Montage)) inertializer.Request(BlendInto(Current.Montage, target));
+            EnterSection(Current, target);
             return true;
         }
 
@@ -206,19 +206,19 @@ namespace LazyDude.Animation
             while (playback.IsPlaying)
             {
                 var section = playback.Section;
-                float speed = section.rate * playback.Rate, from = playback.Time, to = Mathf.Min(from + left * speed, section.length);
+                float speed = section.rate * playback.Rate, from = playback.Time, to = Mathf.Min(from + left * speed, section.end);
                 playback.Time = to;
                 playback.spans.Add(new MontageSpan(section, database ? database.Find(section.clip) : null, from, to));
                 FireNotifies(playback, from, to);
                 if (playback.Section != section || !playback.IsPlaying) return;   // a notify went somewhere else
 
                 string next = playback.nextOverride ?? section.next;
-                if (playback.IsBlendingOut || to < section.length || section.length <= 0f || string.IsNullOrEmpty(next) || playback.Montage.Section(next) is not { } target) break;
+                if (playback.IsBlendingOut || to < section.end || section.Length <= 0f || string.IsNullOrEmpty(next) || playback.Montage.Section(next) is not { } target) break;
                 left -= speed > 0f ? (to - from) / speed : left;
                 playback.nextOverride = null;
                 CloseWindows(playback);
-                if (Snaps(playback.Montage) && target.clip != section.clip) inertializer.Request(playback.Montage.blendIn);
-                EnterSection(playback, target, 0f);
+                if (Snaps(playback.Montage) && !Continues(section, target)) inertializer.Request(BlendInto(playback.Montage, target));
+                EnterSection(playback, target);
                 if (left <= 1e-6f) break;
             }
             BlendOut(playback, dt);
@@ -228,23 +228,28 @@ namespace LazyDude.Animation
         {
             var section = playback.Section;
             bool goesOn = playback.Montage.holdAtEnd || !string.IsNullOrEmpty(playback.nextOverride ?? section.next);
-            if (!playback.IsBlendingOut && !goesOn && playback.Time >= section.length - playback.Montage.blendOut * section.rate * playback.Rate)
+            if (!playback.IsBlendingOut && !goesOn && playback.Time >= section.end - playback.Montage.blendOut * section.rate * playback.Rate)
                 BeginBlendOut(playback, playback.Montage.blendOut, false);
             if (!playback.IsBlendingOut) return;
             playback.blendOutLeft -= dt;
-            if (playback.blendOutLeft <= 0f || (playback.Time >= section.length && !goesOn)) End(playback);
+            if (playback.blendOutLeft <= 0f || (playback.Time >= section.end && !goesOn)) End(playback);
         }
 
-        void EnterSection(MontagePlayback playback, MontageSection section, float time)
+        void EnterSection(MontagePlayback playback, MontageSection section)
         {
             playback.Section = section;
-            playback.Time = time;
+            playback.Time = section.start;
             playback.playable = AnimationClipPlayable.Create(graph.Graph, section.clip);
             playback.playable.SetApplyFootIK(false);
             playback.playable.SetSpeed(0);   // Show sets the time
             if (playback.layer == null) playback.layer = graph.AddLayer(playback.playable, playback.Montage.mask, playback.weight);
             else playback.layer.Source = playback.playable;
         }
+
+        static float BlendInto(MontageAsset montage, MontageSection section) => section.ownBlend ? section.blendIn : montage.blendIn;
+
+        // The pose goes on by itself: a section that repeats, or one that takes the same clip up where the other left it.
+        static bool Continues(MontageSection from, MontageSection to) => from.clip == to.clip && (from == to || Mathf.Approximately(from.end, to.start));
 
         // Whole-body montages take the pose at once and the inertializer hides the change; others fade by weight.
         bool Snaps(MontageAsset montage) => montage.IsFullBody && inertializer;
@@ -256,7 +261,7 @@ namespace LazyDude.Animation
             if (Snaps(montage)) share = playback.IsBlendingOut ? 0f : 1f;
             else
             {
-                float duration = playback.IsBlendingOut ? playback.blendOutDuration : montage.blendIn;
+                float duration = playback.IsBlendingOut ? playback.blendOutDuration : playback.blendIn;
                 playback.weight = Mathf.MoveTowards(playback.weight, playback.IsBlendingOut ? 0f : 1f, dt / Mathf.Max(duration, 0.01f));
                 share = Mathf.SmoothStep(0f, 1f, playback.weight);
             }
@@ -278,7 +283,7 @@ namespace LazyDude.Animation
             foreach (var notify in section.notifies)
             {
                 // The end belongs to the next frame, except for the very end of the section, which has none.
-                if (notify == null || notify.time < from || (notify.time >= to && !(to >= section.length && from < to))) continue;
+                if (notify == null || notify.time < from || (notify.time >= to && !(to >= section.end && from < to))) continue;
                 var context = new NotifyContext(this, playback, Fraction(notify.time));
                 if (notify is AnimNotifyState window) playback.openWindows.Add(new MontagePlayback.OpenWindow { notify = window, state = window.OnBegin(context) });
                 else notify.OnNotify(context);

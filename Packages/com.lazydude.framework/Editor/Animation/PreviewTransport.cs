@@ -26,7 +26,7 @@ namespace LazyDude.Animation.EditorTools
         {
             this.timeline = timeline;
             AddToClassList("transport");
-            Add(EditorUi.IconButton("Animation.FirstKey", "To the start (Home)", () => Jump(0f)));
+            Add(EditorUi.IconButton("Animation.FirstKey", "To the start (Home)", () => Jump(timeline.Start)));
             Add(EditorUi.IconButton("Animation.PrevKey", "One frame back (Left arrow)", () => Step(-1)));
             Add(play = EditorUi.IconButton("Animation.Play", "Play or pause (Space)", Toggle));
             Add(EditorUi.IconButton("Animation.NextKey", "One frame on (Right arrow)", () => Step(1)));
@@ -62,7 +62,7 @@ namespace LazyDude.Animation.EditorTools
                 case KeyCode.Space: Toggle(); return true;
                 case KeyCode.LeftArrow: Step(-1); return true;
                 case KeyCode.RightArrow: Step(1); return true;
-                case KeyCode.Home: Jump(0f); return true;
+                case KeyCode.Home: Jump(timeline.Start); return true;
                 case KeyCode.End: Jump(timeline.Duration); return true;
                 case KeyCode.F: timeline.Fit(); return true;
                 default: return false;
@@ -79,7 +79,7 @@ namespace LazyDude.Animation.EditorTools
 
         void Toggle()
         {
-            if (!playing && timeline.Time >= timeline.Duration) timeline.SetTime(0f, true);
+            if (!playing && timeline.Time >= timeline.Duration) timeline.SetTime(timeline.Start, true);
             SetPlaying(!playing);
         }
 
@@ -97,7 +97,7 @@ namespace LazyDude.Animation.EditorTools
             float next = timeline.Time + (float)(now - last) * speed;
             last = now;
             if (next >= timeline.Duration && !loop) { Jump(timeline.Duration); return; }
-            timeline.SetTime(next % timeline.Duration, true);
+            timeline.SetTime(next < timeline.Duration ? next : timeline.Start, true);
         }
     }
 }

@@ -9,6 +9,8 @@ Animation တစ်ခုကို အပိုင်း (section) တွေခ�
 | `MontagePlayback` | ဖွင့်ထားတဲ့ တစ်ကြိမ်။ `BlendingOut` နဲ့ `Ended` event၊ `SetNextSection` |
 | `AnimNotify` / `AnimNotifyState` | အခိုက်အတန့် event / အဖွင့်အပိတ်ရှိတဲ့ window။ Game က ကိုယ့် class ဆက်ခံရေးတယ် |
 | ပါပြီးသား | Event (tag ပို့)၊ Tag Window၊ Sound၊ Effect၊ Motion Warping |
+| Section ရဲ့ `start` / `end` | Clip ရဲ့ ဘယ်အပိုင်းကို ဖွင့်မလဲ။ Event အချိန်၊ `MontagePlayback.Time` အားလုံး clip ရဲ့ စက္ကန့် |
+| Section ရဲ့ `ownBlend` / `blendIn` | ဒီ section ထဲ ဝင်ချိန် ပုံပြောင်းတာကို montage ရဲ့ blend အစား ကိုယ်ပိုင်အချိန်နဲ့ |
 | `AnimatorGraph` | Animator Controller ကို playable graph ထဲ run။ Montage အတွက် controller မှာ state ဆောက်စရာ မလို |
 
 **သိထားရမယ့်အချက်:** Play လုပ်နေတုန်း Animator မှာ controller မရှိတော့ဘူး။ State ဖွင့်တာ၊ parameter ပေးတာကို `AnimatorGraph.Controller` ကနေ လုပ်ရမယ်။ တခြားနည်း (Animator ရဲ့ ကိုယ်ပိုင် graph အပေါ်ထပ်တာ) မှာ avatar mask အလုပ်မလုပ်တာကို စမ်းပြီး တွေ့ထားတယ်။
@@ -28,5 +30,10 @@ Animation တစ်ခုကို အပိုင်း (section) တွေခ�
 | M9 | Event တစ်ခုက montage အသစ် ဖွင့်လည်း မပျက် | အောင် |
 | M10 | Editor: ဆွဲရွှေ့၊ အရှည်ပြင်၊ copy / paste၊ ဖျက်၊ ခလုတ်များ၊ montage ပြောင်းဖွင့် (mouse event အစစ်နဲ့) | အောင် |
 | M11 | Game: playtest ၁၃ မျိုး | ခုတ်၊ ရှောင်၊ ဓားထိ ရလဒ် အရင်အတိုင်း |
+| M12 | Section က clip အလယ်ကနေ စ: အဲဒီအပိုင်းက event ပဲ ပို့၊ ဖွင့်တဲ့အချိန် မှန်၊ fps မတူလည်း တူ | အောင် |
+| M13 | နောက် section က အလယ်ကနေ စရင် ကျန်တဲ့အချိန် မဆုံး၊ jump လည်း မှန် | အောင် |
+| M14 | Section ရဲ့ ကိုယ်ပိုင် blend | အောင် |
+| M15 | Clip အပြင် ထွက်နေတဲ့ section၊ section မစခင်က event ကို ပြောပြ | အောင် |
+| M16 | Game: clip ၂ ခု ဆက်ထားတဲ့ ခုတ်ချက် 30 / 60 / 120 fps | ဆက်ချိန်နဲ့ ထိချိန် တူ၊ ပုံ ခုန်တာမရှိ |
 
-M1 က M9 ကို `Tests/Editor/MontageTests.cs` မှာ၊ M10 ကို package ကို သုံးတဲ့ game ထဲမှာ စမ်းတယ်။
+M1 က M9 နဲ့ M12 က M15 ကို `Tests/Editor/MontageTests.cs` မှာ၊ M10 ကို package ကို သုံးတဲ့ game ထဲမှာ စမ်းတယ်။

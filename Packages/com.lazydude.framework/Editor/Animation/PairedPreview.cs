@@ -48,7 +48,7 @@ namespace LazyDude.Animation.EditorTools
         public static Color ColorOf(int role) => Colors[role % Colors.Length];
 
         /// <summary>Seconds until everybody is done.</summary>
-        public float Length => scene.roles.Max(r => Sections(r).Sum(s => s.length / s.rate));
+        public float Length => scene.roles.Max(r => Sections(r).Sum(s => s.Length / s.rate));
 
         /// <summary>The sections that a role plays one after the other.</summary>
         public static IEnumerable<MontageSection> Sections(PairedRole role)
@@ -89,15 +89,15 @@ namespace LazyDude.Animation.EditorTools
                 float left = moment;
                 foreach (var section in Sections(actor.role).ToArray())
                 {
-                    bool last = left <= section.length / section.rate || section == Sections(actor.role).Last();
-                    float at = Mathf.Clamp(left * section.rate, 0f, section.length);
+                    bool last = left <= section.Length / section.rate || section == Sections(actor.role).Last();
+                    float at = Mathf.Clamp(section.start + left * section.rate, section.start, section.end);
                     var info = actor.database ? actor.database.Find(section.clip) : null;
                     if (info != null)
                     {
-                        info.RootDelta(0f, at, out var step, out float turn);
+                        info.RootDelta(section.start, at, out var step, out float turn);
                         path = new Pose(path.position + path.rotation * step, path.rotation * Quaternion.Euler(0f, turn, 0f));
                     }
-                    left -= section.length / section.rate;
+                    left -= section.Length / section.rate;
                     if (!last) continue;
                     ShowClip(actor, section.clip, at);
                     break;

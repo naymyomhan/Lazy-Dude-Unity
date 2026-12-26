@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using LazyDude.Animation;
+using LazyDude.Animation.EditorTools;
 using LazyDude.Tags;
 using NUnit.Framework;
 using UnityEditor;
@@ -40,7 +41,7 @@ namespace LazyDude.Tests
         MontageAsset Montage(params (string name, float length, string next)[] sections)
         {
             var montage = Keep(ScriptableObject.CreateInstance<MontageAsset>());
-            montage.sections = sections.Select(s => new MontageSection { name = s.name, clip = Clip(s.length), length = s.length, next = s.next }).ToArray();
+            montage.sections = sections.Select(s => new MontageSection { name = s.name, clip = Clip(s.length), end = s.length, next = s.next }).ToArray();
             return montage;
         }
 
@@ -168,6 +169,67 @@ namespace LazyDude.Tests
             Assert.AreEqual(0.15f, playback.Time, 1e-4f);
             Assert.AreEqual(0.4f, player.PlayedTime, 1e-4f);
             Assert.AreEqual(2, player.RootMotion.Count);
+        }
+
+        [Test] public void A_section_plays_a_part_of_its_clip([Values(0.01f, 0.1f, 0.4f)] float dt)
+        {
+            var montage = Montage(("A", 0.4f, "B"), ("B", 1f, ""));
+            var second = montage.sections[1];
+            second.start = 0.6f;
+            second.notifies = new AnimNotify[]
+            {
+                new EventNotify { time = 0.5f, tag = new GameplayTag("Event.Before") },
+                new EventNotify { time = 0.6f, tag = new GameplayTag("Event.First") },
+                new EventNotify { time = 1f, tag = new GameplayTag("Event.Last") },
+            };
+            montage.blendOut = 0f;
+            var playback = player.Play(montage);
+            float played = 0f;
+            for (int i = 0; i < 200 && playback.IsPlaying; i++)
+            {
+                player.Tick(dt);
+                played += playback.IsPlaying ? player.PlayedTime : 0f;
+                if (playback.IsPlaying && playback.Section == second) Assert.GreaterOrEqual(playback.Time, 0.6f);
+            }
+            Assert.IsFalse(playback.IsPlaying);
+            Assert.AreEqual(1f, playback.Time, 1e-4f);
+            Assert.AreEqual("Event.First Event.Last", string.Join(" ", log));
+            Assert.LessOrEqual(played, 0.8001f);
+        }
+
+        [Test] public void A_section_that_begins_later_keeps_the_time_that_was_left()
+        {
+            var montage = Montage(("A", 0.25f, "B"), ("B", 1f, ""));
+            montage.sections[1].start = 0.3f;
+            var playback = player.Play(montage);
+            Run(0.4f, 0.4f);
+            Assert.AreEqual(0.45f, playback.Time, 1e-4f);
+            Assert.AreEqual(0.4f, player.PlayedTime, 1e-4f);
+            player.JumpToSection("B");
+            Assert.AreEqual(0.3f, playback.Time, 1e-4f);
+        }
+
+        [Test] public void A_section_may_bring_its_own_blend([Values] bool own)
+        {
+            var montage = Montage(("A", 2f, ""));
+            montage.mask = Keep(new AvatarMask());
+            montage.blendIn = 1f;
+            (montage.sections[0].ownBlend, montage.sections[0].blendIn) = (own, 0.2f);
+            var playback = player.Play(montage);
+            Run(0.5f);
+            Assert.AreEqual(own ? 1f : 0.5f, playback.weight, 1e-3f);
+        }
+
+        [Test] public void Checks_find_a_section_outside_its_clip_and_events_outside_the_section()
+        {
+            var montage = Montage(("A", 1f, ""));
+            montage.mask = Keep(new AvatarMask());
+            Assert.IsEmpty(MontageChecks.Problems(montage, null));
+            montage.sections[0].start = 0.5f;
+            montage.sections[0].notifies = new AnimNotify[] { new EventNotify { time = 0.2f, tag = new GameplayTag("Event.One") } };
+            StringAssert.Contains("begins before the section", string.Join("|", MontageChecks.Problems(montage, null)));
+            montage.sections[0].end = 0.4f;
+            StringAssert.Contains("is not a part of the clip", string.Join("|", MontageChecks.Problems(montage, null)));
         }
 
         [Test] public void Loop_ends_when_told_to()

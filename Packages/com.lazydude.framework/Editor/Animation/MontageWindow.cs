@@ -77,7 +77,7 @@ namespace LazyDude.Animation.EditorTools
             sectionList = new ListView
             {
                 itemsSource = sections, fixedItemHeight = 22, selectionType = SelectionType.Single, reorderable = true,
-                makeItem = EditorUi.ListItem, bindItem = (item, i) => EditorUi.Bind(item, sections[i].name, $"{sections[i].length:0.00} s"),
+                makeItem = EditorUi.ListItem, bindItem = (item, i) => EditorUi.Bind(item, sections[i].name, $"{sections[i].Length:0.00} s"),
             };
             sectionList.AddToClassList("tool__list");
             sectionList.selectionChanged += _ => { if (sectionList.selectedIndex >= 0 && sectionList.selectedIndex != sectionIndex) SelectSection(sectionList.selectedIndex); };
@@ -156,7 +156,7 @@ namespace LazyDude.Animation.EditorTools
         }
 
         // A clip that was never imported is shown where it stands.
-        static ClipInfo Unknown(MontageSection section) => new ClipInfo { clip = section.clip, length = section.length };
+        static ClipInfo Unknown(MontageSection section) => new ClipInfo { clip = section.clip, length = section.end };
 
         void ShowCharacter()
         {
@@ -175,8 +175,9 @@ namespace LazyDude.Animation.EditorTools
             var used = notifies.Select(n => NotifyTypes.Of(n).track).Distinct().OrderBy(t => t).ToList();
             used.Add("Right-click to add");
             tracks = used.ToArray();
-            frame.timeline.SetItems(Section?.length ?? 1f, tracks, (Section?.notifies ?? Array.Empty<AnimNotify>()).Select(Item), notifyIndex);
-            frame.timeline.SetBlend(montage ? montage.blendIn : 0f, montage && !montage.holdAtEnd ? montage.blendOut : 0f);
+            frame.timeline.SetItems(Section?.end ?? 1f, tracks, (Section?.notifies ?? Array.Empty<AnimNotify>()).Select(Item), notifyIndex);
+            frame.timeline.Start = Section?.start ?? 0f;
+            frame.timeline.SetBlend(!montage ? 0f : Section is { ownBlend: true } ? Section.blendIn : montage.blendIn, montage && !montage.holdAtEnd ? montage.blendOut : 0f);
             frame.timeline.SetEnabled(Section != null);
             addMenu.SetEnabled(Section != null);
 
@@ -230,7 +231,7 @@ namespace LazyDude.Animation.EditorTools
             {
                 menu.AppendAction("Copy", _ => copied = NotifyTypes.Clone(Notify));
                 float duration = Notify is AnimNotifyState window ? window.duration : 0f;
-                menu.AppendAction("Move to Playhead", _ => MoveNotify(index, Mathf.Clamp(frame.timeline.Time, 0f, Section.length - duration), duration, true));
+                menu.AppendAction("Move to Playhead", _ => MoveNotify(index, Mathf.Clamp(frame.timeline.Time, Section.start, Section.end - duration), duration, true));
             }
             menu.AppendAction("Remove", _ => RemoveNotify());
         }
@@ -263,7 +264,7 @@ namespace LazyDude.Animation.EditorTools
             clip.RegisterValueChangedCallback(e =>
             {
                 var chosen = (AnimationClip)e.newValue;
-                Edit("Change Clip", () => { Section.clip = chosen; if (chosen) Section.length = chosen.length; });
+                Edit("Change Clip", () => { Section.clip = chosen; if (chosen) (Section.start, Section.end) = (0f, chosen.length); });
                 Refresh();
             });
             var names = montage.sections.Select(s => s.name).Prepend(EndOfMontage).ToList();
@@ -271,8 +272,14 @@ namespace LazyDude.Animation.EditorTools
             next.RegisterValueChangedCallback(e => { Edit("Change Next Section", () => Section.next = e.newValue == EndOfMontage ? "" : e.newValue); BuildProblems(); });
             sectionFields.Add(name);
             sectionFields.Add(clip);
-            sectionFields.Add(EditorUi.Number("Length (s)", Section.length, v => { Edit("Change Length", () => Section.length = Mathf.Clamp(v, 0f, Section.clip ? Section.clip.length : v)); Refresh(); }));
+            sectionFields.Add(EditorUi.Number("From (s)", Section.start, v => { Edit("Change Start", () => Section.start = Mathf.Clamp(v, 0f, Section.end)); Refresh(); }));
+            sectionFields.Add(EditorUi.Number("To (s)", Section.end, v => { Edit("Change End", () => Section.end = Mathf.Clamp(v, Section.start, Section.clip ? Section.clip.length : v)); Refresh(); }));
             sectionFields.Add(EditorUi.Number("Speed", Section.rate, v => { Edit("Change Speed", () => Section.rate = Mathf.Max(0.01f, v)); BuildSectionFields(); }));
+            var ownBlend = new Toggle("Own Blend In") { value = Section.ownBlend, tooltip = "How fast the pose changes to this section. Off: with the blend of the montage." };
+            ownBlend.AddToClassList(Toggle.alignedFieldUssClassName);
+            ownBlend.RegisterValueChangedCallback(e => { Edit("Change Blend", () => { Section.ownBlend = e.newValue; if (e.newValue) Section.blendIn = montage.blendIn; }); Refresh(); });
+            sectionFields.Add(ownBlend);
+            if (Section.ownBlend) sectionFields.Add(EditorUi.Number("Blend In (s)", Section.blendIn, v => { Edit("Change Blend", () => Section.blendIn = Mathf.Max(0f, v)); Refresh(); }));
             sectionFields.Add(next);
         }
 
@@ -292,7 +299,7 @@ namespace LazyDude.Animation.EditorTools
             var kind = NotifyTypes.Of(notify);
             notifyFields.Add(EditorUi.Text(kind.name, "anim__kind"));
             if (kind.description.Length > 0) notifyFields.Add(EditorUi.Hint(kind.description));
-            notifyFields.Add(EditorUi.Number("Time (s)", notify.time, v => MoveNotify(notifyIndex, Mathf.Clamp(v, 0f, Section.length), Notify is AnimNotifyState w ? w.duration : 0f, true)));
+            notifyFields.Add(EditorUi.Number("Time (s)", notify.time, v => MoveNotify(notifyIndex, Mathf.Clamp(v, Section.start, Section.end), Notify is AnimNotifyState w ? w.duration : 0f, true)));
             if (notify is AnimNotifyState window)
                 notifyFields.Add(EditorUi.Number("Duration (s)", window.duration, v => MoveNotify(notifyIndex, Notify.time, Mathf.Max(v, AnimNotifyState.Shortest), true)));
 
@@ -345,7 +352,7 @@ namespace LazyDude.Animation.EditorTools
         void AddSection()
         {
             var clip = Section?.clip;
-            Edit("Add Section", () => montage.sections = montage.sections.Append(new MontageSection { name = UniqueName("Section"), clip = clip, length = clip ? clip.length : 1f }).ToArray());
+            Edit("Add Section", () => montage.sections = montage.sections.Append(new MontageSection { name = UniqueName("Section"), clip = clip, end = clip ? clip.length : 1f }).ToArray());
             SelectSection(montage.sections.Length - 1);
         }
 
@@ -354,7 +361,8 @@ namespace LazyDude.Animation.EditorTools
             if (Section == null) return;
             var copy = new MontageSection
             {
-                name = UniqueName(Section.name), clip = Section.clip, length = Section.length, rate = Section.rate, next = Section.next,
+                name = UniqueName(Section.name), clip = Section.clip, start = Section.start, end = Section.end, rate = Section.rate, next = Section.next,
+                ownBlend = Section.ownBlend, blendIn = Section.blendIn,
                 notifies = Section.notifies.Where(n => n != null).Select(NotifyTypes.Clone).ToArray(),
             };
             Edit("Duplicate Section", () => montage.sections = montage.sections.Append(copy).ToArray());
@@ -405,9 +413,10 @@ namespace LazyDude.Animation.EditorTools
         {
             if (notify is AnimNotifyState window)
             {
-                window.duration = Mathf.Min(window.duration, Section.length);
-                window.time = Mathf.Min(window.time, Section.length - window.duration);   // a window has to end inside the section
+                window.duration = Mathf.Min(window.duration, Section.Length);
+                window.time = Mathf.Min(window.time, Section.end - window.duration);   // a window has to end inside the section
             }
+            notify.time = Mathf.Max(notify.time, Section.start);
             Edit(what, () => Section.notifies = Section.notifies.Append(notify).ToArray());
             SortNotifies(notify);
         }

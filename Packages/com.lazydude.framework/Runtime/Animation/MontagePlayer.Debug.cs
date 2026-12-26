@@ -12,7 +12,7 @@ namespace LazyDude.Animation
             foreach (var playback in playbacks)
             {
                 bool leaving = playback.IsBlendingOut;
-                page.Bar($"{playback.Montage.name} > {playback.Section.name}", playback.Time, playback.Section.length, leaving ? DebugPage.Quiet : DebugPage.Good);
+                page.Bar($"{playback.Montage.name} > {playback.Section.name}", playback.Time - playback.Section.start, playback.Section.Length, leaving ? DebugPage.Quiet : DebugPage.Good);
                 page.Row("└ share of the pose", $"{playback.weight:0%}{(leaving ? ", blending out" : "")}", DebugPage.Quiet);
                 foreach (var window in playback.openWindows) page.Row("└ window", window.notify.Label ?? window.notify.GetType().Name, DebugPage.Warn);
             }
