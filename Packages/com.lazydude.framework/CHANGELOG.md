@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.0] - 2026-12-27
+
+- The Montage Editor draws the path of every sweep window with that window's own edge, so a blade and a fist in one montage are
+  both right, and shows how thick the area is while the window is open.
+- `ISweepNotify.RadiusWith` tells that thickness. It is optional: without it only the path is drawn, as before.
+- The ends of `ISweepNotify.Edge` can be names of `HumanBodyBones`, such as "LeftHand", whatever the bones of the model are called.
+- New: `CapsuleLines` gives the lines of a wire capsule, to draw one in the game or in the editor.
+
 ## [0.7.0] - 2026-12-26
 
 - New: `GaitPace` lets a character walk slower than its slowest walking clip without dragging its feet. The clip plays as slowly

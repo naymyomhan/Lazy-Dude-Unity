@@ -18,7 +18,7 @@ namespace LazyDude.Animation.EditorTools
     {
         const float SamplesPerSecond = 240f;   // a fast swing turns a lot in one frame
         const float WarpStep = 1f / 60f, TargetRadius = 0.35f;
-        static readonly Color WayColor = new Color(0.75f, 0.75f, 0.8f, 0.8f), WarpColor = new Color(0.66f, 0.5f, 1f, 1f), TraceColor = new Color(0.95f, 0.3f, 0.25f, 0.9f);
+        static readonly Color WayColor = new Color(0.75f, 0.75f, 0.8f, 0.8f), WarpColor = new Color(0.66f, 0.5f, 1f, 1f), TraceColor = new Color(0.95f, 0.3f, 0.25f, 0.9f), CapsuleColor = new Color(1f, 0.85f, 0.35f, 0.8f);
 
         PlayableGraph graph;
         AnimationPlayableOutput output;
@@ -30,8 +30,7 @@ namespace LazyDude.Animation.EditorTools
         readonly List<Vector3[]> bladePaths = new List<Vector3[]>();
         GameObject weaponPrefab, prefabToRestore;
         string socket;
-        (string start, string end) edge;
-        (float from, float to)[] bladeSpans = Array.Empty<(float, float)>();
+        ISweepNotify[] sweeps = Array.Empty<ISweepNotify>();
         float time;
         readonly Dictionary<string, WarpTarget> warpTargets = new Dictionary<string, WarpTarget>();
         Pose[] warpedWay;
@@ -77,10 +76,9 @@ namespace LazyDude.Animation.EditorTools
             if (change != PlayModeStateChange.EnteredEditMode || !prefabToRestore) return;
             SetCharacter(prefabToRestore, weaponPrefab, socket);
             prefabToRestore = null;
-            var spans = bladeSpans;
             SetClip(info);
             SetSection(section);
-            ShowSweeps(spans, edge);
+            ShowSweeps(sweeps);
             Pose(time);
         }
 
@@ -181,21 +179,22 @@ namespace LazyDude.Animation.EditorTools
         {
             float shown = time;
             SetSection(section);
-            ShowSweeps(bladeSpans, edge);
+            ShowSweeps(sweeps);
             Pose(shown);
         }
 
-        /// <summary>Draws where an edge between two objects goes during these time spans.</summary>
-        public void ShowSweeps(IEnumerable<(float from, float to)> spans, (string start, string end) between)
+        /// <summary>Draws where the edges of these windows go, and how thick each is at the moment that is shown.</summary>
+        public void ShowSweeps(IEnumerable<ISweepNotify> windows)
         {
             bladePaths.Clear();
-            bladeSpans = spans.ToArray();
-            edge = between;
-            pathToggle.style.display = bladeSpans.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            Transform start = Find(between.start), end = Find(between.end);
-            if (!playable.IsValid() || !start || !end) return;
-            foreach (var (from, to) in bladeSpans)
+            sweeps = windows.Where(w => w is AnimNotifyState).ToArray();
+            pathToggle.style.display = sweeps.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!playable.IsValid()) return;
+            foreach (var sweep in sweeps)
             {
+                Transform start = Find(sweep.Edge.start), end = Find(sweep.Edge.end);
+                if (!start || !end) continue;
+                float from = ((AnimNotifyState)sweep).time, to = ((AnimNotifyState)sweep).End;
                 int count = Mathf.Max(2, Mathf.CeilToInt((to - from) * SamplesPerSecond) + 1);
                 var path = new Vector3[count * 2];
                 for (int i = 0; i < count; i++)
@@ -237,12 +236,32 @@ namespace LazyDude.Animation.EditorTools
             return new Pose(Vector3.Lerp(warpedWay[from].position, warpedWay[from + 1].position, index - from), Quaternion.Slerp(warpedWay[from].rotation, warpedWay[from + 1].rotation, index - from));
         }
 
-        Transform Find(string bone) => character && !string.IsNullOrEmpty(bone) ? character.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == bone) : null;
+        Transform Find(string name)
+        {
+            if (!character || string.IsNullOrEmpty(name)) return null;
+            var found = character.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
+            return !found && Enum.TryParse(name, out HumanBodyBones bone) && bone != HumanBodyBones.LastBone ? animator.GetBoneTransform(bone) : found;
+        }
 
         void DrawPaths()
         {
             if (warpedWay != null) DrawWarp();
-            if (showPaths) foreach (var path in bladePaths) DrawBladePath(path);
+            if (!showPaths) return;
+            foreach (var path in bladePaths) DrawBladePath(path);
+            foreach (var sweep in sweeps)
+            {
+                var window = (AnimNotifyState)sweep;
+                Transform start = Find(sweep.Edge.start), end = Find(sweep.Edge.end);
+                if (start && end && time >= window.time && time <= window.End) DrawCapsule(start.position, end.position, sweep.RadiusWith(weapon));
+            }
+        }
+
+        static void DrawCapsule(Vector3 start, Vector3 end, float radius)
+        {
+            if (radius <= 0f) return;
+            Handles.color = CapsuleColor;
+            var lines = CapsuleLines.Of(start, end, radius);
+            for (int i = 0; i + 1 < lines.Count; i += 2) Handles.DrawLine(lines[i], lines[i + 1], 1.5f);
         }
 
         void DragTarget(Vector2 mouse)

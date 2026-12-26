@@ -9,6 +9,7 @@ Animation တစ်ခုကို အပိုင်း (section) တွေခ�
 | `MontagePlayback` | ဖွင့်ထားတဲ့ တစ်ကြိမ်။ `BlendingOut` နဲ့ `Ended` event၊ `SetNextSection` |
 | `AnimNotify` / `AnimNotifyState` | အခိုက်အတန့် event / အဖွင့်အပိတ်ရှိတဲ့ window။ Game က ကိုယ့် class ဆက်ခံရေးတယ် |
 | ပါပြီးသား | Event (tag ပို့)၊ Tag Window၊ Sound၊ Effect၊ Motion Warping |
+| `ISweepNotify` | လမ်းကြောင်းတစ်ခု ဖြတ်သွားတဲ့ window (ဓား၊ လက်သီး၊ ခြေထောက်)။ `Edge` က အစွန်း ၂ ဖက် (object နာမည် ဒါမှမဟုတ် `HumanBodyBones` နာမည်)၊ `RadiusWith` က အထု။ Montage Editor က window တစ်ခုစီရဲ့ လမ်းကြောင်းနဲ့ အထုကို ပြတယ် |
 | Section ရဲ့ `start` / `end` | Clip ရဲ့ ဘယ်အပိုင်းကို ဖွင့်မလဲ။ Event အချိန်၊ `MontagePlayback.Time` အားလုံး clip ရဲ့ စက္ကန့် |
 | Section ရဲ့ `ownBlend` / `blendIn` | ဒီ section ထဲ ဝင်ချိန် ပုံပြောင်းတာကို montage ရဲ့ blend အစား ကိုယ်ပိုင်အချိန်နဲ့ |
 | `AnimatorGraph` | Animator Controller ကို playable graph ထဲ run။ Montage အတွက် controller မှာ state ဆောက်စရာ မလို |
@@ -35,5 +36,7 @@ Animation တစ်ခုကို အပိုင်း (section) တွေခ�
 | M14 | Section ရဲ့ ကိုယ်ပိုင် blend | အောင် |
 | M15 | Clip အပြင် ထွက်နေတဲ့ section၊ section မစခင်က event ကို ပြောပြ | အောင် |
 | M16 | Game: clip ၂ ခု ဆက်ထားတဲ့ ခုတ်ချက် 30 / 60 / 120 fps | ဆက်ချိန်နဲ့ ထိချိန် တူ၊ ပုံ ခုန်တာမရှိ |
+| M17 | Window ၂ ခုမှာ `Edge` မတူ (ဓားနဲ့ လက်သီး)၊ အထု ပါ | Montage Editor မှာ ကိုယ့်လမ်းကြောင်း၊ ကိုယ့်အထုနဲ့ ပေါ် |
+| M18 | `CapsuleLines` ရဲ့ မျဉ်းတိုင်း capsule မျက်နှာပြင်ပေါ်မှာ၊ အလျား 0 ဆို စက်လုံး | အောင် |
 
 M1 က M9 နဲ့ M12 က M15 ကို `Tests/Editor/MontageTests.cs` မှာ၊ M10 ကို package ကို သုံးတဲ့ game ထဲမှာ စမ်းတယ်။

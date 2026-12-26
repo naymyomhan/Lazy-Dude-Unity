@@ -61,11 +61,21 @@ namespace LazyDude.Animation
         public virtual void OnEnd(in NotifyContext context, object state) { }
     }
 
-    /// <summary>A window during which an edge sweeps through space, such as a blade. The Montage Editor draws its path.</summary>
+    /// <summary>
+    /// A window during which an edge sweeps through space, such as a blade or a fist. The Montage Editor draws its path,
+    /// and how thick it is at the moment that is shown.
+    /// </summary>
     public interface ISweepNotify
     {
-        /// <summary>Names of the two objects at the ends of the edge, on the character or the item it holds.</summary>
+        /// <summary>
+        /// The two ends of the edge: names of objects on the character or the item it holds, or of
+        /// <see cref="HumanBodyBones"/> such as "LeftHand".
+        /// </summary>
         (string start, string end) Edge { get; }
+
+        /// <summary>Metres around the edge that belong to it. 0: a line.</summary>
+        /// <param name="item">What the character of the picture holds; null when it holds nothing.</param>
+        float RadiusWith(GameObject item) => 0f;
     }
 
     /// <summary>How the Montage Editor shows a kind of notify.</summary>

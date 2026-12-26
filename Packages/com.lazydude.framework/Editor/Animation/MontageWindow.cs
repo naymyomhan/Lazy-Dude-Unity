@@ -181,8 +181,7 @@ namespace LazyDude.Animation.EditorTools
             frame.timeline.SetEnabled(Section != null);
             addMenu.SetEnabled(Section != null);
 
-            var sweeps = notifies.OfType<ISweepNotify>().ToArray();
-            frame.preview.ShowSweeps(sweeps.OfType<AnimNotifyState>().Select(s => (s.time, s.End)), sweeps.Length > 0 ? sweeps[0].Edge : default);
+            frame.preview.ShowSweeps(notifies.OfType<ISweepNotify>());
             frame.transport.Refresh();
             BuildProblems();
         }

@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.7.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.8.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -19,7 +19,7 @@ definition needs a reference to the modules it uses, for example `LazyDude.Tags`
 
 | Assembly | What it is for |
 |---|---|
-| `LazyDude.Core` | Interpolation, angles and poses; `ActorClock` and `WorldClock` for hit stops and slow motion; `OneShot` for pooled sounds and effects |
+| `LazyDude.Core` | Interpolation, angles and poses; wire capsules; `ActorClock` and `WorldClock` for hit stops and slow motion; `OneShot` for pooled sounds and effects |
 | `LazyDude.Tags` | Gameplay tags: names in levels, containers, queries, counted tags and a project-wide list |
 | `LazyDude.Animation` | Montages with notifies, root motion with motion warping, foot-synced locomotion, distance-matched stops and turns, pose inertialization, orientation warping, foot placement; hands and feet that reach an exact place, ladders; paired animations, look at, hit reactions, ragdolls |
 | `LazyDude.Gameplay` | Messages by tag, chooser tables (pick an asset by conditions), surface types of colliders and terrain |
