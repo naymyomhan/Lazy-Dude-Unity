@@ -167,7 +167,8 @@ namespace LazyDude.Animation
 
         /// <summary>
         /// Where the clip puts a recorded bone at a moment of this frame, as seen from <see cref="AnimatedRoot"/>. A
-        /// fast swing turns far within one frame; this gives the way in between.
+        /// fast swing turns far within one frame; this gives the way in between. In metres: a character of twice the size
+        /// has its hand twice as far away.
         /// </summary>
         /// <param name="bone">One of the recorded bones of the <see cref="AnimationDatabase"/>.</param>
         /// <param name="fraction">0 at the start of the frame, 1 at its end.</param>
@@ -180,7 +181,9 @@ namespace LazyDude.Animation
             {
                 float length = spans[i].To - spans[i].From;
                 if (left > length && i < spans.Count - 1) { left -= length; continue; }
-                return spans[i].Clip == null ? Pose.identity : spans[i].Clip.SampleBone(bone, spans[i].From + left);
+                if (spans[i].Clip == null) return Pose.identity;
+                var pose = spans[i].Clip.SampleBone(bone, spans[i].From + left);
+                return new Pose(pose.position * AnimatedRoot.lossyScale.y, pose.rotation);
             }
             return Pose.identity;
         }

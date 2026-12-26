@@ -29,7 +29,7 @@ namespace LazyDude.Animation
     /// <summary>
     /// A scene for several characters that touch each other: a backstab, a grab, a handshake. Every role has its montage
     /// and its place. While it plays, the characters follow the way of their clips exactly and stay in step, also when one
-    /// of them is slowed down.
+    /// of them is slowed down. The way of a clip grows with the scale of its character, the places at the start do not.
     /// </summary>
     [CreateAssetMenu(menuName = "LazyDude/Paired Animation")]
     public class PairedAnimation : ScriptableObject, IValidated
@@ -193,7 +193,7 @@ namespace LazyDude.Animation
             {
                 if (!stepped || span.Clip == null) continue;
                 span.Clip.RootDelta(span.From, span.To, out var step, out float turn);
-                actor.path = new Pose(actor.path.position + actor.path.rotation * step, actor.path.rotation * Quaternion.Euler(0f, turn, 0f));
+                actor.path = new Pose(actor.path.position + actor.path.rotation * step * (actor.warping ? actor.warping.Size : 1f), actor.path.rotation * Quaternion.Euler(0f, turn, 0f));
             }
             float left = Scene.alignTime > 0f ? 1f - Mathf.SmoothStep(0f, 1f, actor.lived / Scene.alignTime) : 0f;
             var pose = new Pose(actor.path.position + actor.aside * left, actor.path.rotation * Quaternion.Euler(0f, actor.asideYaw * left, 0f));

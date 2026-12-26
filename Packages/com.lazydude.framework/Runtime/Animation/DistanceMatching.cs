@@ -4,7 +4,7 @@ namespace LazyDude.Animation
 {
     /// <summary>
     /// Plays stop and turn clips by distance instead of by time, using the curves of the <see cref="AnimationDatabase"/>,
-    /// so the planted foot never slides.
+    /// so the planted foot never slides. The distances of a clip grow with the scale of the object this is on.
     /// </summary>
     public class DistanceMatching : MonoBehaviour
     {
@@ -38,7 +38,7 @@ namespace LazyDude.Animation
             float natural = StopDistance(speed, naturalDeceleration);
             foreach (var clip in new[] { left, right })
             {
-                float distance = PhaseMatchedDistance(clip, phase, natural);
+                float distance = PhaseMatchedDistance(clip, phase, natural, transform.lossyScale.y);
                 if (distance <= 0f) continue;
                 float deceleration = speed * speed / (2f * distance);
                 if (deceleration < stopBrakingMin || deceleration > stopBrakingMax) continue;
@@ -48,7 +48,7 @@ namespace LazyDude.Animation
             return plan.clip != null;
         }
 
-        static float PhaseMatchedDistance(ClipInfo clip, FootPhase phase, float wanted)
+        static float PhaseMatchedDistance(ClipInfo clip, FootPhase phase, float wanted, float size)
         {
             float best = -1f;
             var markers = clip.markers;
@@ -56,7 +56,7 @@ namespace LazyDude.Animation
             {
                 if (markers[i].foot != phase.previous || markers[i + 1].foot != phase.next) continue;
                 float time = Mathf.Lerp(markers[i].time, markers[i + 1].time, phase.between);
-                float remaining = clip.remainingDistance.Evaluate(time);
+                float remaining = clip.remainingDistance.Evaluate(time) * size;
                 if (remaining <= 0.01f) continue;
                 if (best < 0f || Mathf.Abs(remaining - wanted) < Mathf.Abs(best - wanted)) best = remaining;
             }
@@ -64,8 +64,13 @@ namespace LazyDude.Animation
         }
 
         /// <summary>Clip time where <paramref name="remaining"/> metres are left. Never moves backwards.</summary>
-        public static float MatchDistance(ClipInfo clip, float currentTime, float remaining)
+        /// <param name="clip">A stop clip.</param>
+        /// <param name="currentTime">Where the clip is now.</param>
+        /// <param name="remaining">Metres until standing still.</param>
+        /// <param name="size">Metres the character goes for one metre of the clip.</param>
+        public static float MatchDistance(ClipInfo clip, float currentTime, float remaining, float size = 1f)
         {
+            remaining /= size;
             float low = currentTime, high = clip.length;
             var curve = clip.remainingDistance;
             if (curve.length == 0 || curve.Evaluate(low) <= remaining) return currentTime;

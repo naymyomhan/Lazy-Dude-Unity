@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0] - 2026-12-26
+
+- New: characters of other sizes. Scale the object of a character, and the way of its clips grows with it: root motion with and
+  without Motion Warping, paired animations, stops by distance, the recorded path of the hand, and how far a foot is placed up
+  or down. At size 1 nothing changes.
+- `DistanceMatching.MatchDistance` and `MotionWarping.Step` take the size as a last, optional parameter.
+- Distances you set stay metres: Max Distance of a warp window, warp targets, and the places of the roles in a paired animation.
+
 ## [0.5.0] - 2026-12-26
 
 - New: **Attack Tokens** on a target let those who fight it take turns. There are only so many tokens; who waits longest comes

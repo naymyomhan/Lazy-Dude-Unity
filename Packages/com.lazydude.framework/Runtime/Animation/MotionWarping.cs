@@ -89,6 +89,7 @@ namespace LazyDude.Animation
 
     /// <summary>
     /// Moves the character by the root motion of its whole-body montages, bent inside <see cref="MotionWarpWindow"/>s.
+    /// The way of a clip grows with the scale of the Animator, as the steps of its legs do.
     /// Sits next to the Animator, because Unity only sends OnAnimatorMove there.
     /// </summary>
     [RequireComponent(typeof(Animator))]
@@ -100,6 +101,9 @@ namespace LazyDude.Animation
         IRootMotionReceiver receiver;
         Func<IReadOnlyList<MontageSpan>, Pose> way;
         bool wayHasHeight;
+
+        /// <summary>Metres the character goes for one metre of a clip.</summary>
+        internal float Size => transform.lossyScale.y;
 
         /// <summary>A target bends the movement in this frame.</summary>
         public bool IsWarping { get; private set; }
@@ -151,7 +155,7 @@ namespace LazyDude.Animation
                 if (span.Clip == null || span.To <= span.From) continue;
                 moved = true;
                 var pose = new Pose(start.position + step, Quaternion.Euler(0f, turn, 0f) * start.rotation);
-                if (Step(span, pose, targets, clock.Delta(), out var delta, out float yawDelta) is { } window)
+                if (Step(span, pose, targets, clock.Delta(), out var delta, out float yawDelta, Size) is { } window)
                 {
                     IsWarping = true;
                     withHeight |= window.height;
@@ -169,17 +173,18 @@ namespace LazyDude.Animation
         /// <param name="dt">Seconds it took.</param>
         /// <param name="delta">Metres in world space.</param>
         /// <param name="yawDelta">Degrees.</param>
+        /// <param name="size">Metres the character goes for one metre of the clip.</param>
         /// <returns>The window that bent it, or null.</returns>
-        public static MotionWarpWindow Step(in MontageSpan span, Pose actor, IReadOnlyDictionary<string, WarpTarget> targets, float dt, out Vector3 delta, out float yawDelta)
+        public static MotionWarpWindow Step(in MontageSpan span, Pose actor, IReadOnlyDictionary<string, WarpTarget> targets, float dt, out Vector3 delta, out float yawDelta, float size = 1f)
         {
             span.Clip.RootDelta(span.From, span.To, out var local, out yawDelta);
-            delta = actor.rotation * local;
+            delta = actor.rotation * local * size;
             var window = FindWindow(span);
             if (window == null || !targets.TryGetValue(window.target, out var target)) return null;
             span.Clip.RootDelta(span.From, window.End, out var localRest, out float yawRest);
             span.Clip.RootDelta(window.time, window.End, out var localWay, out _);
             float share = (span.To - span.From) / Mathf.Max(window.End - span.From, 1e-4f);
-            Warp(window, target, actor, actor.rotation * localRest, LazyMath.Flat(localWay).magnitude, yawRest, share, dt, ref delta, ref yawDelta, Mathf.Clamp01((span.From - window.time) / window.duration));
+            Warp(window, target, actor, actor.rotation * localRest * size, LazyMath.Flat(localWay).magnitude * size, yawRest, share, dt, ref delta, ref yawDelta, Mathf.Clamp01((span.From - window.time) / window.duration));
             return window;
         }
 

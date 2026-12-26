@@ -74,6 +74,28 @@ namespace LazyDude.Tests
             Assert.AreEqual(3f, Flat(end.position, new Vector3(5f, 0f, 5f)), 0.1f);   // the clip keeps its sway, which costs a little
         }
 
+        // A clip that walks 1 m ahead in a second, with a window over all of it.
+        static Vector3 Walk(float size, bool warped)
+        {
+            var info = new ClipInfo { length = 1f, rootSampleRate = 1f, rootPositions = new[] { Vector3.zero, Vector3.forward }, rootYaw = new[] { 0f, 0f } };
+            var section = new MontageSection { name = "A", end = 1f, notifies = new AnimNotify[] { new MotionWarpWindow { target = "T", duration = 1f } } };
+            var targets = new System.Collections.Generic.Dictionary<string, WarpTarget>();
+            if (warped) targets["T"] = At(1f, 0f, 3f, 0f);
+            var pose = Pose.identity;
+            for (int i = 0; i < 50; i++)
+            {
+                MotionWarping.Step(new MontageSpan(section, info, i / 50f, (i + 1) / 50f), pose, targets, 1f / 50f, out var delta, out float turn, size);
+                pose = new Pose(pose.position + delta, Quaternion.Euler(0f, turn, 0f) * pose.rotation);
+            }
+            return pose.position;
+        }
+
+        [Test] public void The_way_of_a_clip_grows_with_the_character([Values(0.5f, 1f, 1.3f)] float size)
+        {
+            Assert.AreEqual(0f, Vector3.Distance(Walk(size, false), Vector3.forward * size), 1e-3f);
+            Assert.AreEqual(0f, Vector3.Distance(Walk(size, true), new Vector3(1f, 0f, 3f)), 1e-3f, "a target is where it is");
+        }
+
         [Test] public void Keep_leaves_the_turning()
         {
             Assert.AreEqual(70f, Yaw(Play(new MotionWarpWindow { rotation = WarpRotation.Keep }, _ => At(5f, 0f, 8f, 200f), 60)), 1e-2f);

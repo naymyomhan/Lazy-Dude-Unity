@@ -12,6 +12,7 @@ namespace LazyDude.Animation
         [Tooltip("The object that stands on the ground.")]
         [SerializeField] Transform character;
         [SerializeField] LayerMask ground = 1;
+        [Tooltip("Metres, for a character of size 1.")]
         [SerializeField] float maxFootOffset = 0.3f;
         [SerializeField] float footOffsetSpeed = 12f;
 
@@ -56,9 +57,9 @@ namespace LazyDude.Animation
             float wanted = 0f;
             if (PlaceFeet)
             {
-                float level = character.position.y;
-                Vector3 origin = new Vector3(foot.x, level + maxFootOffset + 0.1f, foot.z);
-                if (Physics.Raycast(origin, Vector3.down, out var hit, 2f * maxFootOffset + 0.1f, ground, QueryTriggerInteraction.Ignore))
+                float level = character.position.y, most = maxFootOffset * transform.lossyScale.y;
+                Vector3 origin = new Vector3(foot.x, level + most + 0.1f, foot.z);
+                if (Physics.Raycast(origin, Vector3.down, out var hit, 2f * most + 0.1f, ground, QueryTriggerInteraction.Ignore))
                     wanted = hit.point.y - level;
             }
             return LazyMath.InterpTo(offset, wanted, clock.Delta(), footOffsetSpeed);

@@ -135,6 +135,16 @@ namespace LazyDude.Tests
             Assert.AreEqual(height ? 0.4f * at : 0f, victim.transform.position.y, 1e-3f);
         }
 
+        [Test] public void Each_goes_as_far_as_its_size()
+        {
+            victim.transform.localScale = Vector3.one * 2f;
+            var run = scene.Play(attacker, victim);
+            for (float t = 0f; t < 0.75f; t += 0.02f) { Frame(attacker, 0.02f); Frame(victim, 0.02f); }
+            Assert.Less(Vector3.Distance(attacker.transform.position, new Vector3(5f, 0f, 4f + 0.5f * run.Time)), 1e-3f);
+            Assert.AreEqual(2f * run.Time, Vector3.Distance(victim.transform.position, new Vector3(5f, 0f, 5f)), 0.15f);   // it turns on its way
+            Assert.Greater(Vector3.Distance(victim.transform.position, new Vector3(5f, 0f, 5f)), 1.1f * run.Time);
+        }
+
         [Test] public void Both_stay_in_step_while_one_is_slowed([Values] bool slowFirst)
         {
             var run = scene.Play(attacker, victim);

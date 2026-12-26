@@ -28,6 +28,7 @@ namespace LazyDude.Tests
             var clip = Stop(2f);
             Assert.AreEqual(0.5f, DistanceMatching.MatchDistance(clip, 0f, 0.5f), 0.005f);
             Assert.AreEqual(1f, DistanceMatching.MatchDistance(clip, 0f, 0f), 0.02f);
+            Assert.AreEqual(0.5f, DistanceMatching.MatchDistance(clip, 0f, 1f, 2f), 0.005f, "twice the size, twice the way");
         }
 
         [Test] public void Distance_matching_never_goes_back()
