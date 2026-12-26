@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0] - 2026-12-27
+
+- New: Animation Import takes clips that were made for another human skeleton, for example by Mixamo. Add one character with that
+  skeleton, in T-pose and with the Humanoid rig, to **Other Skeletons** in the settings of the window. Such a clip has no bone
+  that carries the character, so its way is worked out from the body: it stays between the feet while both stand, goes with
+  the hips otherwise, and keeps the height of the ground, also from one level to another. It can be a Pose or an Action.
+- A file that cannot be imported is explained in a dialog instead of an error in the console.
+
 ## [0.9.0] - 2026-12-27
 
 - New: an AI can go over NavMesh links in its own way, such as jumping down a ledge. Implement `ILinkCrosser` beside

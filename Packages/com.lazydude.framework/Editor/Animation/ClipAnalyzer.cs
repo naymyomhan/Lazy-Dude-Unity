@@ -26,6 +26,7 @@ namespace LazyDude.Animation.EditorTools
         {
             int last = raw.rootPositions.Length - 1;
             float start = SpeedAt(raw, 0f), end = SpeedAt(raw, raw.length);
+            if (raw.skeleton) return loop ? ClipKind.Pose : ClipKind.Action;
             if (loop) return start > MovingSpeed ? ClipKind.Cycle : ClipKind.Pose;
             // A stop only ever slows down and takes several steps; an attack speeds up first, a dodge is one leap.
             float fastest = Enumerable.Range(0, 21).Max(i => SpeedAt(raw, raw.length * i / 20f));

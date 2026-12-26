@@ -205,7 +205,8 @@ namespace LazyDude.Animation.EditorTools
 
         void Import(ClipKind kind, bool loop)
         {
-            ClipImporter.Import(database, selected, kind, loop);
+            try { ClipImporter.Import(database, selected, kind, loop); }
+            catch (InvalidDataException problem) { EditorUtility.DisplayDialog("Animation Import", problem.Message, "OK"); return; }
             BlendTreeSync.Run(database);
             Refresh();
         }
@@ -213,7 +214,7 @@ namespace LazyDude.Animation.EditorTools
         void AddFiles()
         {
             if (!database || ClipImporter.Missing(database) != null) { Select(null); return; }
-            string file = EditorUtility.OpenFilePanel("Animation with its root track", "", "fbx");
+            string file = EditorUtility.OpenFilePanel("Animation FBX", "", "fbx");
             if (file.Length == 0) return;
             string name = Path.GetFileNameWithoutExtension(file), target = ClipImporter.PathOf(database, name);
             if (File.Exists(target) && !EditorUtility.DisplayDialog("Animation Import", $"{name} exists. Replace it?", "Replace", "Cancel")) return;

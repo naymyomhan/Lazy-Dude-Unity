@@ -17,6 +17,8 @@ namespace LazyDude.Animation.EditorTools
 
     /// <summary>
     /// The bone movement exactly as it is stored in an FBX: root bone and feet in metres, before Humanoid retargeting.
+    /// A clip that was made for another skeleton, for example by Mixamo, may have no root bone: its way is then worked out
+    /// from the body (<see cref="BodyPath"/>).
     /// </summary>
     public class RawClip
     {
@@ -32,6 +34,8 @@ namespace LazyDude.Animation.EditorTools
         public float[] rootYaw;
         /// <summary>Both feet.</summary>
         public FootTrack[] feet;
+        /// <summary>The character the clip was made for when it is not the project's; null when it is.</summary>
+        public Animator skeleton;
 
         /// <summary>Seconds between two foot samples.</summary>
         public float FootStep => length / (feet[0].heel.Length - 1);
@@ -53,16 +57,18 @@ namespace LazyDude.Animation.EditorTools
                 importer.animationCompression = ModelImporterAnimationCompression.Off;
                 importer.resampleCurves = true;
                 importer.SaveAndReimport();
-                return Sample(copy, settings);
+                var model = AssetDatabase.LoadAssetAtPath<GameObject>(copy);
+                if (Find(model, settings.rootBone)) return Sample(copy, settings);
+                var skeleton = settings.otherSkeletons.FirstOrDefault(other => other && Fits(model, other));
+                return skeleton ? SampleBody(copy, skeleton) : throw new InvalidDataException(
+                    $"{Path.GetFileName(fbxPath)} has no bone '{settings.rootBone}', and its bones are not those of one of the Other Skeletons. Add the character it was made for, in T-pose and with the Humanoid rig, in Settings.");
             }
             finally { AssetDatabase.DeleteAsset(TempFolder); }
         }
 
         static RawClip Sample(string path, ClipImportSettings settings)
         {
-            var clip = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
-            if (!clip) throw new InvalidDataException(path + " has no animation");
-
+            var clip = Clip(path);
             var model = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path));
             model.hideFlags = HideFlags.HideAndDontSave;
             try
@@ -107,9 +113,63 @@ namespace LazyDude.Animation.EditorTools
             finally { UnityEngine.Object.DestroyImmediate(model); }
         }
 
+        static readonly HumanBodyBones[] FootBones = { HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes, HumanBodyBones.RightFoot, HumanBodyBones.RightToes };
+
+        static bool Fits(GameObject model, GameObject skeleton)
+            => skeleton.GetComponent<Animator>() is { isHuman: true } animator
+               && FootBones.Append(HumanBodyBones.Hips).Select(animator.GetBoneTransform).All(bone => bone && Find(model, bone.name));
+
+        static RawClip SampleBody(string path, GameObject skeleton)
+        {
+            var clip = Clip(path);
+            var body = skeleton.GetComponent<Animator>();
+            var model = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path));
+            model.hideFlags = HideFlags.HideAndDontSave;
+            try
+            {
+                model.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                var hips = Bone(model, body.GetBoneTransform(HumanBodyBones.Hips).name);
+                var parts = FootBones.Select(bone => Bone(model, body.GetBoneTransform(bone).name)).ToArray();
+                // The skeleton stands on the ground; the model of the clip takes the pose of its first frame instead.
+                Vector3 Standing(HumanBodyBones bone) => skeleton.transform.InverseTransformPoint(body.GetBoneTransform(bone).position);
+                var standing = FootBones.Select(Standing).ToArray();
+                Vector3 between = LazyMath.Flat(standing.Aggregate((a, b) => a + b) / standing.Length - Standing(HumanBodyBones.Hips));
+
+                int frames = Mathf.Max(1, Mathf.RoundToInt(clip.length * clip.frameRate));
+                var middle = new Vector3[frames + 1];
+                var tracks = parts.Select(_ => new Vector3[frames + 1]).ToArray();
+                for (int i = 0; i <= frames; i++)
+                {
+                    clip.SampleAnimation(model, clip.length * i / frames);
+                    middle[i] = hips.position;
+                    for (int p = 0; p < parts.Length; p++) tracks[p][i] = parts[p].position - between - Vector3.up * standing[p].y;
+                }
+                return new RawClip
+                {
+                    skeleton = body,
+                    length = clip.length, rootRate = frames / clip.length,
+                    rootPositions = BodyPath.Find(middle, new[] { tracks[..2], tracks[2..] }, frames / clip.length), rootYaw = new float[frames + 1],
+                    feet = new[]
+                    {
+                        new FootTrack { foot = Foot.Left, heel = tracks[0], ball = tracks[1] },
+                        new FootTrack { foot = Foot.Right, heel = tracks[2], ball = tracks[3] },
+                    },
+                };
+            }
+            finally { UnityEngine.Object.DestroyImmediate(model); }
+        }
+
+        static AnimationClip Clip(string path)
+        {
+            var clip = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+            return clip ? clip : throw new InvalidDataException(path + " has no animation");
+        }
+
+        static Transform Find(GameObject model, string name) => model.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
+
         static Transform Bone(GameObject model, string name)
         {
-            var bone = model.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
+            var bone = Find(model, name);
             return bone ? bone : throw new InvalidDataException($"{model.name} has no bone '{name}'");
         }
     }

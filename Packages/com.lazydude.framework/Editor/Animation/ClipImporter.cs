@@ -9,8 +9,9 @@ using UnityEngine;
 namespace LazyDude.Animation.EditorTools
 {
     /// <summary>
-    /// Brings an animation FBX of the project skeleton into the game: import settings, then its gameplay data in the
-    /// AnimationDatabase. The FBX must keep its root track; nothing else is needed.
+    /// Brings an animation FBX into the game: import settings, then its gameplay data in the AnimationDatabase. An FBX of
+    /// the project skeleton must keep its root track. A clip for one of the other skeletons in the settings, for example
+    /// that of Mixamo, needs none; it can be a Pose or an Action, because how it turns cannot be told from its body.
     /// </summary>
     public static class ClipImporter
     {
@@ -41,6 +42,8 @@ namespace LazyDude.Animation.EditorTools
         public static ClipInfo Import(AnimationDatabase database, string name, ClipKind kind, bool loop)
         {
             var raw = Read(database, name);
+            if (raw.skeleton && kind is not (ClipKind.Pose or ClipKind.Action))
+                throw new InvalidDataException($"{name} has no bone '{database.import.rootBone}', so it can only be a Pose or an Action, not a {kind}.");
             Configure(database, name, raw, kind, loop);
 
             Undo.RecordObject(database, "Import " + name);
@@ -53,6 +56,8 @@ namespace LazyDude.Animation.EditorTools
             info.clip = LoadClip(database, name);
             info.loop = loop;
             ClipAnalyzer.Fill(info, raw, kind);
+            // The way of a taller body, for a body of this size.
+            if (raw.skeleton) info.rootPositions = info.rootPositions.Select(p => p * (Character(database).humanScale / raw.skeleton.humanScale)).ToArray();
             info.bonePaths = kind == ClipKind.Action ? BonePathBaker.Bake(database.import, info) : Array.Empty<BonePath>();
             EditorUtility.SetDirty(database);
             AssetDatabase.SaveAssetIfDirty(database);
@@ -101,7 +106,8 @@ namespace LazyDude.Animation.EditorTools
             importer.importAnimation = true;
             importer.animationType = ModelImporterAnimationType.Human;
             importer.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
-            importer.sourceAvatar = database.import.character.GetComponent<Animator>().avatar;
+            var madeFor = raw.skeleton ? raw.skeleton : Character(database);
+            importer.sourceAvatar = madeFor.avatar;
             importer.resampleCurves = true;
             importer.animationCompression = ModelImporterAnimationCompression.Off;
             importer.motionNodeName = "";
@@ -110,7 +116,7 @@ namespace LazyDude.Animation.EditorTools
             // The root bone's movement leaves the pose; gameplay applies it from the AnimationDatabase
             // (MotionWarping). A Pose clip keeps it, so it stays part of what is seen.
             if (kind == ClipKind.Pose) RootTrackStripper.Clear(importer);
-            else RootTrackStripper.Store(importer, raw, database.import.character.GetComponent<Animator>().humanScale);
+            else RootTrackStripper.Store(importer, raw, madeFor.humanScale);
 
             var take = importer.defaultClipAnimations[0];
             take.name = name;
@@ -121,8 +127,11 @@ namespace LazyDude.Animation.EditorTools
             take.keepOriginalOrientation = take.keepOriginalPositionY = take.keepOriginalPositionXZ = true;
             take.events = events;
             importer.clipAnimations = new[] { take };
-            KeepExtraBoneCurves(importer, database.import.extraBones);
+            if (raw.skeleton) importer.SaveAndReimport();   // its other bones are not the project's
+            else KeepExtraBoneCurves(importer, database.import.extraBones);
         }
+
+        static Animator Character(AnimationDatabase database) => database.import.character.GetComponent<Animator>();
 
         // Curves outside the Humanoid muscles, so for example a five-joint spine and twist bones keep moving.
         static void KeepExtraBoneCurves(ModelImporter importer, string[] bones)

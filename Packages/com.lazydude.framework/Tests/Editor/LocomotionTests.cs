@@ -37,6 +37,69 @@ namespace LazyDude.Tests
             Assert.AreEqual(0.7f, DistanceMatching.MatchDistance(Stop(2f), 0.7f, 1.5f));
         }
 
+        // A body whose feet follow their height, both side by side; the hips are 0.9 m above them on the ground.
+        static Vector3[] Path(float seconds, System.Func<float, float> feet, System.Func<float, float> hips, System.Func<float, float> forward)
+        {
+            const float rate = 60f;
+            int count = Mathf.RoundToInt(seconds * rate) + 1;
+            var body = new Vector3[count];
+            var foot = new Vector3[count];
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / rate;
+                body[i] = new Vector3(0f, hips(t), forward(t));
+                foot[i] = new Vector3(0f, feet(t), forward(t));
+            }
+            return BodyPath.Find(body, new[] { new[] { foot }, new[] { foot } }, rate);
+        }
+
+        // Leaves the ground at 0.5 s and is back after 0.4 s, at another height.
+        static float Leap(float t, float from, float to)
+        {
+            if (t <= 0.5f) return from;
+            if (t >= 0.9f) return to;
+            float s = t - 0.5f;
+            return from + (to - from) * s / 0.4f + 4.9f * s * (0.4f - s);
+        }
+
+        [Test] public void A_body_path_goes_down_with_a_jump_to_a_lower_place()
+        {
+            var path = Path(1.4f, t => Leap(t, 0.8f, 0f), t => 0.9f + Leap(t, 0.8f, 0f), t => 2f * Mathf.Clamp(t - 0.5f, 0f, 0.4f));
+            Assert.AreEqual(0.8f, path[10].y, 0.01f, "stands above");
+            Assert.AreEqual(Leap(0.7f, 0.8f, 0f), path[42].y, 0.03f, "in the air");
+            Assert.AreEqual(0f, path[70].y, 0.01f, "stands below");
+            Assert.AreEqual(0.8f, path[^1].z, 0.01f, "follows the hips forward");
+        }
+
+        [Test] public void A_body_path_leaves_a_hop_on_level_ground_in_the_pose()
+        {
+            foreach (var place in Path(1.4f, t => Leap(t, 0f, 0f), t => 0.9f + Leap(t, 0f, 0f), _ => 0f)) Assert.AreEqual(0f, place.y, 0.01f);
+        }
+
+        [Test] public void A_body_path_begins_in_the_air_when_the_clip_does()
+        {
+            var path = Path(1f, t => Mathf.Max(0f, 1.2f - 4.9f * t * t), t => 0.9f + Mathf.Max(0f, 1.2f - 4.9f * t * t), _ => 0f);
+            Assert.AreEqual(1.2f, path[0].y, 0.01f);
+            Assert.AreEqual(1.2f - 4.9f * 0.09f, path[18].y, 0.03f);
+            Assert.AreEqual(0f, path[^1].y, 0.01f);
+        }
+
+        [Test] public void A_body_path_does_not_follow_a_body_that_leans_or_crouches_over_its_feet()
+        {
+            var hips = new Vector3[61];
+            for (int i = 0; i < hips.Length; i++) hips[i] = new Vector3(0f, 0.9f - 0.005f * i, 0.3f * Mathf.Sin(i * Mathf.PI / 60f));
+            var feet = new[] { new[] { new Vector3[61] }, new[] { new Vector3[61] } };
+            var path = BodyPath.Find(hips, feet, 60f);
+            foreach (var place in path) Assert.AreEqual(path[0], place);
+            Assert.AreEqual(0f, path[0].y);
+        }
+
+        [Test] public void A_body_path_never_jumps()
+        {
+            var path = Path(1.4f, t => Leap(t, 0.8f, 0f), t => 0.9f + Leap(t, 0.8f, 0f), t => 2f * Mathf.Clamp(t - 0.4f, 0f, 0.6f));
+            for (int i = 1; i < path.Length; i++) Assert.Less((path[i] - path[i - 1]).magnitude, 0.12f, $"sample {i}");
+        }
+
         const float Walk = 1.85f;
 
         [TestCase(1.85f)] [TestCase(3f)]
