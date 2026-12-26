@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0] - 2026-12-26
+
+- New: **Attack Tokens** on a target let those who fight it take turns. There are only so many tokens; who waits longest comes
+  first, rather somebody near and in view, and blows of two attackers keep a time between them.
+- New: **Crowd Ring** on a target shares out the directions around it, so that several enemies do not stand in one spot.
+  `CircleTask` keeps to its place by itself. The values of both are in one **Crowd Settings** asset.
+- New: `PathFollower.Detour` changes the steps on a path; with `CrowdRing.WayPast` those who walk go past each other.
+
 ## [0.4.0] - 2026-12-26
 
 - New: the state tree task **Circle Target** goes around the target at a distance and keeps looking at it. It stays on one side,

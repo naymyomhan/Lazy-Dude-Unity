@@ -156,8 +156,9 @@ namespace LazyDude.AI
     /// until a wall or an edge is in the way. Along an edge that leaves its circle it goes on as near to the circle as the
     /// ground allows. It turns back only when there is room to go on the other side, and stands and
     /// looks when there is none. Too near or too far, it goes back to the middle between its two distances, so
-    /// it does not cling to the limit it has just crossed. It never ends the state: put a <see cref="WaitTask"/> beside it or leave by a
-    /// transition. Derive from it when the distances come from elsewhere.
+    /// it does not cling to the limit it has just crossed. Around a target with a <see cref="CrowdRing"/> it keeps to its place: it
+    /// goes there when the others are too close, and turns back before it comes too close to one of them. It never ends the state: put a
+    /// <see cref="WaitTask"/> beside it or leave by a transition. Derive from it when the distances come from elsewhere.
     /// </summary>
     [Serializable] public abstract class CircleTask : StateTask
     {
@@ -167,7 +168,13 @@ namespace LazyDude.AI
         // To keep to the ground it may leave its circle by so many degrees, inwards or outwards, and in such steps it looks for a free way.
         const float MaxDetour = 45f, DetourStep = 15f;
 
+        // So many degrees beside its place in a crowd it goes back there, until it is this near. To turn back, the other side has to be freer by the margin.
+        const float LeavesPlace = 8f, ReachesPlace = 1f, TurnMargin = 25f;
+
         int correcting;   // 1 outwards, -1 inwards, 0 not at all
+        bool toPlace;
+        Transform known;
+        CrowdRing ring;
 
         /// <summary>1 when it goes to its own right, -1 to its left.</summary>
         public int Side { get; private set; }
@@ -179,7 +186,7 @@ namespace LazyDude.AI
         protected internal override TaskResult OnEnter()
         {
             Side = UnityEngine.Random.value < 0.5f ? 1 : -1;
-            correcting = 0;
+            (correcting, toPlace, known) = (0, false, null);
             return Agent == null ? TaskResult.Failed : TaskResult.Running;
         }
 
@@ -188,6 +195,7 @@ namespace LazyDude.AI
         {
             var target = Agent.Target;
             if (!target) return TaskResult.Failed;
+            if (target != known) (known, ring) = (target, target.GetComponentInParent<CrowdRing>());
             Agent.LookAt = target.position;
             Vector3 position = Owner.transform.position, away = LazyMath.Flat(position - target.position);
             var (min, max) = Distance;
@@ -205,9 +213,13 @@ namespace LazyDude.AI
         // The free way on its side that is nearest to the one it wants, and then the same on the other side.
         bool FindWay(Vector3 position, Vector3 outwards, float correction, out Vector3 way)
         {
+            float offset = ring ? ring.Offset(Owner) : 0f;
+            toPlace = Mathf.Abs(offset) > (toPlace ? ReachesPlace : LeavesPlace);
+            if (toPlace) Side = offset > 0f ? -1 : 1;   // its own right is against the clock
             float wanted = Mathf.Atan2(correction, 1f - Mathf.Abs(correction)) * Mathf.Rad2Deg;   // degrees outwards from the circle
             for (int i = 0; i < 2; i++, Side = -Side)
             {
+                if (toPlace ? i > 0 : ring && ring.Room(Owner, -Side) < ring.Spacing + (i == 0 ? 0f : TurnMargin)) continue;
                 float room = i == 0 ? LookAhead : TurnRoom;
                 Vector3 around = Vector3.Cross(outwards, Vector3.up) * Side;
                 if (IsFree(wanted, out way)) return true;
@@ -220,12 +232,16 @@ namespace LazyDude.AI
                 bool IsFree(float degrees, out Vector3 direction)
                 {
                     direction = around * Mathf.Cos(degrees * Mathf.Deg2Rad) + outwards * Mathf.Sin(degrees * Mathf.Deg2Rad);
-                    return PathFollower.IsFree(position, direction, room);
+                    return IsOpen(position, direction, room);
                 }
             }
-            way = default;
-            return false;
+            // No side is left to go to, but it can still keep its distance.
+            way = outwards * Mathf.Sign(correction);
+            return ring && correction != 0f && IsOpen(position, way, LookAhead);
         }
+
+        bool IsOpen(Vector3 position, Vector3 direction, float room)
+            => PathFollower.IsFree(position, direction, room) && !(ring && ring.IsBlocked(Owner, direction, LookAhead));
 
         /// <inheritdoc/>
         protected internal override void OnExit() { if (Agent != null) Agent.LookAt = null; }

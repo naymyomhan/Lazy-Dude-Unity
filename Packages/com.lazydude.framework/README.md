@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.4.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.5.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -24,7 +24,7 @@ definition needs a reference to the modules it uses, for example `LazyDude.Tags`
 | `LazyDude.Animation` | Montages with notifies, root motion with motion warping, foot-synced locomotion, distance-matched stops and turns, pose inertialization, orientation warping, foot placement; hands and feet that reach an exact place, ladders; paired animations, look at, hit reactions, ragdolls |
 | `LazyDude.Gameplay` | Messages by tag, chooser tables (pick an asset by conditions), surface types of colliders and terrain |
 | `LazyDude.Abilities` | Attributes, gameplay effects, abilities, cues: what a character is, what happens to it and what it can do |
-| `LazyDude.AI` | State trees with an editor, perception (sight, hearing, damage, closeness), environment queries, smart objects, path following |
+| `LazyDude.AI` | State trees with an editor, perception (sight, hearing, damage, closeness), environment queries, smart objects, path following, turns and places for several who fight one target |
 | `LazyDude.Debugging` | Gameplay Debugger: what every character is doing, over the game (F1) or in a window. Rewind: go back through the last seconds. Cheats: F4 |
 | `LazyDude.Saving` | Save games: slots, objects that remember their state, upgrades of old saves, files that survive a crash |
 
@@ -49,6 +49,11 @@ definition needs a reference to the modules it uses, for example `LazyDude.Tags`
 4. Add a `StateTreeRunner` with the tree. In Play Mode the window lights up the active states of the selected AI.
 5. For "which place is best" create an environment query (**Create > LazyDude > Environment Query**); for benches and
    fires add a `SmartObject`. Both have a ready task: Move and Use Smart Object.
+
+When several fight one target, put `AttackTokens` and `CrowdRing` on that target, both with one Crowd Settings asset
+(**Create > LazyDude > Crowd Settings**). `AttackTokens.Join` gives an attacker its `AttackTurn`: `Ask` every frame, `Strike`
+when an attack begins, `Release` when it is over. After `CrowdRing.Join` its circling tasks keep to their own place, and
+`PathFollower.Detour` with `CrowdRing.WayPast` lets it walk past the others.
 
 ## Save games in four steps
 

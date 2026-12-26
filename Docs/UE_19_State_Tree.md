@@ -23,7 +23,7 @@
 | `StateTreeRunner` | Character ပေါ်က component။ Debugger မှာ state နဲ့ နောက်ဆုံးပြောင်းလဲမှု ပြ |
 | `IAgent` | Character က target၊ လမ်းလျှောက်၊ မျက်နှာမူ ကို ဒီ interface နဲ့ ပေး |
 | `PathFollower` | NavMesh လမ်းအတိုင်း `IPathMover` ကို မောင်း။ `Steer` က လမ်းမရှာဘဲ ဘက်တစ်ဖက်ကို တည့်တည့်သွား |
-| `CircleTask` | Target ကို ကြည့်ရင်း အကွာတစ်ခုမှာ ပတ်။ အကွာ လွတ်သွားရင် အလယ်အကွာကို ပြန်သွား (အစွန်းမှာ ကပ်မနေ)။ ဘက်တစ်ဖက်ကိုပဲ ဆက်သွား၊ အစွန်းက စက်ဝိုင်းကို ဖြတ်ရင် အစွန်းအတိုင်း ဆက်သွား (45° အထိ)၊ ရှေ့မှာ ပိတ်ပြီး တစ်ဖက်မှာ 2 m လွတ်မှ ပြောင်း။ Query နဲ့ မလုပ်တာက target ရွေ့တိုင်း အကောင်းဆုံးနေရာ ပြောင်းပြီး ဘယ်ညာ ခုန်မှာမို့ |
+| `CircleTask` | Target ကို ကြည့်ရင်း အကွာတစ်ခုမှာ ပတ်။ Target မှာ [CrowdRing](UE_28_Attack_Tokens_And_Crowd_Ring.md) ရှိရင် ကိုယ့်နေရာကို ထိန်းပြီး ဘေးကလူနား မရောက်ခင် ပြန်လှည့်။ အကွာ လွတ်သွားရင် အလယ်အကွာကို ပြန်သွား (အစွန်းမှာ ကပ်မနေ)။ ဘက်တစ်ဖက်ကိုပဲ ဆက်သွား၊ အစွန်းက စက်ဝိုင်းကို ဖြတ်ရင် အစွန်းအတိုင်း ဆက်သွား (45° အထိ)၊ ရှေ့မှာ ပိတ်ပြီး တစ်ဖက်မှာ 2 m လွတ်မှ ပြောင်း။ Query နဲ့ မလုပ်တာက target ရွေ့တိုင်း အကောင်းဆုံးနေရာ ပြောင်းပြီး ဘယ်ညာ ခုန်မှာမို့ |
 
 Condition: Has Target, Target Distance, Tags, Attribute, Cooldown, Active Time, Chance, Any Of။
 Task: Wait, Move, Face Target, Circle Target, Play Montage, Activate Ability, Give Tags, Use Smart Object။

@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -49,6 +50,9 @@ namespace LazyDude.AI
         /// <summary>The corners of the path; null before the first walk.</summary>
         public Vector3[] Corners => corners;
 
+        /// <summary>Changes the direction of every step on a path, for example to walk past others: <see cref="CrowdRing.WayPast"/>. Zero lets it stand. None: straight along the path.</summary>
+        public Func<Vector3, Vector3> Detour { get; set; }
+
         float Now => clock ? clock.Now : Time.time;
 
         /// <summary>Starts to walk.</summary>
@@ -94,7 +98,9 @@ namespace LazyDude.AI
                 return;
             }
             if (IsBlocked(position)) { Status = MoveStatus.Failed; return; }
-            body.Walk(LazyMath.Flat(corners[corner] - position).normalized);
+            Vector3 direction = LazyMath.Flat(corners[corner] - position).normalized;
+            if (Detour != null) direction = Detour(direction);
+            if (direction != Vector3.zero) body.Walk(direction);
         }
 
         bool HasReachedGoal()
