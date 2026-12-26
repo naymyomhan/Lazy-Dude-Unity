@@ -14,7 +14,7 @@ Task ID ရှေ့က `UE_` ဆိုတာ "Unreal ကနေ နမူနာ�
 | UE_02 | Gameplay Tags | `State.Attacking` လို အဆင့်ဆင့် tag၊ container၊ Inspector မှာ စာရင်းထဲက ရွေး | ပြီးပြီ |
 | UE_03 | Anim Montage, Anim Notify, Notify State | Montage player၊ Montage Editor၊ Animation Import။ Game တိုင်းက notify class ကိုယ်တိုင်ရေးလို့ရမယ် | ပြီးပြီ |
 | UE_04 | Motion Warping | Window တစ်ခုစီမှာ ရွှေ့ / လှည့် / အမြင့် ရွေး၊ Montage Editor မှာ ကြည့် | ပြီးပြီ |
-| UE_05 | Sync Groups, Distance Matching, Inertialization, Orientation Warping, Foot IK | Locomotion အတွက် အစိတ်အပိုင်းတွေ | ပြီးပြီ |
+| UE_05 | Sync Groups, Distance Matching, Inertialization, Orientation Warping, Gait Pace, Foot IK | Locomotion အတွက် အစိတ်အပိုင်းတွေ | ပြီးပြီ |
 | UE_06 | GAS: Attribute Set, Gameplay Effect | Attribute၊ Instant / Duration / Infinite effect၊ modifier၊ stacking၊ execution calculation | ပြီးပြီ |
 | UE_07 | GAS: Ability System Component, Gameplay Ability, Ability Task | Ability ပေး / စ / ရပ်၊ cost၊ cooldown၊ tag နဲ့ ပိတ်တာ၊ montage နဲ့ event စောင့်တဲ့ task | ပြီးပြီ |
 | UE_08 | GAS: Gameplay Cue | Tag တစ်ခုကနေ အသံ၊ effect ဖွင့် | ပြီးပြီ |

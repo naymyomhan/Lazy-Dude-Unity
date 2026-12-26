@@ -9,7 +9,8 @@ namespace LazyDude.Animation.EditorTools
 {
     /// <summary>
     /// The blend trees in the Animator Controllers are the source: this puts every cycle in step (cycle offset from
-    /// its first left footfall) and copies speeds and rates to the AnimationDatabase, where the runtime reads them.
+    /// its first left footfall), lets <see cref="SyncGroupPlayer.RateParameter"/> set how fast the trees play, and copies
+    /// speeds and rates to the AnimationDatabase, where the runtime reads them.
     /// </summary>
     public static class BlendTreeSync
     {
@@ -26,12 +27,22 @@ namespace LazyDude.Animation.EditorTools
             {
                 if (state.motion is not BlendTree tree || tree.children.Any(c => database.Find(c.motion as AnimationClip) == null)) continue;
                 trees.Add(Sync(state.name, tree, database));
+                UseRate(controller, state);
                 EditorUtility.SetDirty(controller);
             }
             Undo.RecordObject(database, "Sync Blend Trees");
             database.trees = trees.ToArray();
             EditorUtility.SetDirty(database);
             AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>The parameter sets how fast a state plays; the controller gets it when it has none.</summary>
+        public static void UseRate(AnimatorController controller, AnimatorState state)
+        {
+            if (controller.parameters.All(p => p.name != SyncGroupPlayer.RateParameter))
+                controller.AddParameter(new AnimatorControllerParameter { name = SyncGroupPlayer.RateParameter, type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
+            state.speedParameter = SyncGroupPlayer.RateParameter;
+            state.speedParameterActive = true;
         }
 
         static IEnumerable<AnimatorController> Controllers()

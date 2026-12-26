@@ -20,6 +20,10 @@ namespace LazyDude.Animation
     /// </summary>
     public class SyncGroupPlayer : MonoBehaviour
     {
+        /// <summary>Float parameter of the Animator Controller that sets how fast the blend trees play. Tools > LazyDude > Sync Blend Trees adds it.</summary>
+        public const string RateParameter = "GaitRate";
+        static readonly int RateId = Animator.StringToHash(RateParameter);
+
         [SerializeField] AnimatorGraph graph;
         [SerializeField] AnimationDatabase database;
         [Tooltip("Animator layer of the blend trees.")]
@@ -28,6 +32,7 @@ namespace LazyDude.Animation
         string activeTree;
         int activeHash;
         float activeSpeed;
+        bool searched, hasRate;
 
         /// <summary>State name of the tree that plays, or null.</summary>
         public string ActiveTree => activeTree;
@@ -67,8 +72,30 @@ namespace LazyDude.Animation
         /// <summary>Another kind of state (stop, turn, montage) took the base layer.</summary>
         public void Leave() => activeTree = null;
 
-        /// <summary>Call once per frame with the speed that drives the tree.</summary>
-        public void Tick(float speed) => activeSpeed = speed;
+        /// <summary>Call once per frame.</summary>
+        /// <param name="speed">The speed that drives the tree.</param>
+        /// <param name="rate">How fast its clips play; less than 1 for a walk that is slower than the slowest clip, see <see cref="GaitPace"/>.</param>
+        public void Tick(float speed, float rate = 1f)
+        {
+            activeSpeed = speed;
+            if (!searched) FindRate();
+            if (hasRate) graph.Controller.SetFloat(RateId, rate);
+        }
+
+        void FindRate()
+        {
+            searched = true;
+            var controller = graph.Controller;
+            for (int i = 0; i < controller.GetParameterCount() && !hasRate; i++) hasRate = controller.GetParameter(i).nameHash == RateId;
+            if (!hasRate) Debug.LogWarning($"{name}: the Animator Controller has no parameter {RateParameter}, so the feet drag when it walks slowly. Choose Tools > LazyDude > Sync Blend Trees.", this);
+        }
+
+        /// <summary>Speed of the slowest clip in a tree that is not standing; 0 when there is none.</summary>
+        public float SlowestWalk(string tree)
+        {
+            foreach (var sample in database.Tree(tree).samples) if (sample.speed > 0f) return sample.speed;
+            return 0f;
+        }
 
         /// <summary>Where the feet are now; false when no tree with footfalls plays.</summary>
         public bool TryGetPhase(out FootPhase phase)

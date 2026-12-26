@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.0] - 2026-12-26
+
+- New: `GaitPace` lets a character walk slower than its slowest walking clip without dragging its feet. The clip plays as slowly
+  as the character walks, instead of being mixed with standing; from the speed of the clip upwards nothing changes.
+- `SyncGroupPlayer.Tick` takes how fast the clips play as a second, optional parameter; `SyncGroupPlayer.SlowestWalk` tells the
+  speed of the slowest walking clip of a tree.
+- **After the update choose Tools > LazyDude > Sync Blend Trees once.** It adds the parameter `GaitRate` to your Animator
+  Controllers. Without it a warning says so, and the clips always play at full speed.
+
 ## [0.6.0] - 2026-12-26
 
 - New: characters of other sizes. Scale the object of a character, and the way of its clips grows with it: root motion with and

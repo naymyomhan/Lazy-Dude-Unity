@@ -1,4 +1,5 @@
 using LazyDude.Animation;
+using LazyDude.Animation.EditorTools;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -34,6 +35,68 @@ namespace LazyDude.Tests
         [Test] public void Distance_matching_never_goes_back()
         {
             Assert.AreEqual(0.7f, DistanceMatching.MatchDistance(Stop(2f), 0.7f, 1.5f));
+        }
+
+        const float Walk = 1.85f;
+
+        [TestCase(1.85f)] [TestCase(3f)]
+        public void At_the_speed_of_the_clip_and_above_nothing_changes(float goal)
+        {
+            var pace = new GaitPace();
+            for (float speed = 0f; speed <= goal; speed += 0.05f)
+            {
+                pace.Tick(speed, goal, Walk, 0.05f);
+                Assert.AreEqual((speed, 1f), (pace.Speed, pace.Rate));
+            }
+        }
+
+        [Test] public void A_slower_walk_plays_the_whole_clip_slowly()
+        {
+            var pace = new GaitPace();
+            pace.Tick(0f, 1.3f, Walk, 0.05f);
+            Assert.AreEqual(0f, pace.Speed, "from standing it is mixed in");
+            pace.Tick(0.65f, 1.3f, Walk, 0.05f);
+            Assert.AreEqual(Walk / 2f, pace.Speed, 1e-4f, "half of it after half of the way");
+            pace.Tick(1.3f, 1.3f, Walk, 0.05f);
+            Assert.AreEqual(Walk, pace.Speed, 1e-4f);
+            Assert.AreEqual(1.3f / Walk, pace.Rate, 1e-4f);
+        }
+
+        [Test] public void A_change_of_pace_does_not_mix_in_standing()
+        {
+            var pace = new GaitPace();
+            pace.Tick(0f, 1.2f, Walk, 0.1f);
+            float speed = 1.2f;
+            foreach (float goal in new[] { 1.8f, 1.2f, 3f, 1.2f })
+                while (Mathf.Abs(speed - goal) > 1e-4f)
+                {
+                    speed = Mathf.MoveTowards(speed, goal, 0.1f);
+                    pace.Tick(speed, goal, Walk, 0.1f);
+                    Assert.AreEqual(Mathf.Max(speed, Walk), pace.Speed, 1e-3f, $"at {speed} on the way to {goal}");
+                }
+        }
+
+        [Test] public void A_slow_walk_stops_at_its_own_pace()
+        {
+            var pace = new GaitPace();
+            pace.Tick(1.3f, 1.3f, Walk, 0.1f);
+            pace.Tick(0.65f, 0f, Walk, 0.1f);
+            Assert.AreEqual(1.3f / Walk, pace.Rate, 1e-4f);
+            pace.Tick(0f, 0f, Walk, 0.1f);
+            Assert.AreEqual(0f, pace.Speed);
+        }
+
+        [Test] public void Sync_lets_the_parameter_set_the_rate_once()
+        {
+            var controller = new UnityEditor.Animations.AnimatorController();
+            var state = new UnityEditor.Animations.AnimatorState();
+            BlendTreeSync.UseRate(controller, state);
+            BlendTreeSync.UseRate(controller, state);
+            Assert.AreEqual(1, controller.parameters.Length);
+            Assert.AreEqual((SyncGroupPlayer.RateParameter, 1f), (controller.parameters[0].name, controller.parameters[0].defaultFloat), "the trees play as before until it is set");
+            Assert.IsTrue(state.speedParameterActive && state.speedParameter == SyncGroupPlayer.RateParameter);
+            Object.DestroyImmediate(state);
+            Object.DestroyImmediate(controller);
         }
 
         [Test] public void Stop_plan_brakes_to_exactly_the_planned_place()
