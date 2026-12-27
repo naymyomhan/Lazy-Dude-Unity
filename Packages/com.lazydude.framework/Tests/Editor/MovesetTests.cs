@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace LazyDude.Tests
 {
-    /// <summary>Movesets: M1 to M24 of the test table.</summary>
+    /// <summary>Movesets: M1 to M26 of the test table.</summary>
     [NoAutoStaticsCleanup]
     public class MovesetTests
     {
@@ -671,6 +671,67 @@ namespace LazyDude.Tests
             Assert.That(speeds.Count, Is.InRange(2, 5), "now and then another speed");
             Assert.That(fighter.TargetGap, Is.EqualTo(1.2f).Within(0.05f));
             Assert.That(run.Moves.LastEnd, Is.EqualTo(MoveEnd.Done));
+            Assert.That(fighter.WalkSpeed, Is.Null);
+        }
+
+        static RunUp Runs(float chance) => new RunUp(chance, new FloatRange(2.5f, 6f), new FloatRange(3.5f, 3.5f));
+
+        [Test] public void RunsUpByDistanceAndChance()   // M25
+        {
+            int Of1000(RunUp how, float gap, bool answers = false)
+            {
+                fighter.gap = gap;
+                int runs = 0;
+                for (int i = 0; i < 1000; i++) { how.Begin(fighter, new WalkPace(1f, 1f), answers); if (how.IsRunning) runs++; Assert.That(fighter.WalkSpeed, Is.EqualTo(how.IsRunning ? 3.5f : 1f)); how.End(fighter); }
+                Assert.That(fighter.WalkSpeed, Is.Null);
+                return runs;
+            }
+            Assert.That(Of1000(Runs(30f), 2.4f), Is.Zero, "near");
+            Assert.That(Of1000(Runs(30f), 4f), Is.EqualTo(300).Within(50));
+            Assert.That(Of1000(Runs(30f), 6.1f), Is.EqualTo(1000), "far away");
+            Assert.That(Of1000(Runs(100f), 2.5f), Is.EqualTo(1000));
+            Assert.That(Of1000(Runs(0f), 20f), Is.Zero, "never by itself");
+            Assert.That(Of1000(Runs(0f), 1f, true), Is.EqualTo(1000), "but as an answer");
+
+            var usual = new RunUp(100f, new FloatRange(0f, 0f), default);
+            usual.Begin(fighter, new WalkPace(1f, 1f));
+            Assert.That(usual.IsRunning && fighter.WalkSpeed == null, "at its usual speed");
+        }
+
+        [Test] public void DecidesOnceWhetherItRuns()   // M26
+        {
+            var how = Runs(50f);
+            fighter.gap = 2f;
+            how.Begin(fighter, new WalkPace(1f, 1f));
+            fighter.gap = 5f;
+            for (int i = 0; i < 1000; i++) how.Tick(fighter, new WalkPace(1f, 1f), Frame);
+            Assert.That(how.IsRunning, Is.False, "it walks on");
+            fighter.gap = 6.1f;
+            how.Tick(fighter, new WalkPace(1f, 1f), Frame);
+            Assert.That(how.IsRunning && fighter.WalkSpeed == 3.5f, "the target gets away");
+            fighter.gap = 1f;
+            how.Tick(fighter, new WalkPace(1f, 1f), Frame);
+            Assert.That(how.IsRunning && fighter.WalkSpeed == 3.5f, "it runs until it is there");
+        }
+
+        [Test] public void GoesUpAtARun([Values(true, false)] bool answers)   // M26
+        {
+            Walks(new ApproachTargetTask { until = 1.2f, seconds = default, pace = new WalkPace(1f, 1f), runUp = Runs(answers ? 0f : 100f) }, 5f);
+            if (answers)
+            {
+                When(set, "It drinks", Band(9f, ("Walk", 1f)));
+                var drinks = set.situations[2];
+                (drinks.when, drinks.eventTag) = (SituationTrigger.Event, Drinks);
+                set.moves[0].cooldown = 0f;
+                set.situations.RemoveAt(0);
+                set.Changed();
+            }
+            run.Tick(Frame);
+            if (answers) { Assert.That(Now, Is.EqualTo("Stand")); run.SendEvent(Drinks); Step(); }
+            float took = 0f;
+            for (; Now == "Walk" && took < 9f; took += Frame) { Assert.That(fighter.WalkSpeed, Is.EqualTo(3.5f)); Step(); }
+            Assert.That(took, Is.EqualTo(3.8f / 3.5f).Within(0.1f));
+            Assert.That(fighter.TargetGap, Is.EqualTo(1.2f).Within(0.1f));
             Assert.That(fighter.WalkSpeed, Is.Null);
         }
 

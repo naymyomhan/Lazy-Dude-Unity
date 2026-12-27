@@ -11,7 +11,7 @@ namespace LazyDude.EditorTools
         /// <inheritdoc/>
         public override VisualElement CreatePropertyGUI(SerializedProperty property)
         {
-            var field = new RangeField(property.displayName) { tooltip = property.tooltip };
+            var field = new RangeField(preferredLabel) { tooltip = property.tooltip };
             EditorUi.Style(field);
             field.AddToClassList(BaseField<float>.alignedFieldUssClassName);
             var numbers = field.Q(className: BaseField<float>.inputUssClassName);

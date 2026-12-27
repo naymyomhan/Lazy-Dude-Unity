@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.11.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.12.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -66,6 +66,8 @@ A `Moveset` is a table of what a character does in a fight: at which distance it
    window shows for the selected AI what it chose, from what, and what spoke against the rest.
 
 An attack of your own implements `IMoveTask`: whether anything speaks against it now, and from when on nothing cuts it short.
+Give it a `RunUp` and a `WalkPace` for the way up to the target: the first says how often it runs there, from how far away and
+how fast, the second how it walks when it does not. Let only what strikes run, and the player can read it from the speed.
 
 ## Several against one
 

@@ -181,8 +181,27 @@ namespace LazyDude.AI.EditorTools
         public override VisualElement CreatePropertyGUI(SerializedProperty property)
         {
             var root = new VisualElement();
-            root.Add(new PropertyField(property.FindPropertyRelative("speed"), "Speed (m/s)"));
-            root.Add(new PropertyField(property.FindPropertyRelative("keeps"), "Changes It After"));
+            root.Add(new PropertyField(property.FindPropertyRelative("speed"), "Walks At (m/s)"));
+            root.Add(new PropertyField(property.FindPropertyRelative("keeps"), "Changes After"));
+            return root;
+        }
+    }
+
+    /// <summary>When somebody runs up, without a foldout around it. From how far away only counts when it runs by itself at all.</summary>
+    [CustomPropertyDrawer(typeof(RunUp))]
+    class RunUpDrawer : PropertyDrawer
+    {
+        public override VisualElement CreatePropertyGUI(SerializedProperty property)
+        {
+            var root = new VisualElement();
+            var chance = property.FindPropertyRelative("chance");
+            var from = new PropertyField(property.FindPropertyRelative("from"), "Runs From (m)");
+            root.Add(new PropertyField(chance, "Runs Up (%)"));
+            root.Add(from);
+            root.Add(new PropertyField(property.FindPropertyRelative("speed"), "Runs At (m/s)"));
+            void Show(SerializedProperty now) => from.SetEnabled(now.floatValue > 0f);
+            Show(chance);
+            root.TrackPropertyValue(chance, Show);
             return root;
         }
     }

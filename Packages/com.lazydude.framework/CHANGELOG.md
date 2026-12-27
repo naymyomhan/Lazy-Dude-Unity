@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.12.0] - 2026-12-28
+
+- New: `RunUp`, whether somebody who goes up to its target walks there or runs: a chance, the distances between which it counts,
+  and a speed. It is decided once per way, so nobody changes back and forth; a move that answers to something always runs.
+  `ApproachTargetTask` has one, and an attack of the game can use it in the same way. How fast somebody comes then tells the
+  player what he wants.
+- The Moveset window says in the tooltip of a choice what the move does, and names the two speeds of a move: Walks At, Runs At.
+- Fixed: a `FloatRange` showed the name of its field even where the inspector around it gave it another label.
+
 ## [0.11.0] - 2026-12-28
 
 - New: `Moveset`, the way a character fights as one table: the moves it knows, and in which situation, at which distance and how

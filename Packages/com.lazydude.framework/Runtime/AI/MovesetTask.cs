@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using LazyDude.Tags;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 namespace LazyDude.AI
 {
@@ -99,6 +100,73 @@ namespace LazyDude.AI
     }
 
     /// <summary>
+    /// Whether somebody who goes up to its target walks there with care or runs. How fast it goes tells the player what it
+    /// wants: let whatever only waits and watches walk, and give this to what strikes at the end. It is decided once, where
+    /// the way begins; one that walks starts to run when the target gets too far away, one that runs goes on running.
+    /// <para>Call <see cref="Begin"/>, <see cref="Tick"/> and <see cref="End"/> instead of those of the <see cref="WalkPace"/>.</para>
+    /// </summary>
+    [Serializable] public class RunUp
+    {
+        /// <summary>Per cent of the times that it runs.</summary>
+        [Tooltip("Per cent of the times that it runs up instead of walking. 0: it only runs when it answers to something, such as a target that drinks.")]
+        [Range(0f, 100f)] public float chance;
+        /// <summary>From how far away.</summary>
+        [Tooltip("Metres between the two bodies. Nearer than the first number it walks, farther away than the second it always runs, in between the chance decides.")]
+        public FloatRange from = new FloatRange(2.5f, 6f);
+        /// <summary>Metres per second; both 0 for its usual speed.</summary>
+        [Tooltip("Metres per second, at random between the two. Both 0: its usual speed.")]
+        public FloatRange speed;
+
+        /// <summary>It never runs by itself.</summary>
+        public RunUp() { }
+        /// <summary>It runs so often, between these distances, at such a speed.</summary>
+        public RunUp(float chance, FloatRange from, FloatRange speed) => (this.chance, this.from, this.speed) = (chance, from, speed);
+
+        /// <summary>It runs on this way.</summary>
+        public bool IsRunning { get; private set; }
+
+        /// <summary>Whether it runs from so far away.</summary>
+        /// <param name="gap">Metres between the two bodies.</param>
+        /// <param name="luck">0 to 1; it runs when this is less than its chance.</param>
+        public bool RunsFrom(float gap, float luck) => chance > 0f && (gap > from.max || gap >= from.min && luck * 100f < chance);
+
+        /// <summary>The way begins: decides whether it walks or runs.</summary>
+        /// <param name="fighter">Who goes.</param>
+        /// <param name="pace">How fast it walks when it does not run.</param>
+        /// <param name="answers">It answers to something and has no time to lose: it runs whatever the numbers say, see <see cref="MovesetInstance.Reacts"/>.</param>
+        public void Begin(IFighter fighter, WalkPace pace, bool answers = false)
+        {
+            IsRunning = answers || RunsFrom(fighter.TargetGap, Random.value);
+            if (IsRunning) Run(fighter);
+            else pace.Begin(fighter);
+        }
+
+        /// <summary>Call it in every tick of the way.</summary>
+        public void Tick(IFighter fighter, WalkPace pace, float dt)
+        {
+            if (IsRunning) return;
+            if (chance > 0f && fighter.TargetGap > from.max) Run(fighter);
+            else pace.Tick(fighter, dt);
+        }
+
+        /// <summary>The way is over: back to its usual speed.</summary>
+        public void End(IFighter fighter) => (IsRunning, fighter.WalkSpeed) = (false, null);
+
+        void Run(IFighter fighter) => (IsRunning, fighter.WalkSpeed) = (true, speed.max > 0f ? speed.Random() : null);
+
+        /// <summary>In a few words, such as "runs 50 % of the times from 2.5 m on, always from 6 m on"; empty when it never runs by itself.</summary>
+        public string Describe()
+            => chance <= 0f ? "" : chance >= 100f ? $"runs from {from.min:0.##} m on" : $"runs {chance:0.#} % of the times from {from.min:0.##} m on, always from {from.max:0.##} m on";
+
+        /// <summary>Adds one sentence per setting that makes no sense.</summary>
+        public void Validate(List<string> problems)
+        {
+            if (!from.IsSound) problems.Add("Run Up, From: the first number must not be larger than the second.");
+            if (!speed.IsSound) problems.Add("Run Up, Speed: the first number must not be larger than the second.");
+        }
+    }
+
+    /// <summary>
     /// Goes around the target for a while, looks at it and keeps its distance, now faster, now slower. All distances are the
     /// room between the two bodies.
     /// </summary>
@@ -164,7 +232,7 @@ namespace LazyDude.AI
     }
 
     /// <summary>
-    /// Goes up to the target. It keeps looking at it and walks with care, or runs with its head down. Around a target with a
+    /// Goes up to the target. It keeps looking at it and walks with care, or runs, as its <see cref="RunUp"/> says. Around a target with a
     /// <see cref="CrowdRing"/> it comes from its own side.
     /// </summary>
     [Serializable] public class ApproachTargetTask : StateTask, IMoveTask
@@ -177,6 +245,9 @@ namespace LazyDude.AI
         public FloatRange seconds = new FloatRange(1f, 2f);
         /// <summary>How fast.</summary>
         public WalkPace pace = new WalkPace();
+        /// <summary>When it runs instead.</summary>
+        [Tooltip("When it runs instead of walking.")]
+        public RunUp runUp = new RunUp();
         /// <summary>Keeps looking at the target instead of where it goes.</summary>
         [Tooltip("Keeps looking at the target, as long as nothing is in the way. Off: it looks where it goes, for one that runs.")]
         public bool looksAtTarget = true;
@@ -193,7 +264,7 @@ namespace LazyDude.AI
             if (fighter == null || !fighter.Target) return TaskResult.Failed;
             if (fighter.TargetGap <= until) return TaskResult.Succeeded;
             left = seconds.max > 0f ? seconds.Random() : float.PositiveInfinity;
-            pace.Begin(fighter);
+            runUp.Begin(fighter, pace, Tree.Moves is { Reacts: true });
             Footwork.WalkUp(Owner, fighter, until);
             if (looksAtTarget) fighter.LookAt = fighter.Target.position;
             return TaskResult.Running;
@@ -204,7 +275,7 @@ namespace LazyDude.AI
         {
             if (!fighter.Target) return TaskResult.Failed;
             if (fighter.TargetGap <= until || (left -= dt) <= 0f) return TaskResult.Succeeded;
-            pace.Tick(fighter, dt);
+            runUp.Tick(fighter, pace, dt);
             bool isWay = Footwork.WalkUp(Owner, fighter, until);
             fighter.LookAt = looksAtTarget && Footwork.GoesStraight(fighter) ? fighter.Target.position : null;
             return isWay ? TaskResult.Running : TaskResult.Failed;
@@ -216,7 +287,7 @@ namespace LazyDude.AI
             if (fighter == null) return;
             fighter.Mover.Stop();
             fighter.LookAt = null;
-            pace.End(fighter);
+            runUp.End(fighter);
         }
 
         /// <inheritdoc/>
@@ -224,12 +295,13 @@ namespace LazyDude.AI
         bool IMoveTask.IsCommitted => false;
         string IMoveTask.WhyNot() => fighter != null && fighter.TargetGap <= until ? "is there already" : null;
         /// <inheritdoc/>
-        public override string Describe() => $"go up to {until:0.##} m";
+        public override string Describe() => $"go up to {until:0.##} m{(runUp.Describe() is { Length: > 0 } runs ? ", " + runs : "")}";
         /// <inheritdoc/>
         public override void Validate(List<string> problems)
         {
             if (!seconds.IsSound) problems.Add("Seconds: the first number must not be larger than the second.");
             pace.Validate(problems);
+            runUp.Validate(problems);
         }
     }
 

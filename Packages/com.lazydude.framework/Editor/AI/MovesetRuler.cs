@@ -142,7 +142,7 @@ namespace LazyDude.AI.EditorTools
                 float share = MovesetEdit.ShareOf(band, band.choices.IndexOf(choice));
                 var piece = EditorUi.Box("band__piece " + (chosen == null ? "move--lost" : MovesetText.ColourOf(chosen.Kind)), new Label { pickingMode = PickingMode.Ignore });
                 piece.style.flexGrow = choice.weight;
-                piece.tooltip = $"{choice.move}: {share:0.#} %\n{MovesetText.Distance(situation, index)}" + (chosen == null ? "\nThere is no such move." : "");
+                piece.tooltip = $"{choice.move}: {share:0.#} %\n{MovesetText.Distance(situation, index)}\n" + (chosen == null ? "There is no such move." : chosen.does?.Describe());
                 piece.EnableInClassList("band__piece--quiet", move != null && move.name != choice.move);
                 piece.RegisterCallback<GeometryChangedEvent>(e => Write(piece.Q<Label>(), choice.move, $"{share:0}", e.newRect.width));
                 box.Add(piece);
