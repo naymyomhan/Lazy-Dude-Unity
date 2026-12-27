@@ -31,11 +31,16 @@ namespace LazyDude.AI
         public StateTreeState Current => active.Count > 0 ? active[active.Count - 1] : null;
         /// <summary>It has been started and has not stopped.</summary>
         public bool IsRunning { get; private set; }
-        /// <summary>Seconds it has run.</summary>
+        /// <summary>Seconds it has run. It goes on where it was when the tree is started again, because cooldowns count by it.</summary>
         public float Time { get; private set; }
+        /// <summary>The moveset that a <see cref="MovesetTask"/> runs now; null for none.</summary>
+        public MovesetInstance Moves { get; internal set; }
+        internal MoveMemory MoveMemory { get; } = new MoveMemory();
         /// <summary>Where the object stood when the tree started.</summary>
         public Vector3 StartPosition { get; private set; }
 
+        /// <summary>It was stopped for good.</summary>
+        internal event Action Disposed;
         /// <summary>The innermost state changed: the one before, the one now and why.</summary>
         public event Action<StateTreeState, StateTreeState, string> Changed;
 
@@ -83,7 +88,7 @@ namespace LazyDude.AI
         public void Start()
         {
             if (IsRunning) return;
-            (IsRunning, Time, StartPosition) = (true, 0f, Owner.transform.position);
+            (IsRunning, StartPosition) = (true, Owner.transform.position);
             events.Clear();
             Go(ChooseFromTop(), 0, "start");
         }
@@ -102,12 +107,13 @@ namespace LazyDude.AI
         public void Dispose()
         {
             Stop();
+            Disposed?.Invoke();
             foreach (var copy in copies)
                 if (Application.isPlaying) UnityEngine.Object.Destroy(copy); else UnityEngine.Object.DestroyImmediate(copy);
             copies.Clear();
         }
 
-        /// <summary>Tells the tree that something happened. Transitions see it in the next tick.</summary>
+        /// <summary>Tells the tree that something happened. In the next tick the transitions see it, and when none of them takes it, the tasks do.</summary>
         public void SendEvent(GameplayTag tag) { if (IsRunning) events.Add(tag); }
 
         /// <summary>Advances the tree.</summary>
@@ -125,7 +131,7 @@ namespace LazyDude.AI
                     Go(path, 0, "start");
                 }
                 int heard = events.Count;
-                Interrupt(heard);
+                if (!Interrupt(heard)) Tell(heard);
                 events.RemoveRange(0, Mathf.Min(heard, events.Count));
                 if (!IsRunning) return;
                 Work(dt);
@@ -134,7 +140,8 @@ namespace LazyDude.AI
         }
 
         #region Transitions
-        void Interrupt(int heard)
+        // Whether a transition was followed.
+        bool Interrupt(int heard)
         {
             for (int i = active.Count - 1; i >= 0; i--)
                 foreach (var transition in active[i].transitions)
@@ -143,10 +150,18 @@ namespace LazyDude.AI
                     {
                         bool happened = false;
                         for (int e = 0; e < heard && !happened; e++) happened = events[e].Matches(transition.eventTag);
-                        if (happened && Follow(active[i], transition, transition.eventTag.ToString(), false)) return;
+                        if (happened && Follow(active[i], transition, transition.eventTag.ToString(), false)) return true;
                     }
-                    else if (transition.trigger == TransitionTrigger.WhileActive && Follow(active[i], transition, "condition", true)) return;
+                    else if (transition.trigger == TransitionTrigger.WhileActive && Follow(active[i], transition, "condition", true)) return true;
                 }
+            return false;
+        }
+
+        void Tell(int heard)
+        {
+            for (int e = 0; e < heard; e++)
+                foreach (var state in active)
+                    foreach (var task in state.tasks) if (task is { Result: TaskResult.Running }) task.OnEvent(events[e]);
         }
 
         void Work(float dt)

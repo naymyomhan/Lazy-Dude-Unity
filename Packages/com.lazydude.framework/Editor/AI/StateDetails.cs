@@ -41,6 +41,7 @@ namespace LazyDude.AI.EditorTools
             Add(enter);
 
             var does = EditorUi.Section("Do", new CardList(Of("tasks"), "Task", typeof(StateTask)));
+            if (state.tasks.OfType<MovesetTask>().FirstOrDefault() is { } fight) does.Add(EditorUi.Button("Open Moveset", "Shows what it chooses from. Without a moveset of its own, every character brings its own one.", () => MovesetWindow.Open(fight.moveset)));
             var completion = new PropertyField(Of("completion"), "Is Over After") { tooltip = "When the state is over: after the first task that ends, or after all of them." };
             does.Add(completion);
             does.Add(new PropertyField(Of("subtree")) { tooltip = "Another state tree that runs below this state." });

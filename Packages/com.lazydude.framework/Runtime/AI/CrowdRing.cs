@@ -179,6 +179,12 @@ namespace LazyDude.AI
             return NavMesh.Raycast(start.position, place, out var end, NavMesh.AllAreas) ? end.position : place;
         }
 
+        /// <summary>Where to go to be so far from a target: to its own place when several share a ring around it, otherwise straight to the target.</summary>
+        /// <param name="target">With or without a ring.</param>
+        /// <param name="distance">From middle to middle.</param>
+        public static Vector3 PlaceAround(Transform target, GameObject user, float distance)
+            => target.GetComponentInParent<CrowdRing>() is { Count: > 1 } ring && ring.Contains(user) ? ring.PlaceOf(user, distance) : target.position;
+
         #region Debugging
         string IDebugInfo.DebugTitle => "Crowd Ring";
         int IDebugInfo.DebugOrder => 26;

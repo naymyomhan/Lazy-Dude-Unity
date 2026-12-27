@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
+using LazyDude.Tags;
 using UnityEngine;
 
 namespace LazyDude.AI
@@ -56,6 +57,8 @@ namespace LazyDude.AI
         protected internal virtual TaskResult OnEnter() => TaskResult.Running;
         /// <summary>Called every tick until it ends.</summary>
         protected internal virtual TaskResult OnTick(float dt) => TaskResult.Running;
+        /// <summary>An event was sent to the tree while the state runs, and no transition took it.</summary>
+        protected internal virtual void OnEvent(GameplayTag tag) { }
         /// <summary>The state ends, also when it is cut short. Undo here what <see cref="OnEnter"/> started.</summary>
         protected internal virtual void OnExit() { }
     }

@@ -1,0 +1,430 @@
+using System.Collections.Generic;
+using LazyDude.Tags;
+using UnityEngine;
+
+namespace LazyDude.AI
+{
+    /// <summary>How a move came to its end.</summary>
+    public enum MoveEnd
+    {
+        /// <summary>It goes on.</summary>
+        None,
+        /// <summary>It has done what it should.</summary>
+        Done,
+        /// <summary>It could not.</summary>
+        Failed,
+        /// <summary>The target came into the personal space.</summary>
+        TargetCameClose,
+        /// <summary>The target went too far away for it.</summary>
+        TargetWentAway,
+        /// <summary>The character was hit, or something else kept it busy.</summary>
+        Interrupted,
+        /// <summary>An event asked for something else.</summary>
+        Event,
+        /// <summary>The state of the tree ended.</summary>
+        Stopped,
+    }
+
+    /// <summary>A move that could have been chosen, and what spoke against it.</summary>
+    public readonly struct MoveOption
+    {
+        /// <summary>Name of the move.</summary>
+        public readonly string move;
+        /// <summary>What it does, in one word.</summary>
+        public readonly MoveKind kind;
+        /// <summary>The weight that counted: less while it cools down, 0 when something spoke against it.</summary>
+        public readonly float weight;
+        /// <summary>What spoke against it; null when nothing did.</summary>
+        public readonly string whyNot;
+
+        internal MoveOption(string move, MoveKind kind, float weight, string whyNot) => (this.move, this.kind, this.weight, this.whyNot) = (move, kind, weight, whyNot);
+    }
+
+    /// <summary>One choice that was made: for the Moveset window and for tuning.</summary>
+    public class MoveDecision
+    {
+        /// <summary>Seconds the tree had run.</summary>
+        public float Time { get; internal set; }
+        /// <summary>How far away the target was.</summary>
+        public float Gap { get; internal set; }
+        /// <summary>Name of the situation that decided.</summary>
+        public string Situation { get; internal set; }
+        /// <summary>Which of its bands.</summary>
+        public int Band { get; internal set; }
+        /// <summary>The move that was chosen.</summary>
+        public string Move { get; internal set; }
+        /// <summary>What that one does, in one word.</summary>
+        public MoveKind Kind { get; internal set; }
+        /// <summary>Everything it chose from.</summary>
+        public IReadOnlyList<MoveOption> Options { get; internal set; }
+        /// <summary>How the move ended; <see cref="MoveEnd.None"/> while it goes on.</summary>
+        public MoveEnd End { get; internal set; }
+        /// <summary>Seconds it took.</summary>
+        public float Seconds { get; internal set; }
+
+        /// <summary>In a few words: how long the move took and why it ended, for example "1.2 s, the target came close"; "now" while it goes on.</summary>
+        public string Outcome => End switch
+        {
+            MoveEnd.None => "now",
+            MoveEnd.Done => $"{Seconds:0.0} s",
+            MoveEnd.Failed => $"{Seconds:0.0} s, could not go on",
+            MoveEnd.TargetCameClose => $"{Seconds:0.0} s, the target came close",
+            MoveEnd.TargetWentAway => $"{Seconds:0.0} s, the target went away",
+            MoveEnd.Interrupted => $"{Seconds:0.0} s, it was hit or kept busy",
+            MoveEnd.Event => $"{Seconds:0.0} s, it answered an event",
+            _ => $"{Seconds:0.0} s, the fight was over",
+        };
+
+        /// <summary>Per cent of the times that this one is chosen from these options.</summary>
+        public float Share
+        {
+            get
+            {
+                float total = 0f, own = 0f;
+                foreach (var option in Options) { total += option.weight; if (option.move == Move) own += option.weight; }
+                return total > 0f ? own / total * 100f : 0f;
+            }
+        }
+    }
+
+    /// <summary>When a character used its moves and answered to events. It outlives a state, and a change of the moveset.</summary>
+    class MoveMemory
+    {
+        readonly Dictionary<string, float> movesReadyAt = new Dictionary<string, float>(), situationsReadyAt = new Dictionary<string, float>();
+
+        public float CooldownLeft(string move, float now) => movesReadyAt.TryGetValue(move, out float at) ? Mathf.Max(0f, at - now) : 0f;
+        public void Use(Move move, float now) => movesReadyAt[move.name] = now + move.cooldown + Random.value * move.cooldownExtra;
+        public bool IsReady(Situation situation, float now) => !situationsReadyAt.TryGetValue(situation.name, out float at) || now >= at;
+        public void Use(Situation situation, float now) => situationsReadyAt[situation.name] = now + situation.cooldown;
+    }
+
+    /// <summary>
+    /// A <see cref="Moveset"/> that one character fights by. It chooses a move, lets it work until it is over or cut short, and
+    /// chooses the next one in the same frame. What the table says is read when it chooses, so a change counts from the next
+    /// move on, also while the game runs.
+    /// </summary>
+    public class MovesetInstance
+    {
+        // So far outside its personal space the target has to have been before stepping in counts, and so far behind the end of
+        // its stretch of distance before a move is given up: or a target at the limit would make it choose without end.
+        const float SpaceMargin = 0.3f, AwayMargin = 1f;
+        // Moves that end at once are not tried without end in one frame, and when nothing at all can be done it looks again after a moment.
+        const int Tries = 6;
+        const float LooksAgain = 0.15f;
+        const int Remembered = 8;
+
+        readonly StateTreeInstance tree;
+        readonly StateTreeState state;
+        readonly IFighter fighter;
+        readonly MoveMemory memory;
+        readonly List<Object> copies = new List<Object>();
+        readonly List<MoveOption> options = new List<MoveOption>();
+        readonly List<(Move move, float weight)> hat = new List<(Move, float)>();
+        readonly HashSet<string> barred = new HashSet<string>();
+        readonly List<MoveDecision> decisions = new List<MoveDecision>();
+
+        Moveset copy;
+        int builtFor;
+        Move current;
+        MoveDecision decision;
+        float endOfBand, begunAt, lookAgainAt;
+        bool spaceArmed, interrupted, accompanied;
+        int nextAfter = -1;   // of the situations that follow an attack; -1: none is left
+        Situation pending;
+        float pendingAt, pendingUntil;
+
+        /// <summary>The asset it fights by.</summary>
+        public Moveset Asset { get; private set; }
+        /// <summary>Its last choices, the newest at the end.</summary>
+        public IReadOnlyList<MoveDecision> Decisions => decisions;
+        /// <summary>Name of the move that runs now; null for none.</summary>
+        public string Current => current?.name;
+        /// <summary>What it does, in one word.</summary>
+        public MoveKind CurrentKind => current?.Kind ?? MoveKind.Other;
+        /// <summary>The move that runs now is past the point where it could be cut short: the blade swings.</summary>
+        public bool IsCommitted => current is { IsCommitted: true };
+        /// <summary>The choice that led to the move that runs now; null for none.</summary>
+        public MoveDecision Decision => current == null ? null : decision;
+        /// <summary>It answers to an event: with the move that runs now, or with the one that it chooses at this moment.</summary>
+        public bool Reacts { get; private set; }
+        /// <summary>How the last move ended.</summary>
+        public MoveEnd LastEnd { get; private set; }
+        /// <summary>Name of the last move that ended.</summary>
+        public string LastMove { get; private set; }
+
+        internal MovesetInstance(StateTreeInstance tree, StateTreeState state, IFighter fighter, MoveMemory memory)
+            => (this.tree, this.state, this.fighter, this.memory) = (tree, state, fighter, memory);
+
+        /// <summary>Seconds until a move is chosen as often as before.</summary>
+        public float CooldownLeft(string move) => memory.CooldownLeft(move, tree.Time);
+
+        /// <summary>The move that runs now is used from this moment on: its cooldown begins. An attack says so when it swings; everything else is used from its start.</summary>
+        public void Use() { if (current != null) memory.Use(current, tree.Time); }
+
+        #region Running
+        internal void Start(Moveset asset)
+        {
+            Asset = asset;
+            (current, decision, pending) = (null, null, null);
+            (nextAfter, Reacts, interrupted) = (-1, false, false);
+            lookAgainAt = 0f;
+        }
+
+        internal void Stop()
+        {
+            End(MoveEnd.Stopped);
+            (pending, Reacts, fighter.LookAt) = (null, false, null);
+        }
+
+        internal void Dispose()
+        {
+            foreach (var set in copies)
+                if (Application.isPlaying) Object.Destroy(set); else Object.DestroyImmediate(set);
+            copies.Clear();
+            copy = null;
+        }
+
+        /// <summary>Lets the move work, and goes on with the next one.</summary>
+        /// <param name="oneAttack">Waits for one of its attacks that can be done from here, does it, and is over.</param>
+        internal TaskResult Tick(float dt, Moveset asset, bool oneAttack)
+        {
+            Asset = asset;
+            if (!fighter.Target) return TaskResult.Failed;
+            barred.Clear();
+            if (current != null && WhyOver() is var why && why != MoveEnd.None) End(why);
+            if (pending != null) TryToReact();
+            if (current != null)
+            {
+                if (fighter.IsBusy && !current.IsCommitted) { interrupted = true; return TaskResult.Running; }
+                var result = current.does.OnTick(dt);
+                current.does.Result = result;
+                if (result == TaskResult.Running) { Accompany(dt); return TaskResult.Running; }
+                End(result == TaskResult.Succeeded ? MoveEnd.Done : MoveEnd.Failed);
+                if (oneAttack) return result;
+            }
+            if (fighter.IsBusy || tree.Time < lookAgainAt) return TaskResult.Running;
+            for (int i = 0; i < Tries && fighter.Target; i++)
+            {
+                if (!(oneAttack ? ChooseAttack() : ChooseNext())) break;
+                if (Begin()) return TaskResult.Running;
+            }
+            if (!fighter.Target) return TaskResult.Failed;
+            if (!oneAttack) lookAgainAt = tree.Time + LooksAgain;   // that one waits for a single thing, perhaps in a queue
+            fighter.LookAt = fighter.Target.position;
+            return TaskResult.Running;
+        }
+
+        // Something other than its own task ends the move.
+        MoveEnd WhyOver()
+        {
+            if (interrupted && !fighter.IsBusy) return MoveEnd.Interrupted;
+            if (current.IsCommitted || current.Kind == MoveKind.Attack || fighter.IsBusy) return MoveEnd.None;
+            float gap = fighter.TargetGap, space = copy.Space;
+            if (gap >= space + SpaceMargin) spaceArmed = true;
+            if (spaceArmed && gap < space) return MoveEnd.TargetCameClose;
+            return gap > Mathf.Max(endOfBand, (current.does as IMoveTask)?.LeadsTo ?? 0f) + AwayMargin ? MoveEnd.TargetWentAway : MoveEnd.None;
+        }
+
+        // False: it was over as soon as it began, and the next one is looked for at once.
+        bool Begin()
+        {
+            float gap = fighter.TargetGap;
+            (begunAt, interrupted, spaceArmed) = (tree.Time, false, gap >= copy.Space);
+            if (current.Kind != MoveKind.Attack) Use();
+            fighter.LookAt = null;
+            current.does.Result = TaskResult.Running;
+            var result = current.does.OnEnter();
+            current.does.Result = result;
+            if (result == TaskResult.Running)
+            {
+                foreach (var task in current.beside) if (task != null) task.Result = task.OnEnter();
+                accompanied = true;
+                return true;
+            }
+            barred.Add(current.name);
+            End(result == TaskResult.Succeeded ? MoveEnd.Done : MoveEnd.Failed);
+            return false;
+        }
+
+        void Accompany(float dt)
+        {
+            foreach (var task in current.beside) if (task is { Result: TaskResult.Running }) task.Result = task.OnTick(dt);
+        }
+
+        void End(MoveEnd why)
+        {
+            if (current == null) return;
+            var over = current;
+            // An attack that never swung is none, and nothing follows it. What follows is off as soon as something comes in between.
+            if (over.Kind == MoveKind.Attack) nextAfter = over.IsCommitted || why == MoveEnd.Done ? 0 : -1;
+            else if (why is not (MoveEnd.Done or MoveEnd.Failed or MoveEnd.TargetWentAway)) nextAfter = -1;
+            if (accompanied) foreach (var task in over.beside) task?.OnExit();
+            accompanied = false;
+            over.does.OnExit();
+            current = null;
+            (decision.End, decision.Seconds) = (why, tree.Time - begunAt);
+            (LastEnd, LastMove, Reacts) = (why, over.name, false);
+        }
+        #endregion
+
+        #region Choosing
+        // The parts keep their state in fields, so every character needs its own copy of the assets, and a new one when they change.
+        void TakeOver()
+        {
+            if (copy && builtFor == Asset.Stamp) return;
+            Dispose();
+            builtFor = Asset.Stamp;
+            copy = Copy(Asset, 0);
+            foreach (var move in copy.AllMoves)
+            {
+                move.does?.Bind(tree, state);
+                foreach (var task in move.beside) task?.Bind(tree, state);
+            }
+            foreach (var situation in copy.AllSituations) foreach (var condition in situation.conditions) condition?.Bind(tree, state);
+        }
+
+        Moveset Copy(Moveset asset, int depth)
+        {
+            var own = Object.Instantiate(asset);
+            copies.Add(own);
+            if (own.basedOn) own.basedOn = depth > 16 ? null : Copy(asset.basedOn, depth + 1);
+            return own;
+        }
+
+        bool ChooseNext()
+        {
+            TakeOver();
+            float gap = fighter.TargetGap;
+            for (; nextAfter >= 0 && nextAfter < copy.AllSituations.Count;)
+            {
+                var situation = copy.AllSituations[nextAfter++];
+                if (situation.when != SituationTrigger.AfterAttack || !memory.IsReady(situation, tree.Time) || !Holds(situation, gap) || !Luck(situation.chance) || !Draw(situation, gap)) continue;
+                memory.Use(situation, tree.Time);
+                return true;
+            }
+            nextAfter = -1;
+            foreach (var situation in copy.AllSituations)
+                if (situation.when == SituationTrigger.NextMove && Holds(situation, gap) && Draw(situation, gap)) return true;
+            return false;
+        }
+
+        // From a place where it cannot walk to the target, the distances of the table say nothing: every attack counts with its
+        // largest weight, and one that cools down is waited for.
+        bool ChooseAttack()
+        {
+            TakeOver();
+            options.Clear();
+            hat.Clear();
+            foreach (var move in copy.AllMoves)
+            {
+                if (move.Kind != MoveKind.Attack) continue;
+                float weight = 0f;
+                foreach (var situation in copy.AllSituations)
+                    if (situation.when == SituationTrigger.NextMove)
+                        foreach (var band in situation.bands)
+                            foreach (var choice in band.choices) if (choice.move == move.name) weight = Mathf.Max(weight, choice.weight);
+                Consider(move, weight, 0f);
+            }
+            return Pick("One attack", 0, float.PositiveInfinity, fighter.TargetGap);
+        }
+
+        bool Holds(Situation situation, float gap)
+        {
+            if (situation.BandAt(gap) < 0 || (situation.sides & SideOfTarget) == 0) return false;
+            foreach (var condition in situation.conditions) if (condition != null && !condition.Holds) return false;
+            return true;
+        }
+
+        /// <summary>Where the target is, seen from the character.</summary>
+        public TargetSides SideOfTarget
+        {
+            get
+            {
+                var body = tree.Owner.transform;
+                if (!fighter.Target) return TargetSides.Front;
+                float angle = Mathf.DeltaAngle(body.eulerAngles.y, LazyMath.Yaw(fighter.Target.position - body.position));
+                return Mathf.Abs(angle) <= 45f ? TargetSides.Front : Mathf.Abs(angle) > 135f ? TargetSides.Behind : angle > 0f ? TargetSides.Right : TargetSides.Left;
+            }
+        }
+
+        bool Draw(Situation situation, float gap)
+        {
+            int band = situation.BandAt(gap);
+            if (band < 0) return false;
+            options.Clear();
+            hat.Clear();
+            foreach (var choice in situation.bands[band].choices) if (copy.FindMove(choice.move) is { does: { } } move) Consider(move, choice.weight, move.whileCooling);
+            return Pick(situation.name, band, situation.EndOf(band), gap);
+        }
+
+        void Consider(Move move, float weight, float whileCooling)
+        {
+            if (weight <= 0f) return;
+            if (memory.CooldownLeft(move.name, tree.Time) > 0f) weight *= whileCooling * 0.01f;
+            string whyNot = weight <= 0f ? "cools down" : barred.Contains(move.name) ? "was over at once" : (move.does as IMoveTask)?.WhyNot();
+            options.Add(new MoveOption(move.name, move.Kind, whyNot == null ? weight : 0f, whyNot));
+            if (whyNot == null) hat.Add((move, weight));
+        }
+
+        bool Pick(string situation, int band, float end, float gap)
+        {
+            if (hat.Count == 0) return false;
+            float total = 0f;
+            foreach (var (_, weight) in hat) total += weight;
+            float roll = Random.value * total;
+            var chosen = hat[hat.Count - 1].move;
+            foreach (var (move, weight) in hat) if ((roll -= weight) < 0f) { chosen = move; break; }
+            (current, endOfBand) = (chosen, end);
+            decision = new MoveDecision { Time = tree.Time, Gap = gap, Situation = situation, Band = band, Move = chosen.name, Kind = chosen.Kind, Options = options.ToArray() };
+            if (decisions.Count == Remembered) decisions.RemoveAt(0);
+            decisions.Add(decision);
+            return true;
+        }
+
+        static bool Luck(float chance) => chance > 0f && Random.value * 100f <= chance;
+        #endregion
+
+        #region Reacting
+        /// <summary>Something happened. The first situation that waits for it and holds now decides whether it answers.</summary>
+        internal void Hear(GameplayTag tag)
+        {
+            if (current != null)
+            {
+                current.does.OnEvent(tag);
+                foreach (var task in current.beside) if (task is { Result: TaskResult.Running }) task.OnEvent(tag);
+            }
+            if (!fighter.Target || fighter.IsBusy || current is { IsCommitted: true }) return;
+            TakeOver();
+            float gap = fighter.TargetGap;
+            foreach (var situation in copy.AllSituations)
+            {
+                if (situation.when != SituationTrigger.Event || !tag.Matches(situation.eventTag) || !memory.IsReady(situation, tree.Time) || !Holds(situation, gap)) continue;
+                if (!Luck(situation.chance)) return;
+                memory.Use(situation, tree.Time);
+                (pending, pendingAt) = (situation, tree.Time + situation.delay);
+                pendingUntil = pendingAt + situation.triesFor;
+                return;
+            }
+        }
+
+        void TryToReact()
+        {
+            if (tree.Time < pendingAt) return;
+            bool free = !fighter.IsBusy && !(current is { IsCommitted: true });
+            var (running, choice, end) = (current, decision, endOfBand);
+            Reacts = true;
+            if (free && Holds(pending, fighter.TargetGap) && Draw(pending, fighter.TargetGap))
+            {
+                var (next, why, nextEnd) = (current, decision, endOfBand);
+                (current, decision, endOfBand) = (running, choice, end);
+                End(MoveEnd.Event);
+                (current, decision, endOfBand, Reacts, pending) = (next, why, nextEnd, true, null);
+                Begin();
+                return;
+            }
+            Reacts = false;
+            if (tree.Time >= pendingUntil) pending = null;
+        }
+        #endregion
+    }
+}

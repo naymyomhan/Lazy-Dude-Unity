@@ -131,3 +131,75 @@
 .transition__target { flex-grow: 1; flex-shrink: 1; -unity-text-align: middle-left; margin-left: 0; }
 .tool__side .unity-base-field__label { min-width: 90px; width: 90px; }
 .tool__side .unity-base-field__input { flex-shrink: 1; }
+
+/* A range in one line */
+.range { flex-direction: row; align-items: center; }
+.range__number { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin-left: 0; margin-right: 0; max-width: 90px; }
+.range__word { opacity: 0.7; margin: 0 5px; flex-shrink: 0; }
+
+/* Moveset */
+.moveset__head { padding: 6px 6px 0 6px; }
+.moveset__moves { min-width: 180px; }
+.moveset__moves > .unity-base-field > .unity-base-field__label, .moveset__moves .tool__toolbar .unity-base-field__label { min-width: 62px; }
+.moveset__move { flex-direction: row; align-items: center; height: 23px; padding: 0 6px 0 5px; border-left-width: 3px; border-left-color: rgba(0, 0, 0, 0); }
+.moveset__move > Label { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+.moveset__move:hover, .moveset__link:hover { background-color: rgba(128, 128, 128, 0.18); }
+.moveset__move--inherited > Label { opacity: 0.6; -unity-font-style: italic; }
+.moveset__move--selected { background-color: rgba(94, 150, 206, 0.3); }
+.moveset__move--now { border-left-color: rgb(110, 200, 120); }
+.moveset__dot { width: 10px; height: 10px; border-radius: 5px; margin: 0 6px 0 2px; flex-shrink: 0; }
+.moveset__share { min-width: 38px; margin-left: auto; -unity-text-align: middle-right; opacity: 0.75; flex-shrink: 0; }
+.moveset__link { height: 21px; border-radius: 3px; }
+.moveset__line { flex-direction: row; align-items: center; min-height: 21px; }
+.moveset__line > .range__number { max-width: 52px; }
+.moveset__choice { flex-grow: 1; flex-shrink: 1; flex-basis: 0; -unity-text-align: middle-left; margin-left: 0; overflow: hidden; text-overflow: ellipsis; }
+.moveset__distance { margin-bottom: 4px; -unity-font-style: bold; }
+.moveset__live { flex-shrink: 0; min-height: 134px; margin-top: 6px; padding: 5px 7px; border-radius: 4px; background-color: rgba(0, 0, 0, 0.18); }
+.moveset__chosen { -unity-font-style: bold; flex-shrink: 0; }
+.moveset__why { opacity: 0.75; margin-left: 6px; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.section--selected { border-color: rgb(94, 150, 206); }
+
+.move--attack { background-color: rgb(226, 134, 74); }
+.move--approach { background-color: rgb(98, 156, 216); }
+.move--circle { background-color: rgb(106, 178, 122); }
+.move--retreat { background-color: rgb(166, 138, 218); }
+.move--other { background-color: rgb(214, 190, 92); }
+.move--lost { background-color: rgb(150, 60, 60); }
+
+.ruler { flex-grow: 1; border-width: 1px; border-color: rgba(0, 0, 0, 0.3); border-radius: 3px; background-color: rgba(0, 0, 0, 0.12); margin-bottom: 6px; }
+.ruler__head { flex-direction: row; height: 22px; flex-shrink: 0; border-bottom-width: 1px; border-bottom-color: rgba(0, 0, 0, 0.3); }
+.ruler__corner { width: 150px; flex-shrink: 0; }
+.ruler__axis { flex-grow: 1; margin-right: 16px; }
+.ruler__tick { position: absolute; bottom: 1px; font-size: 11px; opacity: 0.7; padding: 0 0 0 3px; margin: 0; height: 17px; border-left-width: 1px; border-left-color: rgba(128, 128, 128, 0.7); }
+.ruler__body { padding-bottom: 14px; margin-bottom: 26px; }
+.ruler__lanes { flex-grow: 1; }
+.ruler__group { font-size: 11px; opacity: 0.6; margin: 8px 0 2px 6px; }
+.ruler__lane { flex-direction: row; min-height: 34px; padding: 2px 0; border-left-width: 3px; border-left-color: rgba(0, 0, 0, 0); }
+.ruler__lane--selected { background-color: rgba(94, 150, 206, 0.18); border-left-color: rgb(94, 150, 206); }
+.ruler__lane--inherited .ruler__name { opacity: 0.6; -unity-font-style: italic; }
+.ruler__lane--inherited .band { opacity: 0.55; }
+.ruler__name { width: 147px; flex-shrink: 0; padding: 0 6px 0 4px; justify-content: center; }
+.ruler__name > Label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; }
+.ruler__when { font-size: 10px; opacity: 0.65; }
+.ruler__track { flex-grow: 1; margin-right: 16px; }
+.ruler__marks { position: absolute; left: 150px; right: 16px; top: 0; bottom: 0; }
+.ruler__space { position: absolute; top: 0; bottom: 0; width: 1px; background-color: rgba(230, 230, 230, 0.5); }
+.lazy-light .ruler__space { background-color: rgba(30, 30, 30, 0.5); }
+.ruler__space > Label { position: absolute; left: 1px; bottom: -4px; font-size: 10px; opacity: 0.6; white-space: nowrap; }
+.ruler__target { position: absolute; top: 0; bottom: 0; width: 2px; background-color: rgb(240, 240, 240); }
+.lazy-light .ruler__target { background-color: rgb(20, 20, 20); }
+.ruler__target > Label { position: absolute; left: 2px; bottom: -22px; -unity-font-style: bold; font-size: 11px; white-space: nowrap; }
+.ruler__edge { position: absolute; top: 0; bottom: 0; width: 9px; margin-left: -5px; border-radius: 2px; cursor: resize-horizontal; }
+.ruler__edge:hover, .ruler__edge:active { background-color: rgba(255, 255, 255, 0.65); }
+.ruler__note { position: absolute; padding: 2px 6px; border-radius: 3px; background-color: rgb(20, 24, 32); color: rgb(235, 235, 235); }
+.band { position: absolute; top: 0; bottom: 0; flex-direction: row; overflow: hidden; border-width: 2px; border-color: rgba(0, 0, 0, 0); border-radius: 4px; }
+.band--selected { border-color: rgb(94, 150, 206); }
+.band--lit { border-color: rgb(250, 250, 250); }
+.lazy-light .band--lit { border-color: rgb(20, 20, 20); }
+.band--endless { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.band__piece { flex-basis: 0; flex-shrink: 1; min-width: 2px; justify-content: center; overflow: hidden; }
+.band__piece > Label { color: rgb(20, 22, 28); font-size: 11px; -unity-text-align: middle-center; padding: 0; margin: 0; overflow: hidden; white-space: nowrap; }
+.band__piece--quiet { opacity: 0.4; }
+.band__border { width: 7px; margin: 0 -3px; flex-shrink: 0; cursor: resize-horizontal; }
+.band__border:hover, .band__border:active { background-color: rgba(255, 255, 255, 0.75); }
+.band__nothing { color: rgb(220, 145, 60); margin-left: 6px; -unity-text-align: middle-left; }

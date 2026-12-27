@@ -1,0 +1,745 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using LazyDude.AI;
+using LazyDude.Tags;
+using NUnit.Framework;
+using Unity.Scripting.LifecycleManagement;
+using UnityEngine;
+using UnityEngine.AI;
+using Object = UnityEngine.Object;
+
+namespace LazyDude.Tests
+{
+    /// <summary>Movesets: M1 to M24 of the test table.</summary>
+    [NoAutoStaticsCleanup]
+    public class MovesetTests
+    {
+        class Fighter : MonoBehaviour, IFighter, IPathMover
+        {
+            public Transform target;
+            public Moveset moveset;
+            public float? gap;   // null: measured
+            public float speed = 2f;
+            public Vector3 lastStep;
+            public Transform Target => target;
+            public Moveset Moveset => moveset;
+            public float TargetGap => !target ? float.PositiveInfinity : gap ?? Mathf.Max(0f, LazyMath.Flat(target.position - transform.position).magnitude - 0.8f);
+            public bool IsBusy { get; set; }
+            public float? WalkSpeed { get; set; }
+            public PathFollower Mover { get; private set; }
+            public Vector3? LookAt { get; set; }
+            public Vector3 Feet => transform.position;
+            public float Radius => 0.4f;
+            public float Height => 1.8f;
+            public void Walk(Vector3 direction) => transform.position += lastStep = direction * ((WalkSpeed ?? speed) / 60f);
+            public void Prepare() => Mover = new PathFollower(this);
+        }
+
+        // A move whose result, objections and point of no return the test decides.
+        [Serializable] class Act : StateTask, IMoveTask
+        {
+            public string label;
+            public MoveKind kind;
+            public int number;
+            protected override TaskResult OnEnter() { Log.Add("+" + label); Numbers[label] = number; return Results.TryGetValue(label + "!", out var result) ? result : TaskResult.Running; }
+            protected override TaskResult OnTick(float dt) => Results.TryGetValue(label, out var result) ? result : TaskResult.Running;
+            protected override void OnEvent(GameplayTag tag) => Log.Add(label + " hears " + tag.ShortName);
+            protected override void OnExit() => Log.Add("-" + label);
+            public MoveKind Kind => kind;
+            public bool IsCommitted => Committed.Contains(label);
+            public string WhyNot() => Objections.TryGetValue(label, out string why) ? why : null;
+        }
+
+        [Serializable] class Flag : StateCondition
+        {
+            public string flag;
+            protected override bool Test() => Flags.Contains(flag);
+        }
+
+        static readonly List<string> Log = new List<string>();
+        static readonly Dictionary<string, TaskResult> Results = new Dictionary<string, TaskResult>();
+        static readonly Dictionary<string, string> Objections = new Dictionary<string, string>();
+        static readonly Dictionary<string, int> Numbers = new Dictionary<string, int>();
+        static readonly HashSet<string> Committed = new HashSet<string>(), Flags = new HashSet<string>();
+        static readonly GameplayTag Drinks = new GameplayTag("Event.Drinks"), Swings = new GameplayTag("Event.Swings");
+        static readonly Vector3 Origin = new Vector3(9000f, 0f, 9000f);
+        const float Frame = 1f / 60f;
+
+        readonly List<Object> made = new List<Object>();
+        Moveset set;
+        Fighter fighter;
+        StateTreeInstance run;
+        NavMeshDataInstance navMesh;
+
+        [SetUp] public void SetUp()
+        {
+            Log.Clear(); Results.Clear(); Objections.Clear(); Numbers.Clear(); Committed.Clear(); Flags.Clear();
+            UnityEngine.Random.InitState(7);
+            set = NewSet();
+            fighter = Make("fighter", Vector3.zero).AddComponent<Fighter>();
+            fighter.target = Make("target", Vector3.forward * 5f).transform;
+            fighter.moveset = set;
+            fighter.gap = 3f;
+            fighter.Prepare();
+        }
+
+        [TearDown] public void TearDown()
+        {
+            run?.Dispose();
+            run = null;
+            navMesh.Remove();
+            foreach (var thing in made) if (thing) Object.DestroyImmediate(thing);
+            made.Clear();
+        }
+
+        GameObject Make(string name, Vector3 at)
+        {
+            var thing = new GameObject(name);
+            thing.transform.position = Origin + at;
+            made.Add(thing);
+            return thing;
+        }
+
+        Moveset NewSet(Moveset basedOn = null)
+        {
+            var asset = ScriptableObject.CreateInstance<Moveset>();
+            asset.basedOn = basedOn;
+            made.Add(asset);
+            return asset;
+        }
+
+        static Move Add(Moveset to, string name, MoveKind kind = MoveKind.Circle, float cooldown = 0f, float whileCooling = 0f, int number = 0)
+        {
+            var move = new Move { name = name, cooldown = cooldown, whileCooling = whileCooling, does = new Act { label = name, kind = kind, number = number } };
+            to.moves.Add(move);
+            to.Changed();
+            return move;
+        }
+
+        static MoveBand Band(float until, params (string move, float weight)[] choices)
+            => new MoveBand { until = until, choices = choices.Select(c => new MoveChoice { move = c.move, weight = c.weight }).ToList() };
+
+        static Situation When(Moveset to, string name, params MoveBand[] bands)
+        {
+            var situation = new Situation { name = name, bands = bands.ToList(), endless = true };
+            to.situations.Add(situation);
+            to.Changed();
+            return situation;
+        }
+
+        void Begin(bool oneAttack = false)
+        {
+            var tree = ScriptableObject.CreateInstance<StateTree>();
+            tree.Add("Fight").tasks.Add(new MovesetTask { oneAttack = oneAttack });
+            run = new StateTreeInstance(tree, fighter.gameObject);
+            Object.DestroyImmediate(tree);
+            run.Start();
+        }
+
+        void Step() { run.Tick(Frame); fighter.Mover.Tick(); }
+        void Play(float seconds) { for (float t = 0f; t < seconds - 0.001f; t += Frame) Step(); }
+        string Now => run.Moves?.Current;
+        static string Heard { get { string log = string.Join(" ", Log); Log.Clear(); return log; } }
+
+        [Test] public void ChoosesByDistance([Values(0f, 1.49f, 1.5f, 3.99f, 4f, 50f)] float gap)   // M1
+        {
+            foreach (string move in new[] { "Near", "Middle", "Far" }) Add(set, move);
+            When(set, "Usual", Band(1.5f, ("Near", 1f)), Band(4f, ("Middle", 1f)), Band(8f, ("Far", 1f)));
+            fighter.gap = gap;
+            Begin();
+            run.Tick(Frame);
+            Assert.That(Now, Is.EqualTo(gap < 1.5f ? "Near" : gap < 4f ? "Middle" : "Far"));
+        }
+
+        [Test] public void FollowsTheWeights()   // M2
+        {
+            Add(set, "Often"); Add(set, "Seldom"); Add(set, "Never"); Add(set, "Cannot");
+            When(set, "Usual", Band(1f, ("Often", 60f), ("Seldom", 20f), ("Never", 0f), ("Cannot", 500f)));
+            Objections["Cannot"] = "too far";
+            Results["Often"] = Results["Seldom"] = TaskResult.Succeeded;
+            Begin();
+            for (int i = 0; i < 4000; i++) run.Tick(Frame);
+            int often = Log.Count(l => l == "+Often"), seldom = Log.Count(l => l == "+Seldom");
+            Assert.That(often + seldom, Is.GreaterThan(3000), "the next one begins without a pause");
+            Assert.That(often / (float)(often + seldom), Is.EqualTo(0.75f).Within(0.03f));
+            Assert.That(Log, Has.None.EqualTo("+Never").And.None.EqualTo("+Cannot"));
+            var last = run.Moves.Decisions[^1];
+            Assert.That(last.Options.Single(o => o.move == "Cannot").whyNot, Is.EqualTo("too far"));
+            Assert.That(last.Share, Is.EqualTo(75f).Or.EqualTo(25f));
+        }
+
+        [Test] public void TheFirstSituationThatHoldsDecides()   // M3
+        {
+            Add(set, "Turn"); Add(set, "Rage"); Add(set, "Walk");
+            var behind = When(set, "Behind", Band(1f, ("Turn", 1f)));
+            behind.sides = TargetSides.Behind;
+            When(set, "Angry", Band(1f, ("Rage", 1f))).conditions.Add(new Flag { flag = "angry" });
+            When(set, "Usual", Band(1f, ("Walk", 1f)));
+            Begin();
+            run.Tick(Frame);
+            Assert.That(Now, Is.EqualTo("Walk"));
+            Assert.That(run.Moves.SideOfTarget, Is.EqualTo(TargetSides.Front));
+
+            Flags.Add("angry");
+            Results["Walk"] = TaskResult.Succeeded;
+            run.Tick(Frame);
+            Assert.That(Now, Is.EqualTo("Rage"));
+            fighter.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            Results["Rage"] = TaskResult.Succeeded;
+            run.Tick(Frame);
+            Assert.That(Now, Is.EqualTo("Turn"));
+            Assert.That(run.Moves.Decision.Situation, Is.EqualTo("Behind"));
+            fighter.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            Assert.That(run.Moves.SideOfTarget, Is.EqualTo(TargetSides.Left));
+        }
+
+        [Test] public void ASituationThatHasNothingToDoIsPassed()   // M4
+        {
+            Add(set, "Strike", MoveKind.Attack); Add(set, "Walk");
+            var close = When(set, "Close", Band(2f, ("Strike", 1f)));
+            close.endless = false;
+            When(set, "Usual", Band(1f, ("Walk", 1f)));
+            fighter.gap = 1f;
+            Objections["Strike"] = "no stamina";
+            Begin();
+            run.Tick(Frame);
+            Assert.That(Now, Is.EqualTo("Walk"));
+        }
+
+        [Test] public void AMoveCoolsDown([Values(0f, 20f)] float share)   // M5
+        {
+            Add(set, "Slash", MoveKind.Attack, cooldown: 4f, whileCooling: share); Add(set, "Walk");
+            When(set, "Usual", Band(1f, ("Slash", 100f), ("Walk", 20f)));
+            Results["Slash"] = Results["Walk"] = TaskResult.Succeeded;
+            Objections["Walk"] = "first the slash";
+            Begin();
+            run.Tick(Frame);
+            Assert.That(Heard, Does.StartWith("+Slash"));
+            Assert.That(run.Moves.CooldownLeft("Slash"), Is.EqualTo(0f), "an attack is used when it strikes, and this one never did");
+            Results.Remove("Slash");
+            run.Tick(Frame);
+            run.Moves.Use();
+            Objections.Clear();
+            Assert.That(run.Moves.CooldownLeft("Slash"), Is.EqualTo(4f).Within(0.001f));
+            Results["Slash"] = TaskResult.Succeeded;
+            Play(3.9f);
+            int slashes = Log.Count(l => l == "+Slash"), walks = Log.Count(l => l == "+Walk");
+            if (share == 0f) Assert.That(slashes, Is.EqualTo(0));
+            else Assert.That(slashes / (float)(slashes + walks), Is.EqualTo(0.5f).Within(0.12f));
+            Play(0.2f);
+            Log.Clear();
+            Play(4f);
+            slashes = Log.Count(l => l == "+Slash");
+            Assert.That(slashes / (float)(slashes + Log.Count(l => l == "+Walk")), Is.EqualTo(100f / 120f).Within(0.09f), "as often as before");
+        }
+
+        [Test] public void WalkingIsOverWhenTheTargetComesClose()   // M6
+        {
+            Add(set, "Walk"); Add(set, "Strike", MoveKind.Attack);
+            When(set, "Usual", Band(1.5f, ("Strike", 1f)), Band(4f, ("Walk", 1f)));
+            Begin();
+            Play(0.5f);
+            Assert.That(Now, Is.EqualTo("Walk"));
+            fighter.gap = 1.4f;
+            run.Tick(Frame);
+            Assert.That(Now, Is.EqualTo("Strike"), "in the same frame");
+            Assert.That(run.Moves.LastEnd, Is.EqualTo(MoveEnd.TargetCameClose));
+            Assert.That(run.Moves.Decisions[0].End, Is.EqualTo(MoveEnd.TargetCameClose));
+        }
+
+        [Test] public void ATargetAtTheLimitDoesNotMakeItRestless()   // M7
+        {
+            Add(set, "Walk"); Add(set, "Far");
+            When(set, "Usual", Band(4f, ("Walk", 1f)), Band(8f, ("Far", 1f)));
+            Begin();
+            for (int i = 0; i < 600; i++) { fighter.gap = i % 2 == 0 ? 1.45f : 1.55f; run.Tick(Frame); }
+            Assert.That(run.Moves.Decisions.Count, Is.LessThanOrEqualTo(2));
+            int before = Log.Count;
+            for (int i = 0; i < 600; i++) { fighter.gap = i % 2 == 0 ? 3.9f : 4.4f; run.Tick(Frame); }
+            Assert.That(Log.Count, Is.EqualTo(before));
+            fighter.gap = 5.1f;
+            run.Tick(Frame);
+            Assert.That(Now, Is.EqualTo("Far"));
+            Assert.That(run.Moves.LastEnd, Is.EqualTo(MoveEnd.TargetWentAway));
+        }
+
+        [Test] public void AnAttackIsNotCutShort()   // M8
+        {
+            Add(set, "Strike", MoveKind.Attack); Add(set, "Shout", MoveKind.Other); Add(set, "Walk");
+            When(set, "Usual", Band(1f, ("Walk", 1f)), Band(9f, ("Strike", 1f)));
+            Begin();
+            run.Tick(Frame);
+            foreach (float gap in new[] { 0.5f, 20f, 3f }) { fighter.gap = gap; Play(0.2f); Assert.That(Now, Is.EqualTo("Strike")); }
+            set.situations[0].bands[1].choices[0].move = "Shout";
+            set.Changed();
+            Results["Strike"] = TaskResult.Succeeded;
+            run.Tick(Frame);
+            Assert.That(Now, Is.EqualTo("Shout"));
+            Committed.Add("Shout");
+            fighter.gap = 0.5f;
+            Play(0.2f);
+            Assert.That(Now, Is.EqualTo("Shout"), "nor is anything else that is past its point");
+            Committed.Clear();
+            run.Tick(Frame);
+            Assert.That(Now, Is.EqualTo("Walk"));
+        }
+
+        [Test] public void AfterAnAttack()   // M9
+        {
+            Add(set, "Strike", MoveKind.Attack); Add(set, "Back", MoveKind.Retreat); Add(set, "Walk");
+            var after = When(set, "Makes room", Band(4f, ("Back", 1f)));
+            after.when = SituationTrigger.AfterAttack;
+            When(set, "Usual", Band(1f, ("Strike", 1f)));
+            Results["Strike"] = Results["Back"] = TaskResult.Succeeded;
+            Begin();
+            Play(1f);
+            string log = Heard;
+            Assert.That(log, Does.StartWith("+Strike -Strike +Back -Back +Strike -Strike +Back"));
+            after.chance = 25f;
+            set.Changed();
+            Play(20f);
+            float share = Log.Count(l => l == "+Back") / (float)Log.Count(l => l == "+Strike");
+            Assert.That(share, Is.EqualTo(0.25f).Within(0.05f));
+            // One that was hit before its blade swung made no attack.
+            Results.Clear();
+            after.chance = 100f;
+            set.Changed();
+            Play(0.1f);
+            while (Now != "Strike") { Results["Back"] = TaskResult.Succeeded; run.Tick(Frame); }
+            fighter.IsBusy = true;
+            Play(0.1f);
+            fighter.IsBusy = false;
+            Log.Clear();
+            run.Tick(Frame);
+            Assert.That(Heard, Is.EqualTo("-Strike +Strike"));
+            Assert.That(run.Moves.LastEnd, Is.EqualTo(MoveEnd.Interrupted));
+        }
+
+        [Test] public void OneAfterTheOtherAfterAnAttack()   // M21
+        {
+            Add(set, "Strike", MoveKind.Attack); Add(set, "Hop", MoveKind.Retreat); Add(set, "Back", MoveKind.Retreat); Add(set, "Walk");
+            Situation After(string name, string move) { var after = When(set, name, Band(4f, (move, 1f))); after.when = SituationTrigger.AfterAttack; return after; }
+            var hops = After("Hops away", "Hop");
+            After("Makes room", "Back");
+            When(set, "Usual", Band(1f, ("Strike", 1f)));
+            Results["Strike"] = Results["Hop"] = Results["Back"] = TaskResult.Succeeded;
+            Begin();
+            Play(1f);
+            Assert.That(Heard, Does.StartWith("+Strike -Strike +Hop -Hop +Back -Back +Strike -Strike +Hop"));
+            // One that has to wait, that cannot be done or that is out of luck is left out, and the next one follows.
+            hops.cooldown = 60f;
+            set.Changed();
+            Play(1f);
+            Log.Clear();
+            Play(1f);
+            Assert.That(Log, Has.No.Member("+Hop"));
+            Assert.That(Log, Has.Member("+Back"));
+            // The target comes close: what was still to follow is off.
+            hops.cooldown = 0f;
+            (set.ownSpace, set.personalSpace) = (true, 1.5f);
+            set.Changed();
+            Results.Remove("Hop");
+            while (Now != "Hop") Play(Frame);
+            Log.Clear();
+            fighter.gap = 1f;
+            Play(Frame * 2f);
+            Assert.That(Heard, Does.StartWith("-Hop +Strike"));
+        }
+
+        [Test] public void DoesSomethingAtTheSameTime()   // M22
+        {
+            var walk = Add(set, "Walk");
+            walk.beside.Add(new Act { label = "Guard" });
+            walk.beside.Add(new Act { label = "Shout" });
+            Add(set, "Strike", MoveKind.Attack);
+            When(set, "Usual", Band(1f, ("Strike", 1f)), Band(9f, ("Walk", 1f)));
+            Begin();
+            run.Tick(Frame);
+            Assert.That(Heard, Is.EqualTo("+Walk +Guard +Shout"));
+            Results["Shout"] = TaskResult.Succeeded;
+            run.Tick(Frame);
+            run.SendEvent(Drinks);
+            run.Tick(Frame);
+            Assert.That(Heard, Is.EqualTo("Walk hears Drinks Guard hears Drinks"), "none of them ends the move");
+            Log.Clear();
+            Results["Walk"] = TaskResult.Succeeded;
+            fighter.gap = 0.5f;
+            Play(Frame * 2f);
+            Assert.That(Heard, Is.EqualTo("-Guard -Shout -Walk +Strike"));
+        }
+
+        [Test] public void AnswersAnEvent()   // M10
+        {
+            Add(set, "Walk"); Add(set, "Punish", MoveKind.Attack);
+            var drinks = When(set, "Drinks", Band(4f, ("Punish", 1f)));
+            (drinks.when, drinks.eventTag, drinks.delay, drinks.cooldown, drinks.endless) = (SituationTrigger.Event, new GameplayTag("Event"), 0.3f, 6f, false);
+            When(set, "Usual", Band(4f, ("Walk", 1f)));
+            Begin();
+            run.Tick(Frame);
+            Log.Clear();
+            run.SendEvent(Drinks);
+            Play(0.25f);
+            Assert.That(Now, Is.EqualTo("Walk"), "it has to see it first");
+            Assert.That(Heard, Is.EqualTo("Walk hears Drinks"));
+            Play(0.1f);
+            Assert.That(Now, Is.EqualTo("Punish"));
+            Assert.That(run.Moves.Reacts);
+            Assert.That(run.Moves.Decision.Situation, Is.EqualTo("Drinks"));
+            Results["Punish"] = TaskResult.Succeeded;
+            run.Tick(Frame);
+            Assert.That(run.Moves.Reacts, Is.False);
+            run.SendEvent(Drinks);
+            Play(1f);
+            Assert.That(Now, Is.EqualTo("Walk"), "not again so soon");
+            Results.Clear();
+            Play(6f);
+            fighter.gap = 4.5f;
+            run.SendEvent(Drinks);
+            Play(1f);
+            Assert.That(Now, Is.EqualTo("Walk"), "too far away");
+        }
+
+        [Test] public void AnswersSoManyTimesOfAHundred()   // M11
+        {
+            Add(set, "Walk"); Add(set, "Hop", MoveKind.Retreat);
+            var swings = When(set, "Swings", Band(4f, ("Hop", 1f)));
+            (swings.when, swings.eventTag, swings.chance) = (SituationTrigger.Event, Swings, 30f);
+            var never = When(set, "Swings too", Band(4f, ("Hop", 1f)));
+            (never.when, never.eventTag) = (SituationTrigger.Event, Swings);
+            When(set, "Usual", Band(4f, ("Walk", 1f)));
+            Results["Hop"] = TaskResult.Succeeded;
+            Begin();
+            run.Tick(Frame);
+            for (int i = 0; i < 2000; i++) { run.SendEvent(Swings); run.Tick(Frame); run.Tick(Frame); }
+            Assert.That(Log.Count(l => l == "+Hop") / 2000f, Is.EqualTo(0.3f).Within(0.04f), "one draw per event, however many wait for it");
+        }
+
+        [Test] public void AnEventWaitsUntilItCanBeAnswered()   // M12
+        {
+            Add(set, "Walk"); Add(set, "Counter", MoveKind.Attack); Add(set, "Strike", MoveKind.Attack);
+            var held = When(set, "Held", Band(4f, ("Counter", 1f)));
+            (held.when, held.eventTag, held.triesFor) = (SituationTrigger.Event, Swings, 0.5f);
+            When(set, "Usual", Band(4f, ("Walk", 1f)));
+            Objections["Counter"] = "the shield shakes";
+            Begin();
+            run.Tick(Frame);
+            run.SendEvent(Swings);
+            Play(0.3f);
+            Assert.That(Now, Is.EqualTo("Walk"));
+            Objections.Clear();
+            run.Tick(Frame);
+            Assert.That(Now, Is.EqualTo("Counter"));
+
+            Committed.Add("Counter");
+            run.SendEvent(Swings);
+            Results["Counter"] = TaskResult.Succeeded;
+            run.Tick(Frame);
+            Committed.Clear();
+            run.Tick(Frame);
+            Assert.That(Now, Is.EqualTo("Walk"), "while it strikes it hears nothing");
+            Objections["Counter"] = "the shield shakes";
+            run.SendEvent(Swings);
+            Play(0.6f);
+            Objections.Clear();
+            Play(0.2f);
+            Assert.That(Now, Is.EqualTo("Walk"), "too late");
+        }
+
+        [Test] public void AChildHasOnlyWhatIsDifferent()   // M13
+        {
+            Add(set, "Walk", number: 1); Add(set, "Slash", MoveKind.Attack, number: 1); Add(set, "Shout", number: 1);
+            When(set, "Behind", Band(1f, ("Shout", 1f)));
+            When(set, "Usual", Band(1f, ("Walk", 1f)));
+            set.personalSpace = 2f;
+            var child = NewSet(set);
+            var grandchild = NewSet(child);
+            Add(child, "Walk", number: 2);
+            Add(grandchild, "Leap", MoveKind.Attack);
+            child.without.Add("Shout");
+            child.without.Add("Behind");
+            var angry = When(grandchild, "Angry", Band(1f, ("Leap", 1f)));
+            var late = When(grandchild, "Late", Band(1f, ("Walk", 1f)));
+            Assert.That(grandchild.AllMoves.Select(m => m.name), Is.EqualTo(new[] { "Walk", "Slash", "Leap" }));
+            Assert.That(((Act)grandchild.FindMove("Walk").does).number, Is.EqualTo(2));
+            Assert.That(((Act)set.FindMove("Walk").does).number, Is.EqualTo(1));
+            Assert.That(grandchild.AllSituations.Select(s => s.name), Is.EqualTo(new[] { "Angry", "Late", "Usual" }), "its own ones are asked first");
+            Assert.That(grandchild.Space, Is.EqualTo(2f));
+
+            child.without.Remove("Behind");
+            late.before = "Usual";
+            child.Changed();
+            Assert.That(grandchild.AllSituations.Select(s => s.name), Is.EqualTo(new[] { "Angry", "Behind", "Late", "Usual" }));
+            (grandchild.ownSpace, grandchild.personalSpace) = (true, 0.5f);
+            Assert.That(grandchild.Space, Is.EqualTo(0.5f));
+
+            // What the parent learns, everyone knows.
+            Add(set, "Kick", MoveKind.Attack);
+            Assert.That(grandchild.FindMove("Kick"), Is.Not.Null);
+            fighter.moveset = grandchild;
+            Begin();
+            run.Tick(Frame);
+            Assert.That(Now, Is.EqualTo("Leap"));
+            Assert.That(angry.bands[0].choices[0].move, Is.EqualTo("Leap"), "the asset itself is never touched");
+        }
+
+        [Test] public void AChangeCountsFromTheNextMoveOn()   // M14
+        {
+            Add(set, "Walk", number: 1); Add(set, "Slash", MoveKind.Attack, cooldown: 5f);
+            When(set, "Usual", Band(1f, ("Slash", 1f), ("Walk", 0.001f)));
+            Begin();
+            run.Tick(Frame);
+            run.Moves.Use();
+            Results["Slash"] = TaskResult.Succeeded;
+            run.Tick(Frame);
+            Assert.That(Now, Is.EqualTo("Walk"));
+            ((Act)set.moves[0].does).number = 2;
+            set.Changed();
+            Play(0.1f);
+            Assert.That(Numbers["Walk"], Is.EqualTo(1), "the one that runs goes on as it was");
+            Results["Walk"] = TaskResult.Succeeded;
+            run.Tick(Frame);
+            Assert.That(Numbers["Walk"], Is.EqualTo(2));
+            Assert.That(run.Moves.CooldownLeft("Slash"), Is.GreaterThan(4f), "nothing is forgotten");
+
+            var other = NewSet();
+            Add(other, "Fly");
+            When(other, "Usual", Band(1f, ("Fly", 1f)));
+            fighter.moveset = other;
+            run.Tick(Frame);
+            run.Tick(Frame);
+            Assert.That(Now, Is.EqualTo("Fly"), "another phase, another moveset");
+        }
+
+        [Test] public void EveryFighterHasItsOwnParts()   // M15
+        {
+            Add(set, "Around").does = new WalkAroundTask { seconds = new FloatRange(1f, 1f) };
+            set.moves[0].cooldown = 1.5f;
+            Add(set, "Wait").does = new FaceTargetTask { keepLooking = true };
+            When(set, "Usual", Band(1f, ("Around", 1f)));
+            When(set, "Else", Band(1f, ("Wait", 1f)));
+            Begin();
+            var first = run;
+            var other = Make("other", Vector3.right).AddComponent<Fighter>();
+            (other.target, other.moveset, other.gap) = (fighter.target, set, 3f);
+            other.Prepare();
+            fighter = other;
+            Play(0.5f);
+            Begin();
+            Play(0.7f);
+            for (int i = 0; i < 42; i++) first.Tick(Frame);
+            Assert.That(first.Moves.Current, Is.EqualTo("Wait"));
+            Assert.That(Now, Is.EqualTo("Around"));
+            first.Dispose();
+        }
+
+        [Test] public void BusyAndIdle()   // M16
+        {
+            Add(set, "Walk");
+            When(set, "Usual", Band(1f, ("Walk", 1f)));
+            Objections["Walk"] = "no";
+            Begin();
+            Play(1f);
+            Assert.That(Now, Is.Null);
+            Assert.That(fighter.LookAt, Is.EqualTo(fighter.target.position), "with nothing to do it still looks at him");
+            Objections.Clear();
+            fighter.IsBusy = true;
+            Play(1f);
+            Assert.That(Now, Is.Null);
+            fighter.IsBusy = false;
+            run.Tick(Frame);
+            Assert.That(Now, Is.EqualTo("Walk"));
+            fighter.target = null;
+            run.Tick(Frame);
+            Assert.That(run.Moves?.Current, Is.Null);
+            Assert.That(Heard, Is.EqualTo("+Walk -Walk"));
+        }
+
+        [Test] public void MovesThatEndAtOnceDoNotHangTheGame()   // M17
+        {
+            Add(set, "Here already"); Add(set, "Walk");
+            When(set, "Usual", Band(1f, ("Here already", 1000f), ("Walk", 1f)));
+            Results["Here already!"] = TaskResult.Succeeded;
+            Begin();
+            run.Tick(Frame);
+            Assert.That(Heard, Is.EqualTo("+Here already -Here already +Walk"));
+            Results["Walk!"] = Results["Walk"] = TaskResult.Failed;
+            run.Tick(Frame);
+            Play(1f);
+            Assert.That(Log.Count, Is.LessThan(60));
+        }
+
+        [Test] public void OneAttackFromHere()   // M18
+        {
+            Add(set, "Slash", MoveKind.Attack); Add(set, "Leap", MoveKind.Attack); Add(set, "Walk");
+            When(set, "Usual", Band(1.5f, ("Slash", 3f)), Band(4f, ("Leap", 1f), ("Walk", 5f)));
+            Objections["Slash"] = "too far";
+            Begin(true);
+            run.Tick(Frame);
+            Assert.That(Now, Is.EqualTo("Leap"));
+            Assert.That(run.Current.tasks[0].Result, Is.EqualTo(TaskResult.Running));
+            Results["Leap"] = TaskResult.Succeeded;
+            run.Tick(Frame);
+            Assert.That(Heard, Does.StartWith("+Leap -Leap"), "and the state is over");
+            Assert.That((run.Moves.LastMove, run.Moves.LastEnd), Is.EqualTo(("Leap", MoveEnd.Done)));
+
+            // It waits for one that cools down, also when the table would let it be chosen meanwhile.
+            Log.Clear();
+            Results.Clear();
+            (set.moves[1].cooldown, set.moves[1].whileCooling) = (2f, 50f);
+            set.Changed();
+            while (Now != "Leap") Step();
+            run.Moves.Use();
+            Results["Leap"] = TaskResult.Succeeded;
+            Step();
+            Log.Clear();
+            Play(1.9f);
+            Assert.That(Log, Is.Empty);
+            Assert.That(fighter.LookAt, Is.EqualTo(fighter.target.position));
+            Play(0.3f);
+            Assert.That(Log, Has.Member("+Leap"));
+        }
+
+        [Test] public void FindsMistakes()   // M19
+        {
+            List<string> Problems() { var list = new List<string>(); set.Validate(list); return list; }
+            Add(set, "Walk"); Add(set, "Slash", MoveKind.Attack);
+            var usual = When(set, "Usual", Band(4f, ("Walk", 1f), ("Slash", 1f)), Band(8f, ("Walk", 1f)));
+            Assert.That(Problems(), Is.Empty);
+            usual.endless = false;
+            Assert.That(Problems().Single(), Does.Contain("At 8 m it may find nothing to do"));
+            usual.endless = true;
+            usual.bands[1].choices[0].move = "Slash";
+            Assert.That(Problems().Single(), Does.Contain("At 4 m it may find nothing to do"));
+            usual.bands[1].choices[0].move = "Wlak";
+            Assert.That(Problems(), Has.Some.Contains("'Wlak'"));
+            usual.bands[1] = Band(8f, ("Walk", 1f));
+            Add(set, "Walk");
+            Assert.That(Problems().Single(), Does.Contain("another one with that name"));
+            set.moves.RemoveAt(2);
+            set.moves[1].does = null;
+            Assert.That(Problems().Single(), Does.Contain("choose what it does"));
+            set.moves[1].does = new Act();
+            usual.bands[0].until = 9f;
+            Assert.That(Problems(), Has.None.Contains("before it begins"), "the last one has no end");
+            usual.bands.Insert(1, Band(5f, ("Walk", 1f)));
+            Assert.That(Problems(), Has.Some.Contains("before it begins"));
+            usual.bands.RemoveAt(1);
+            var parent = NewSet(set);
+            set.basedOn = parent;
+            Assert.That(Problems().Single(), Does.Contain("based on itself"));
+            Assert.That(set.AllMoves.Count, Is.EqualTo(2), "and it does not hang");
+            set.basedOn = null;
+            set.without.Add("Leap");
+            Assert.That(Problems().Single(), Does.Contain("inherits nothing"));
+        }
+
+        #region Footwork
+        void Floor(float half)
+        {
+            var sources = new List<NavMeshBuildSource> { new NavMeshBuildSource { shape = NavMeshBuildSourceShape.Box, size = new Vector3(half * 2f, 0.2f, half * 2f), transform = Matrix4x4.Translate(Origin + Vector3.down * 0.1f) } };
+            navMesh = NavMesh.AddNavMeshData(NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByID(0), sources, new Bounds(Origin, new Vector3(half * 3f, 10f, half * 3f)), Vector3.zero, Quaternion.identity));
+        }
+
+        void Walks(StateTask how, float from)
+        {
+            Floor(20f);
+            Add(set, "Walk").does = how;
+            Add(set, "Stand", MoveKind.Other);
+            When(set, "Usual", Band(1f, ("Walk", 1f)));
+            When(set, "Else", Band(1f, ("Stand", 1f)));
+            set.moves[0].cooldown = 100f;
+            (set.personalSpace, fighter.gap) = (0f, null);
+            fighter.target.position = Origin + Vector3.forward * (from + 0.8f);
+            Begin();
+        }
+
+        [Test] public void GoesUpToTheTarget([Values(true, false)] bool looks)   // M20
+        {
+            Walks(new ApproachTargetTask { until = 1.2f, seconds = default, pace = new WalkPace(1f, 2f), looksAtTarget = looks }, 6f);
+            run.Tick(Frame);
+            var speeds = new HashSet<float>();
+            float took = 0f;
+            for (; Now == "Walk" && took < 20f; took += Frame)
+            {
+                speeds.Add(fighter.WalkSpeed.Value);
+                Assert.That(fighter.WalkSpeed.Value, Is.InRange(1f, 2f));
+                Assert.That(fighter.LookAt.HasValue, Is.EqualTo(looks));
+                Step();
+            }
+            Assert.That(took, Is.InRange(4.8f / 2f, 4.8f + 0.2f));
+            Assert.That(speeds.Count, Is.InRange(2, 5), "now and then another speed");
+            Assert.That(fighter.TargetGap, Is.EqualTo(1.2f).Within(0.05f));
+            Assert.That(run.Moves.LastEnd, Is.EqualTo(MoveEnd.Done));
+            Assert.That(fighter.WalkSpeed, Is.Null);
+        }
+
+        [Test] public void BacksOffAndLooks()   // M20
+        {
+            Walks(new BackOffTask { until = 3f, seconds = new FloatRange(9f, 9f), pace = new WalkPace(1.5f, 1.5f) }, 0.5f);
+            Vector3 before = fighter.Feet;
+            Play(0.5f);
+            Assert.That(fighter.LookAt, Is.EqualTo(fighter.target.position));
+            Assert.That(Vector3.Angle(fighter.Feet - before, Vector3.back), Is.LessThan(15f), "straight back");
+            Play(3f);
+            Assert.That(Now, Is.EqualTo("Stand"));
+            Assert.That(fighter.TargetGap, Is.EqualTo(3f).Within(0.1f));
+        }
+
+        [Test] public void ACooldownCountsOnWhenTheTreeStartsAgain()   // M24
+        {
+            Add(set, "Walk"); Add(set, "Slash", MoveKind.Attack, cooldown: 4f);
+            When(set, "Usual", Band(1f, ("Slash", 1f), ("Walk", 0.001f)));
+            Begin();
+            Play(50f);
+            run.Moves.Use();
+            run.Stop();
+            run.Start();
+            run.Tick(Frame);
+            Assert.That(run.Moves.CooldownLeft("Slash"), Is.EqualTo(4f).Within(0.1f), "it is neither forgotten nor longer");
+        }
+
+        [Test] public void AMoveMayLeadOutOfItsStretch()   // M23
+        {
+            Walks(new BackOffTask { until = 3f, seconds = new FloatRange(9f, 9f), pace = new WalkPace(1.5f, 1.5f) }, 0.5f);
+            set.situations[0].endless = false;   // chosen up to 1 m, and it leads to 3 m
+            Play(3f);
+            Assert.That(Now, Is.EqualTo("Stand"));
+            Assert.That(run.Moves.LastEnd, Is.EqualTo(MoveEnd.Done));
+            Assert.That(fighter.TargetGap, Is.EqualTo(3f).Within(0.1f));
+
+            run.Dispose();
+            set.moves[0].does = new WalkAroundTask { distance = new FloatRange(2f, 3f), seconds = default };
+            fighter.target.position = fighter.Feet + Vector3.forward * 1.3f;
+            Begin();
+            Play(3f);
+            Assert.That(Now, Is.EqualTo("Walk"), "it is where it wants to be");
+            fighter.target.position += Vector3.forward * 4f;
+            Step();
+            Assert.That(run.Moves.LastEnd, Is.EqualTo(MoveEnd.TargetWentAway));
+        }
+
+        [Test] public void BacksOffOnlyAsFarAsThereIsGround()   // M20
+        {
+            Walks(new BackOffTask { until = 30f, seconds = new FloatRange(60f, 60f), pace = new WalkPace(4f, 4f) }, 0.5f);
+            Play(20f);
+            Assert.That(Now, Is.EqualTo("Stand").Or.EqualTo("Walk"));
+            Assert.That(Mathf.Abs(fighter.Feet.z - Origin.z), Is.LessThan(20f));
+        }
+
+        [Test] public void GoesAroundTheTarget()   // M20
+        {
+            Walks(new WalkAroundTask { distance = new FloatRange(2f, 3f), seconds = new FloatRange(5f, 5f) }, 2.5f);
+            for (int i = 0; i < 290; i++)
+            {
+                run.Tick(Frame);
+                Assert.That(fighter.TargetGap, Is.InRange(1.9f, 3.1f));
+            }
+            Assert.That(Now, Is.EqualTo("Walk"));
+            Assert.That(Vector3.Distance(fighter.Feet, Origin), Is.GreaterThan(1.5f));
+            Play(0.3f);
+            Assert.That(Now, Is.EqualTo("Stand"));
+        }
+        #endregion
+    }
+}

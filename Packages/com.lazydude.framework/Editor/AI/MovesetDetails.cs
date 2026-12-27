@@ -1,0 +1,189 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using LazyDude.EditorTools;
+using UnityEditor;
+using UnityEditor.UIElements;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace LazyDude.AI.EditorTools
+{
+    /// <summary>The settings of one move or one situation. An inherited one is shown as it is, with a way to change it here.</summary>
+    class MovesetDetails : VisualElement
+    {
+        readonly Moveset set, owner;
+        readonly SerializedObject serialized;
+        readonly Action<object> go;
+
+        MovesetDetails(Moveset set, Moveset owner, Action<object> go) => (this.set, this.owner, this.go, serialized) = (set, owner, go, new SerializedObject(owner));
+
+        /// <param name="go">Selects a move or a situation.</param>
+        public static VisualElement Of(Moveset set, Move move, Action<object> go) => new MovesetDetails(set, MovesetEdit.OwnerOf(set, move), go).Build(move);
+        /// <inheritdoc cref="Of(Moveset, Move, Action{object})"/>
+        public static VisualElement Of(Moveset set, Situation situation, int band, Action<object> go) => new MovesetDetails(set, MovesetEdit.OwnerOf(set, situation), go).Build(situation, band);
+
+        bool IsOwn => owner == set;
+
+        // The head says where it comes from, and what can be done about it.
+        void Head(string name, bool replaces, Func<object> change, Action remove)
+        {
+            if (!IsOwn)
+            {
+                Add(EditorUi.Box("summary", new Label($"It comes from {owner.name}. A change there counts for everyone who is based on it.")));
+                Add(EditorUi.Row(
+                    EditorUi.Button("Change It Here", $"{set.name} gets its own {name}; the others keep theirs.", () => go(change())),
+                    EditorUi.Button("Go Without", $"{set.name} does not have it any more.", () => { MovesetEdit.GoWithout(set, name, true); go(null); }),
+                    EditorUi.Button("Show There", $"Opens {owner.name}.", () => MovesetWindow.Open(owner).Select(name))));
+            }
+            else if (replaces)
+            {
+                Add(EditorUi.Box("summary", new Label("It takes the place of the inherited one.")));
+                Add(EditorUi.Row(EditorUi.Button("Back to the Inherited One", "Removes its own way of doing it.", () => { remove(); go(null); })));
+            }
+        }
+
+        VisualElement Fields(params VisualElement[] children)
+        {
+            var fields = new VisualElement();
+            foreach (var child in children) if (child != null) fields.Add(child);
+            fields.SetEnabled(IsOwn);
+            Add(fields);
+            return fields;
+        }
+
+        TextField Name(string name, Func<string, bool> rename)
+        {
+            var field = new TextField("Name") { value = name, isDelayed = true };
+            field.RegisterValueChangedCallback(e => { if (!rename(e.newValue)) field.SetValueWithoutNotify(name); });
+            return field;
+        }
+
+        #region A move
+        VisualElement Build(Move move)
+        {
+            Head(move.name, MovesetEdit.Replaces(set, move), () => MovesetEdit.Override(set, move), () => MovesetEdit.Remove(set, move));
+            var property = serialized.FindProperty("moves").GetArrayElementAtIndex(owner.moves.IndexOf(move));
+            PropertyField Field(string name, string label) => new PropertyField(property.FindPropertyRelative(name), label);
+            var cooldown = EditorUi.Section("Cools Down", Field("cooldown", "Seconds"), Field("cooldownExtra", "Plus Up To"), Field("whileCooling", "Meanwhile (%)"));
+            Fields(
+                EditorUi.Box("section", Name(move.name, n => MovesetEdit.Rename(set, move, n))),
+                EditorUi.Section("Does", Field("does", "")),
+                EditorUi.Section("At the Same Time", new CardList(property.FindPropertyRelative("beside"), "Task", typeof(StateTask))),
+                cooldown);
+            this.Bind(serialized);
+
+            var used = set.AllSituations.SelectMany(s => s.bands.SelectMany((b, i) => b.choices.Where(c => c.move == move.name && c.weight > 0f).Select(c => (situation: s, band: i, share: MovesetEdit.ShareOf(b, b.choices.IndexOf(c)))))).ToList();
+            var where = EditorUi.Section("Chosen", used.Count == 0 ? EditorUi.Hint("Nowhere yet. Select a situation and add it there.") : null);
+            foreach (var (situation, band, share) in used)
+            {
+                var line = EditorUi.ListItem();
+                EditorUi.Bind(line, $"{situation.name}, {MovesetText.Distance(situation, band)}", $"{share:0.#} %");
+                line.AddToClassList("moveset__link");
+                line.RegisterCallback<ClickEvent>(_ => go((situation, band)));
+                where.Add(line);
+            }
+            Add(where);
+            return this;
+        }
+        #endregion
+
+        #region A situation
+        VisualElement Build(Situation situation, int selected)
+        {
+            Head(situation.name, MovesetEdit.Replaces(set, situation), () => MovesetEdit.Override(set, situation), () => MovesetEdit.Remove(set, situation));
+            var property = serialized.FindProperty("situations").GetArrayElementAtIndex(owner.situations.IndexOf(situation));
+            PropertyField Field(string name, string label, string tooltip = null)
+            {
+                var field = new PropertyField(property.FindPropertyRelative(name), label);
+                if (tooltip != null) field.tooltip = tooltip;
+                return field;
+            }
+
+            PropertyField tag = Field("eventTag", "Event"), chance = Field("chance", "Chance (%)"), delay = Field("delay", "After Seconds"), tries = Field("triesFor", "Tries For"), cooldown = Field("cooldown", "Cooldown"), when = Field("when", "Asked");
+            void ShowAnswers()
+            {
+                bool isEvent = situation.when == SituationTrigger.Event, answers = situation.when != SituationTrigger.NextMove;
+                foreach (var field in new[] { tag, delay, tries }) EditorUi.Show(field, isEvent);
+                foreach (var field in new[] { chance, cooldown }) EditorUi.Show(field, answers);
+            }
+            ShowAnswers();
+            when.RegisterValueChangeCallback(_ => ShowAnswers());
+            var conditions = new CardList(property.FindPropertyRelative("conditions"), "Condition", typeof(StateCondition));
+            Fields(
+                EditorUi.Box("section", Name(situation.name, n => MovesetEdit.Rename(set, situation, n))),
+                EditorUi.Section("Holds When", when, tag, chance, delay, tries, cooldown, Field("sides", "Target Is"), conditions));
+            this.Bind(serialized);
+
+            for (int i = 0; i < situation.bands.Count; i++) Fields(Band(situation, i, i == selected));
+            Fields(new Toggle("Last One Has No End") { value = situation.endless, tooltip = "The last stretch of distance goes on without end." }.Also(t => t.RegisterValueChangedCallback(e => Change("Change Distance", () => situation.endless = e.newValue))));
+            return this;
+        }
+
+        VisualElement Band(Situation situation, int index, bool selected)
+        {
+            var band = situation.bands[index];
+            float start = situation.StartOf(index), end = situation.EndOf(index);
+            var from = EditorUi.Number("", start, v => Change("Change Distance", () => MovesetEdit.SetEdge(situation, index, v)));
+            var to = float.IsPositiveInfinity(end) ? (VisualElement)EditorUi.Text("no end", "range__word") : EditorUi.Number("", end, v => Change("Change Distance", () => MovesetEdit.SetEdge(situation, index + 1, v)));
+            foreach (var number in new[] { from, to }) if (number is FloatField) number.AddToClassList("range__number");
+            Button more = null;
+            more = EditorUi.IconButton("_Menu", "Split or remove this stretch", () => EditorUi.DropDown(more,
+                ("Split in Two", false, () => { MovesetEdit.Split(set, situation, index, MiddleOf(situation, index)); go((situation, index)); }),
+                ("Remove", false, situation.bands.Count < 2 ? null : () => { MovesetEdit.RemoveBand(set, situation, index); go((situation, -1)); })));
+            var box = EditorUi.Box("section" + (selected ? " section--selected" : ""), EditorUi.Box("range moveset__distance", from, EditorUi.Text("to", "range__word"), to, EditorUi.Text(float.IsPositiveInfinity(end) ? "" : "m", "range__word tool__grow"), more));
+            for (int i = 0; i < band.choices.Count; i++) box.Add(Choice(band, i));
+            Button add = null;
+            add = EditorUi.Button("+ Move", null, () =>
+            {
+                var free = set.AllMoves.Where(m => band.choices.All(c => c.move != m.name)).ToList();
+                EditorUi.DropDown(add, free.Count == 0 ? new (string, bool, Action)[] { ("All moves are here already", false, null) }
+                    : free.Select(m => (m.name, false, (Action)(() => Change("Add Choice", () => band.choices.Add(new MoveChoice { move = m.name, weight = Mathf.Max(1f, band.choices.Count == 0 ? 100f : band.choices.Average(c => c.weight)) }))))).ToArray());
+            });
+            add.AddToClassList("cards__add");
+            box.Add(add);
+            return box;
+        }
+
+        VisualElement Choice(MoveBand band, int index)
+        {
+            var choice = band.choices[index];
+            var move = set.FindMove(choice.move);
+            var dot = EditorUi.Box("moveset__dot " + (move == null ? "move--lost" : MovesetText.ColourOf(move.Kind)));
+            Button name = null;
+            name = EditorUi.Button(move == null ? $"{choice.move} (lost)" : choice.move, "Choose another move.", () => EditorUi.DropDown(name,
+                set.AllMoves.Select(m => (m.name, m.name == choice.move, (Action)(() => Change("Change Choice", () => choice.move = m.name)))).ToArray()));
+            name.AddToClassList("moveset__choice");
+            var weight = EditorUi.Number("", choice.weight, v => Change("Change Weight", () => choice.weight = Mathf.Max(0f, v)));
+            weight.AddToClassList("range__number");
+            weight.tooltip = "Its weight: how often it is chosen, compared with the others here.";
+            return EditorUi.Box("moveset__line", dot, name, weight, EditorUi.Text($"{MovesetEdit.ShareOf(band, index):0} %", "moveset__share"),
+                EditorUi.IconButton("Toolbar Minus", "Remove it from here", () => Change("Remove Choice", () => band.choices.RemoveAt(index))));
+        }
+
+        /// <summary>Where a stretch is cut when nobody says where.</summary>
+        public static float MiddleOf(Situation situation, int band)
+            => float.IsPositiveInfinity(situation.EndOf(band)) ? situation.StartOf(band) + 4f : (situation.StartOf(band) + situation.EndOf(band)) * 0.5f;
+
+        void Change(string what, Action change) { MovesetEdit.Change(set, what, change); go(this); }
+        #endregion
+    }
+
+    static class ElementExtensions
+    {
+        public static T Also<T>(this T element, Action<T> action) where T : VisualElement { action(element); return element; }
+    }
+
+    /// <summary>The way somebody walks, without a foldout around it.</summary>
+    [CustomPropertyDrawer(typeof(WalkPace))]
+    class WalkPaceDrawer : PropertyDrawer
+    {
+        public override VisualElement CreatePropertyGUI(SerializedProperty property)
+        {
+            var root = new VisualElement();
+            root.Add(new PropertyField(property.FindPropertyRelative("speed"), "Speed (m/s)"));
+            root.Add(new PropertyField(property.FindPropertyRelative("keeps"), "Changes It After"));
+            return root;
+        }
+    }
+}

@@ -1,0 +1,304 @@
+using System;
+using System.Collections.Generic;
+using LazyDude.Tags;
+using UnityEngine;
+
+namespace LazyDude.AI
+{
+    /// <summary>One thing that a character can do in a fight: a task with a name and a time to cool down.</summary>
+    [Serializable] public class Move
+    {
+        /// <summary>Its name; the situations choose it by this.</summary>
+        public string name = "Move";
+        /// <summary>What it does. Every task of a State Tree can be a move.</summary>
+        [Tooltip("What it does. Every task that a State Tree knows can be a move.")]
+        [SerializeReference, SubclassPicker] public StateTask does;
+        /// <summary>What it does at the same time. None of these ends the move.</summary>
+        [Tooltip("What it does at the same time, such as holding a guard up. None of these ends the move.")]
+        [SerializeReference, SubclassPicker] public List<StateTask> beside = new List<StateTask>();
+        /// <summary>Seconds until it is chosen as often as before.</summary>
+        [Tooltip("Seconds until it is chosen as often as before. An attack counts from its first swing, everything else from its start. 0: at once.")]
+        [Min(0f)] public float cooldown;
+        /// <summary>Up to so many seconds more, at random.</summary>
+        [Tooltip("Up to so many seconds more, at random, so that nobody can count along.")]
+        [Min(0f)] public float cooldownExtra;
+        /// <summary>Per cent of its weight that is left while it cools down.</summary>
+        [Tooltip("Per cent of its weight that is left while it cools down. 0: it is not chosen at all.")]
+        [Range(0f, 100f)] public float whileCooling;
+
+        /// <summary>What it does, in one word.</summary>
+        public MoveKind Kind => does is IMoveTask task ? task.Kind : MoveKind.Other;
+        internal bool IsCommitted => does is IMoveTask { IsCommitted: true };
+    }
+
+    /// <summary>A move that may be chosen, and how often.</summary>
+    [Serializable] public class MoveChoice
+    {
+        /// <summary>Name of the move.</summary>
+        public string move = "";
+        /// <summary>How often it is chosen, compared with the others beside it.</summary>
+        [Min(0f)] public float weight = 1f;
+    }
+
+    /// <summary>What a character chooses from while its target is within a stretch of distance.</summary>
+    [Serializable] public class MoveBand
+    {
+        /// <summary>It ends here: metres between the two bodies. It begins where the one before ends.</summary>
+        [Min(0f)] public float until = 4f;
+        /// <summary>The moves, by weight.</summary>
+        public List<MoveChoice> choices = new List<MoveChoice>();
+    }
+
+    /// <summary>When a situation is asked.</summary>
+    public enum SituationTrigger
+    {
+        /// <summary>Whenever the next move is chosen.</summary>
+        NextMove,
+        /// <summary>After an attack of its own: each of these once, one after the other, before the usual ones.</summary>
+        AfterAttack,
+        /// <summary>As soon as an event is sent to the State Tree. It cuts the move short that runs now, unless that one is past the point.</summary>
+        Event,
+    }
+
+    /// <summary>Where the target is, seen from the character: each a quarter of the circle.</summary>
+    [Flags] public enum TargetSides
+    {
+        /// <summary>Up to 45 degrees off its front.</summary>
+        Front = 1,
+        /// <summary>To its left.</summary>
+        Left = 2,
+        /// <summary>To its right.</summary>
+        Right = 4,
+        /// <summary>In its back.</summary>
+        Behind = 8,
+        /// <summary>All around.</summary>
+        Anywhere = Front | Left | Right | Behind,
+    }
+
+    /// <summary>
+    /// A row of the table: when it holds, and what is chosen then, by the distance of the target.
+    /// </summary>
+    [Serializable] public class Situation
+    {
+        /// <summary>Its name.</summary>
+        public string name = "Situation";
+        /// <summary>When it is asked.</summary>
+        public SituationTrigger when;
+        /// <summary>The event that it answers; one with a tag below it counts too.</summary>
+        public GameplayTag eventTag;
+        /// <summary>Per cent of the times that it answers to an event or an attack of its own.</summary>
+        [Tooltip("Per cent of the times. When it does not, an event passes: no other situation is asked instead. After an attack the next one is asked.")]
+        [Range(0f, 100f)] public float chance = 100f;
+        /// <summary>Seconds from the event until it acts.</summary>
+        [Tooltip("Seconds from the event until it acts.")]
+        [Min(0f)] public float delay;
+        /// <summary>Goes on trying for so many seconds when nothing can be chosen yet.</summary>
+        [Tooltip("When none of its moves can be done yet, for example because it is not its turn, it tries for so many seconds.")]
+        [Min(0f)] public float triesFor;
+        /// <summary>Seconds until it answers again to an event or an attack of its own.</summary>
+        [Tooltip("Seconds until it does so again.")]
+        [Min(0f)] public float cooldown;
+        /// <summary>Where the target is.</summary>
+        [Tooltip("Where the target is, seen from the character.")]
+        public TargetSides sides = TargetSides.Anywhere;
+        /// <summary>It holds only while all of these do.</summary>
+        [SerializeReference, SubclassPicker] public List<StateCondition> conditions = new List<StateCondition>();
+        /// <summary>The first band begins here: metres between the two bodies.</summary>
+        [Min(0f)] public float from;
+        /// <summary>The stretches of distance, from near to far.</summary>
+        public List<MoveBand> bands = new List<MoveBand>();
+        /// <summary>The last band has no end.</summary>
+        [Tooltip("The last stretch has no end.")]
+        public bool endless;
+        /// <summary>Name of the inherited situation that comes after this one; empty puts it before all of them.</summary>
+        [Tooltip("Only for a moveset that is based on another one: this situation is asked before that one. Empty: before all of them.")]
+        public string before = "";
+
+        /// <summary>Where a band begins.</summary>
+        public float StartOf(int band) => band <= 0 ? from : bands[band - 1].until;
+        /// <summary>Where a band ends; infinity for an endless one.</summary>
+        public float EndOf(int band) => endless && band == bands.Count - 1 ? float.PositiveInfinity : bands[band].until;
+
+        /// <summary>The band for a distance; -1 when it has none for it.</summary>
+        public int BandAt(float gap)
+        {
+            if (gap < from) return -1;
+            for (int i = 0; i < bands.Count; i++) if (gap < EndOf(i)) return i;
+            return -1;
+        }
+    }
+
+    /// <summary>
+    /// How a character fights, as one table: the moves it knows, and for every situation how often it chooses which of
+    /// them, by the distance of its target. Based on another one it only holds what is different, so a hundred kinds of
+    /// enemies can share what they have in common. Open it with a double click; a <see cref="MovesetTask"/> in a State Tree
+    /// runs it.
+    /// </summary>
+    [CreateAssetMenu(menuName = "LazyDude/Moveset")]
+    public class Moveset : ScriptableObject, IValidated
+    {
+        const int MaxAncestors = 16;
+
+        /// <summary>It knows and does everything that this one does, except what it says itself.</summary>
+        [Tooltip("It knows and does everything that this one does, except what it says itself: a move or a situation with the same name takes the place of the inherited one.")]
+        public Moveset basedOn;
+        /// <summary>It has a personal space of its own, instead of the inherited one.</summary>
+        public bool ownSpace;
+        /// <summary>Metres: when the target comes closer than this, walking is over and it chooses anew.</summary>
+        [Tooltip("Metres between the two bodies. When the target comes closer than this, whatever walking it does is over and it chooses anew at once.")]
+        [Min(0f)] public float personalSpace = 1.5f;
+        /// <summary>The moves it adds, or has in its own way.</summary>
+        public List<Move> moves = new List<Move>();
+        /// <summary>The situations it adds, or answers in its own way. The first one that fits is taken.</summary>
+        public List<Situation> situations = new List<Situation>();
+        /// <summary>Names of inherited moves and situations that it does not have.</summary>
+        public List<string> without = new List<string>();
+
+        [NonSerialized] int version;
+        [NonSerialized] int builtFor;
+        [NonSerialized] List<Move> allMoves;
+        [NonSerialized] List<Situation> allSituations;
+
+        void OnValidate() => Changed();
+
+        /// <summary>Call it after a script has changed something, so that whoever uses it takes over the change.</summary>
+        public void Changed() => version++;
+
+        /// <summary>Changes with every change to this one or to one it is based on.</summary>
+        internal int Stamp
+        {
+            get
+            {
+                int stamp = 1, depth = 0;
+                for (var set = this; set && depth < MaxAncestors; set = set.basedOn, depth++) stamp = unchecked(stamp * 397 + set.version * 31 + set.GetHashCode());
+                return stamp;
+            }
+        }
+
+        /// <summary>All moves, with the inherited ones.</summary>
+        public IReadOnlyList<Move> AllMoves { get { Build(); return allMoves; } }
+        /// <summary>All situations, with the inherited ones, in the order in which they are asked.</summary>
+        public IReadOnlyList<Situation> AllSituations { get { Build(); return allSituations; } }
+        /// <summary>Metres: the personal space that counts, its own or the inherited one.</summary>
+        public float Space { get { var set = this; for (int depth = 0; !set.ownSpace && set.basedOn && depth < MaxAncestors; depth++) set = set.basedOn; return set.personalSpace; } }
+
+        /// <summary>A move by name, also an inherited one; null when there is none.</summary>
+        public Move FindMove(string move) { foreach (var known in AllMoves) if (known.name == move) return known; return null; }
+        /// <summary>A situation by name, also an inherited one; null when there is none.</summary>
+        public Situation FindSituation(string situation) { foreach (var known in AllSituations) if (known.name == situation) return known; return null; }
+
+        /// <summary>It is based on that one, directly or not.</summary>
+        public bool DescendsFrom(Moveset other)
+        {
+            var set = basedOn;
+            for (int depth = 0; set && depth < MaxAncestors; depth++, set = set.basedOn) if (set == other) return true;
+            return false;
+        }
+
+        void Build()
+        {
+            int stamp = Stamp;
+            if (allMoves != null && builtFor == stamp) return;
+            (allMoves, allSituations) = (new List<Move>(), new List<Situation>());
+            builtFor = stamp;
+            if (basedOn && !DescendsFrom(this))
+            {
+                foreach (var move in basedOn.AllMoves) if (!without.Contains(move.name)) allMoves.Add(move);
+                foreach (var situation in basedOn.AllSituations) if (!without.Contains(situation.name)) allSituations.Add(situation);
+            }
+            foreach (var move in moves)
+            {
+                int inherited = allMoves.FindIndex(m => m.name == move.name && !moves.Contains(m));
+                if (inherited < 0) allMoves.Add(move); else allMoves[inherited] = move;
+            }
+            int front = 0;
+            foreach (var situation in situations)
+            {
+                int inherited = allSituations.FindIndex(s => s.name == situation.name && !situations.Contains(s));
+                if (inherited >= 0) { allSituations[inherited] = situation; continue; }
+                int next = situation.before == "" ? -1 : allSituations.FindIndex(s => s.name == situation.before);
+                allSituations.Insert(next < 0 ? front : next, situation);
+                if (next < 0 || next < front) front++;
+            }
+        }
+
+        #region Checking
+        /// <inheritdoc/>
+        public void Validate(List<string> problems)
+        {
+            if (DescendsFrom(this)) { problems.Add("It is based on itself. Choose another one for Based On, or none."); return; }
+            foreach (string name in without)
+                if (!basedOn || basedOn.FindMove(name) == null && basedOn.FindSituation(name) == null) problems.Add($"It goes without '{name}', but inherits nothing with that name. Take it back.");
+
+            var names = new HashSet<string>();
+            foreach (var move in moves)
+            {
+                string at = $"Move '{move.name}': ";
+                if (string.IsNullOrWhiteSpace(move.name)) problems.Add("A move has no name.");
+                else if (!names.Add(move.name)) problems.Add(at + "there is another one with that name.");
+                if (move.does == null) { problems.Add(at + "choose what it does."); continue; }
+                Tell(at, move.does.Validate, problems);
+                if (move.beside.Contains(null)) problems.Add(at + "something that it does at the same time has lost its class. Remove it.");
+                foreach (var task in move.beside) if (task != null) Tell(at, task.Validate, problems);
+            }
+            names.Clear();
+            foreach (var situation in situations)
+            {
+                if (string.IsNullOrWhiteSpace(situation.name)) problems.Add("A situation has no name.");
+                else if (!names.Add(situation.name)) problems.Add($"Situation '{situation.name}': there is another one with that name.");
+            }
+            foreach (var situation in AllSituations) Check(situation, problems);
+            if (AllMoves.Count == 0) problems.Add("It has no moves. Add one.");
+            else CheckCover(problems);
+        }
+
+        static void Tell(string at, Action<List<string>> validate, List<string> problems)
+        {
+            var texts = new List<string>();
+            validate(texts);
+            foreach (string text in texts) problems.Add(at + text);
+        }
+
+        void Check(Situation situation, List<string> problems)
+        {
+            string at = $"Situation '{situation.name}': ";
+            if (situation.bands.Count == 0) problems.Add(at + "it has no moves for any distance.");
+            for (int i = 0; i < situation.bands.Count; i++)
+            {
+                if (situation.StartOf(i) >= situation.EndOf(i)) problems.Add(at + $"a stretch of distance ends at {situation.EndOf(i):0.##} m, before it begins.");
+                float total = 0f;
+                foreach (var choice in situation.bands[i].choices)
+                {
+                    if (FindMove(choice.move) == null) problems.Add(at + $"it chooses '{choice.move}', but there is no such move.");
+                    else total += choice.weight;
+                }
+                if (total <= 0f) problems.Add(at + $"nothing can be chosen from {situation.StartOf(i):0.##} m on.");
+            }
+            if (situation.sides == 0) problems.Add(at + "it holds for no side. Choose at least one.");
+            if (situation.when == SituationTrigger.Event && !situation.eventTag.IsValid) problems.Add(at + "it waits for an event without a tag.");
+            if (situation.when != SituationTrigger.NextMove && situation.chance <= 0f) problems.Add(at + "its Chance is 0, so it never does anything.");
+            if (situation.conditions.Contains(null)) problems.Add(at + "a condition has lost its class. Remove it.");
+            foreach (var condition in situation.conditions) if (condition != null) Tell(at, condition.Validate, problems);
+            if (basedOn && situation.before != "" && situations.Contains(situation) && basedOn.FindSituation(situation.before) == null) problems.Add(at + $"it comes before '{situation.before}', but inherits no such situation.");
+        }
+
+        // Whatever happens, it has to find something to do that is not an attack: attacks can be impossible.
+        void CheckCover(List<string> problems)
+        {
+            for (float gap = 0f; !float.IsPositiveInfinity(gap);)
+            {
+                float next = gap;
+                foreach (var situation in AllSituations)
+                {
+                    if (situation.when != SituationTrigger.NextMove || situation.sides != TargetSides.Anywhere || situation.conditions.Count > 0) continue;
+                    int band = situation.BandAt(gap);
+                    if (band < 0 || !situation.bands[band].choices.Exists(c => c.weight > 0f && FindMove(c.move) is { } move && move.Kind != MoveKind.Attack)) continue;
+                    next = Mathf.Max(next, situation.EndOf(band));
+                }
+                if (next <= gap) { problems.Add($"At {gap:0.##} m it may find nothing to do. Add a situation for that distance without conditions and for all sides, with a move that is not an attack."); return; }
+                gap = next;
+            }
+        }
+        #endregion
+    }
+}

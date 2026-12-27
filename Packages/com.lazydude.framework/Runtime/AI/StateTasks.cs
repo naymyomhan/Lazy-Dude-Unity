@@ -187,7 +187,9 @@ namespace LazyDude.AI
         {
             Side = UnityEngine.Random.value < 0.5f ? 1 : -1;
             (correcting, toPlace, known) = (0, false, null);
-            return Agent == null ? TaskResult.Failed : TaskResult.Running;
+            if (Agent == null) return TaskResult.Failed;
+            if (Agent.Target) Agent.LookAt = Agent.Target.position;
+            return TaskResult.Running;
         }
 
         /// <inheritdoc/>
@@ -266,16 +268,23 @@ namespace LazyDude.AI
     }
 
     /// <summary>Plays a montage and is done when it ends.</summary>
-    [Serializable] public class PlayMontageTask : StateTask
+    [Serializable] public class PlayMontageTask : StateTask, IMoveTask
     {
         /// <summary>The montage.</summary>
         public MontageAsset montage;
         /// <summary>Section where it starts; empty for the first one.</summary>
         [Tooltip("Section where it starts. Empty: the first one.")]
         public string section = "";
+        /// <summary>As a move of a moveset: what it does, in one word.</summary>
+        [Tooltip("As a move of a Moveset: what it does, in one word.")]
+        public MoveKind kind = MoveKind.Other;
 
         MontagePlayer player;
         MontagePlayback playback;
+
+        MoveKind IMoveTask.Kind => kind;
+        bool IMoveTask.IsCommitted => playback is { IsPlaying: true, IsBlendingOut: false };
+        string IMoveTask.WhyNot() => null;
 
         /// <inheritdoc/>
         protected override void OnBound() => player = Owner.GetComponentInChildren<MontagePlayer>();
@@ -310,14 +319,26 @@ namespace LazyDude.AI
     }
 
     /// <summary>Starts an ability and is done when it ends.</summary>
-    [Serializable] public class ActivateAbilityTask : StateTask
+    [Serializable] public class ActivateAbilityTask : StateTask, IMoveTask
     {
         /// <summary>A tag of the ability; the first one that can start is taken.</summary>
         public GameplayTag ability;
+        /// <summary>As a move of a moveset: what it does, in one word.</summary>
+        [Tooltip("As a move of a Moveset: what it does, in one word.")]
+        public MoveKind kind = MoveKind.Other;
 
         AbilitySystemComponent abilities;
         AbilitySpec running;
         bool ended, cancelled;
+
+        MoveKind IMoveTask.Kind => kind;
+        bool IMoveTask.IsCommitted => running != null && !ended;
+        string IMoveTask.WhyNot()
+        {
+            if (!abilities) return "no abilities";
+            foreach (var spec in abilities.Abilities) if (spec.Ability.assetTags.HasTag(ability) && abilities.CanActivate(spec, out _)) return null;
+            return "the ability cannot start";
+        }
 
         /// <inheritdoc/>
         protected override void OnBound() => abilities = Owner.GetComponentInParent<AbilitySystemComponent>();

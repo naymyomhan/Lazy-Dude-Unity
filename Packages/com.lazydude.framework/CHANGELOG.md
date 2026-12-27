@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.11.0] - 2026-12-28
+
+- New: `Moveset`, the way a character fights as one table: the moves it knows, and in which situation, at which distance and how
+  often it chooses which of them. `MovesetTask` runs it inside a State Tree, which goes on deciding when there is a fight. The AI
+  implements `IFighter`, an attack of the game `IMoveTask`. Moves have a cooldown that can leave a share of their weight, end
+  when the target steps into the personal space or gets away, and cannot be cut short once they are committed. Situations can
+  wait for an event, with a chance, a delay and a cooldown, or follow an attack of the character itself.
+- New: movesets are based on each other. A child only holds what is different, so hundreds of kinds can share what they have in
+  common, and a change of the parent reaches all of them.
+- New: the Moveset window. Every situation is a ruler of distance whose edges and shares are dragged with the mouse. Inherited
+  parts are dimmed and become its own when they are changed. In Play Mode it shows what the selected AI chose, from what, and what
+  spoke against the rest.
+- New tasks: `ApproachTargetTask`, `WalkAroundTask` and `BackOffTask`, with a `WalkPace` that changes now and then. They measure
+  the room between the two bodies, so the size of a character does not matter.
+- `StateTask.OnEvent`: a running task hears an event that no transition took.
+- `PlayMontageTask` and `ActivateAbilityTask` can be moves of a moveset; their Kind says what they do.
+- `CrowdRing.PlaceAround`: where to go to be so far from a target, with or without a ring around it.
+- New: `FloatRange`, two numbers with one line in the inspector.
+- Fixed: the clock of a State Tree began at 0 again when the tree was started again, for example because its component had been
+  switched off for a moment, but the cooldowns of its states still counted by the old one. After a minute of play a cooldown of
+  2 s then took a minute longer. The clock now goes on.
+
 ## [0.10.2] - 2026-12-27
 
 - Fixed: `Perception` never let go of somebody who was in sight when he stopped mattering to it, for example because he died

@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace LazyDude.Tests
 {
-    /// <summary>State trees: T1 to T12 of the test table.</summary>
+    /// <summary>State trees: T1 to T16 of the test table.</summary>
     public class StateTreeTests
     {
         [NoAutoStaticsCleanup]
@@ -299,6 +299,23 @@ namespace LazyDude.Tests
             Assert.That(Path, Is.EqualTo("Light"));
             run.Tick(2f);
             Assert.That(Path, Is.EqualTo("Heavy"));
+        }
+
+        [Test] public void ACooldownCountsOnWhenItIsStartedAgain()   // T16
+        {
+            var heavy = State("Heavy");
+            heavy.conditions.Add(new CooldownCondition { seconds = 2f });
+            State("Light");
+            Begin();
+            run.Tick(50f);
+            run.Stop();   // it leaves Heavy after 50 s
+            run.Start();
+            Assert.That(Path, Is.EqualTo("Light"), "the cooldown is not forgotten");
+            Step.Results["Light"] = TaskResult.Succeeded;
+            run.Tick(1f);
+            Assert.That(Path, Is.EqualTo("Light"));
+            run.Tick(1.1f);
+            Assert.That(Path, Is.EqualTo("Heavy"), "and it takes 2 s, not 52");
         }
     }
 }

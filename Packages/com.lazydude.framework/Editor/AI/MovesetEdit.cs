@@ -1,0 +1,276 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+namespace LazyDude.AI.EditorTools
+{
+    /// <summary>Changes a moveset. Every change can be undone, and counts at once while the game runs.</summary>
+    public static class MovesetEdit
+    {
+        /// <summary>Distances are set in steps of so many metres, and no stretch is shorter than <see cref="Shortest"/>.</summary>
+        public const float Step = 0.1f, Shortest = 0.2f;
+
+        /// <summary>Does something to a moveset that can be undone.</summary>
+        public static void Change(Moveset set, string what, Action change) => Change(new[] { set }, what, change);
+
+        static void Change(IEnumerable<Moveset> sets, string what, Action change)
+        {
+            var all = sets.ToArray();
+            Undo.RegisterCompleteObjectUndo(all, what);
+            change();
+            foreach (var set in all) { EditorUtility.SetDirty(set); set.Changed(); }
+        }
+
+        #region The family
+        /// <summary>All movesets of the project that are based on this one, directly or not.</summary>
+        public static List<Moveset> Descendants(Moveset set) => AssetDatabase.FindAssets("t:Moveset")
+            .Select(id => AssetDatabase.LoadAssetAtPath<Moveset>(AssetDatabase.GUIDToAssetPath(id))).Where(s => s && s != set && s.DescendsFrom(set)).OrderBy(s => s.name).ToList();
+
+        /// <summary>Where a move of the moveset comes from: itself, or the nearest one it is based on.</summary>
+        public static Moveset OwnerOf(Moveset set, Move move) => Chain(set).FirstOrDefault(s => s.moves.Contains(move));
+        /// <summary>Where a situation of the moveset comes from.</summary>
+        public static Moveset OwnerOf(Moveset set, Situation situation) => Chain(set).FirstOrDefault(s => s.situations.Contains(situation));
+        /// <summary>It takes the place of an inherited one with the same name.</summary>
+        public static bool Replaces(Moveset set, Move move) => set.basedOn && set.moves.Contains(move) && set.basedOn.FindMove(move.name) != null;
+        /// <inheritdoc cref="Replaces(Moveset, Move)"/>
+        public static bool Replaces(Moveset set, Situation situation) => set.basedOn && set.situations.Contains(situation) && set.basedOn.FindSituation(situation.name) != null;
+
+        /// <summary>The moveset, the one it is based on, and so on.</summary>
+        public static IEnumerable<Moveset> Chain(Moveset set)
+        {
+            var seen = new HashSet<Moveset>();
+            for (; set && seen.Add(set); set = set.basedOn) yield return set;
+        }
+
+        /// <summary>A copy of an inherited move, to do it in its own way.</summary>
+        public static Move Override(Moveset set, Move inherited)
+        {
+            var owner = OwnerOf(set, inherited);
+            Move own = null;
+            FromCopy(owner, copy => own = copy.moves[owner.moves.IndexOf(inherited)]);
+            Change(set, "Change Inherited Move", () => set.moves.Add(own));
+            return own;
+        }
+
+        /// <summary>A copy of an inherited situation, to answer it in its own way.</summary>
+        public static Situation Override(Moveset set, Situation inherited)
+        {
+            var owner = OwnerOf(set, inherited);
+            Situation own = null;
+            FromCopy(owner, copy => own = copy.situations[owner.situations.IndexOf(inherited)]);
+            Change(set, "Change Inherited Situation", () => set.situations.Add(own));
+            return own;
+        }
+
+        // The parts of a copied asset are parts of their own.
+        static void FromCopy(Moveset set, Action<Moveset> take)
+        {
+            var copy = UnityEngine.Object.Instantiate(set);
+            take(copy);
+            UnityEngine.Object.DestroyImmediate(copy);
+        }
+
+        /// <summary>Has an inherited move or situation no more, or has it again.</summary>
+        public static void GoWithout(Moveset set, string name, bool without) => Change(set, without ? "Go Without" : "Take Back", () =>
+        {
+            set.without.RemoveAll(w => w == name);
+            if (without) set.without.Add(name);
+        });
+        #endregion
+
+        #region Moves and situations
+        static string Free(string name, Func<string, bool> taken)
+        {
+            if (!taken(name)) return name;
+            int number = 2;
+            while (taken($"{name} {number}")) number++;
+            return $"{name} {number}";
+        }
+
+        /// <summary>Gives a new moveset the footwork that every fight needs, and one situation that holds always.</summary>
+        public static void Begin(Moveset set)
+        {
+            set.moves.Add(new Move { name = "Close In", does = new ApproachTargetTask() });
+            set.moves.Add(new Move { name = "Circle", does = new WalkAroundTask() });
+            set.moves.Add(new Move { name = "Back Off", does = new BackOffTask(), cooldown = 4f });
+            MoveBand Band(float until, params (string move, float weight)[] choices) => new MoveBand { until = until, choices = choices.Select(c => new MoveChoice { move = c.move, weight = c.weight }).ToList() };
+            set.situations.Add(new Situation { name = "Always", endless = true, bands = { Band(2f, ("Back Off", 50f), ("Circle", 50f)), Band(4f, ("Circle", 100f)), Band(8f, ("Close In", 100f)) } });
+            set.Changed();
+        }
+
+        /// <summary>Adds a move that does something.</summary>
+        public static Move AddMove(Moveset set, string name, StateTask does)
+        {
+            var move = new Move { name = Free(name, n => set.FindMove(n) != null), does = does };
+            Change(set, "Add Move", () => set.moves.Add(move));
+            return move;
+        }
+
+        /// <summary>Adds a situation that holds at every distance, and starts out with the first move that is no attack.</summary>
+        public static Situation AddSituation(Moveset set, string name = "Situation")
+        {
+            var situation = new Situation { name = Free(name, n => set.FindSituation(n) != null), endless = true, bands = { new MoveBand() } };
+            if ((set.AllMoves.FirstOrDefault(m => m.Kind != MoveKind.Attack) ?? set.AllMoves.FirstOrDefault()) is { } move) situation.bands[0].choices.Add(new MoveChoice { move = move.name, weight = 100f });
+            Change(set, "Add Situation", () => set.situations.Insert(0, situation));
+            return situation;
+        }
+
+        /// <summary>Copies a move of its own.</summary>
+        public static Move Duplicate(Moveset set, Move move)
+        {
+            Move twin = null;
+            int index = set.moves.IndexOf(move);
+            FromCopy(set, copy => twin = copy.moves[index]);
+            twin.name = Free(move.name, n => set.FindMove(n) != null);
+            Change(set, "Duplicate Move", () => set.moves.Insert(index + 1, twin));
+            return twin;
+        }
+
+        /// <summary>Copies a situation of its own.</summary>
+        public static Situation Duplicate(Moveset set, Situation situation)
+        {
+            Situation twin = null;
+            int index = set.situations.IndexOf(situation);
+            FromCopy(set, copy => twin = copy.situations[index]);
+            twin.name = Free(situation.name, n => set.FindSituation(n) != null);
+            Change(set, "Duplicate Situation", () => set.situations.Insert(index + 1, twin));
+            return twin;
+        }
+
+        /// <summary>Removes a move of its own. When it took the place of an inherited one, that one is back; otherwise nothing chooses it any more.</summary>
+        public static void Remove(Moveset set, Move move) => Change(set, "Remove Move", () =>
+        {
+            set.moves.Remove(move);
+            set.Changed();
+            if (set.FindMove(move.name) != null) return;
+            foreach (var band in set.situations.SelectMany(s => s.bands)) band.choices.RemoveAll(c => c.move == move.name);
+        });
+
+        /// <summary>Removes a situation of its own. When it took the place of an inherited one, that one is back.</summary>
+        public static void Remove(Moveset set, Situation situation) => Change(set, "Remove Situation", () => set.situations.Remove(situation));
+
+        /// <summary>
+        /// Whether <see cref="Shift"/> does anything. One that takes the place of an inherited one stays in that place, and none
+        /// goes behind the last inherited one, which holds for everything that is left.
+        /// </summary>
+        public static bool CanShift(Moveset set, Situation situation, int by)
+        {
+            if (!set.situations.Contains(situation) || Replaces(set, situation)) return false;
+            int to = set.AllSituations.ToList().IndexOf(situation) + by;
+            return to >= 0 && to < set.AllSituations.Count - (set.basedOn && set.AllSituations.Any(s => !IsNew(set, s)) ? 1 : 0);
+        }
+
+        static bool IsNew(Moveset set, Situation situation) => set.situations.Contains(situation) && !Replaces(set, situation);
+
+        /// <summary>Asks a situation of its own earlier or later. Past an inherited one, it is asked before the one that follows from then on.</summary>
+        public static void Shift(Moveset set, Situation situation, int by)
+        {
+            if (!CanShift(set, situation, by)) return;
+            var order = set.AllSituations.ToList();
+            int to = order.IndexOf(situation) + by;
+            order.Remove(situation);
+            order.Insert(to, situation);
+            Change(set, "Move Situation", () =>
+            {
+                foreach (var own in order.Where(s => IsNew(set, s)).ToList()) own.before = order.Skip(order.IndexOf(own) + 1).FirstOrDefault(s => !IsNew(set, s))?.name ?? "";
+                set.situations = order.Where(set.situations.Contains).ToList();
+            });
+        }
+
+        /// <summary>Gives a move another name, everywhere: also where it is chosen, and in every moveset that is based on this one.</summary>
+        /// <returns>False when the name is empty or taken.</returns>
+        public static bool Rename(Moveset set, Move move, string name)
+        {
+            string old = move.name;
+            if (string.IsNullOrWhiteSpace(name) || name == old || set.FindMove(name) != null) return false;
+            var heirs = Replaces(set, move) ? new List<Moveset>() : Descendants(set);
+            Change(heirs.Prepend(set), "Rename Move", () =>
+            {
+                foreach (var one in heirs.Prepend(set))
+                {
+                    foreach (var known in one.moves.Where(m => m.name == old)) known.name = name;
+                    foreach (var choice in one.situations.SelectMany(s => s.bands).SelectMany(b => b.choices).Where(c => c.move == old)) choice.move = name;
+                    Replace(one.without, old, name);
+                }
+            });
+            return true;
+        }
+
+        /// <summary>Gives a situation another name, also in every moveset that is based on this one.</summary>
+        /// <returns>False when the name is empty or taken.</returns>
+        public static bool Rename(Moveset set, Situation situation, string name)
+        {
+            string old = situation.name;
+            if (string.IsNullOrWhiteSpace(name) || name == old || set.FindSituation(name) != null) return false;
+            var heirs = Replaces(set, situation) ? new List<Moveset>() : Descendants(set);
+            Change(heirs.Prepend(set), "Rename Situation", () =>
+            {
+                foreach (var one in heirs.Prepend(set))
+                {
+                    foreach (var known in one.situations)
+                    {
+                        if (known.name == old) known.name = name;
+                        if (known.before == old) known.before = name;
+                    }
+                    Replace(one.without, old, name);
+                }
+            });
+            return true;
+        }
+
+        static void Replace(List<string> names, string old, string name) { for (int i = 0; i < names.Count; i++) if (names[i] == old) names[i] = name; }
+        #endregion
+
+        #region Distances and shares
+        /// <summary>Moves an edge between two stretches: 0 is where the first one begins, 1 where it ends, and so on. It stays between its neighbours.</summary>
+        public static void SetEdge(Situation situation, int edge, float metres)
+        {
+            float low = edge == 0 ? 0f : situation.StartOf(edge - 1) + Shortest;
+            float high = edge >= situation.bands.Count ? float.PositiveInfinity : situation.EndOf(edge) - Shortest;
+            metres = Mathf.Clamp(Mathf.Round(metres / Step) * Step, low, Mathf.Max(low, high));
+            if (edge == 0) situation.from = metres; else situation.bands[edge - 1].until = metres;
+        }
+
+        /// <summary>Per cent of the times that a choice is made, as long as nothing speaks against any of them.</summary>
+        public static float ShareOf(MoveBand band, int choice)
+        {
+            float total = band.choices.Sum(c => c.weight);
+            return total > 0f ? band.choices[choice].weight / total * 100f : 0f;
+        }
+
+        /// <summary>Moves the border between two choices; the others keep their share.</summary>
+        /// <param name="band">The stretch.</param>
+        /// <param name="left">The choice before the border.</param>
+        /// <param name="right">The one behind it.</param>
+        /// <param name="percent">Where the border lies, from 0 to 100.</param>
+        public static void SetBorder(MoveBand band, MoveChoice left, MoveChoice right, float percent)
+        {
+            float total = band.choices.Sum(c => c.weight), before = band.choices.Take(band.choices.IndexOf(left)).Sum(c => c.weight), both = left.weight + right.weight;
+            // One per cent at least stays for each: a border that nobody sees cannot be pulled back.
+            float least = Mathf.Min(total * 0.01f, both * 0.5f);
+            left.weight = Mathf.Clamp(Mathf.Round(percent - before / total * 100f) * 0.01f * total, least, both - least);
+            right.weight = both - left.weight;
+        }
+
+        /// <summary>Cuts a stretch in two that choose the same.</summary>
+        public static void Split(Moveset set, Situation situation, int band, float at) => Change(set, "Split Distance", () =>
+        {
+            var whole = situation.bands[band];
+            var near = new MoveBand { choices = whole.choices.Select(c => new MoveChoice { move = c.move, weight = c.weight }).ToList() };
+            float start = situation.StartOf(band), end = situation.EndOf(band);
+            near.until = Mathf.Clamp(Mathf.Round(at / Step) * Step, start + Shortest, float.IsPositiveInfinity(end) ? float.MaxValue : Mathf.Max(start + Shortest, end - Shortest));
+            if (whole.until <= near.until) whole.until = near.until + 4f;
+            situation.bands.Insert(band, near);
+        });
+
+        /// <summary>Removes a stretch; the one before it, or else the one after it, takes its place.</summary>
+        public static void RemoveBand(Moveset set, Situation situation, int band) => Change(set, "Remove Distance", () =>
+        {
+            if (band > 0 && !(situation.endless && band == situation.bands.Count - 1)) situation.bands[band - 1].until = situation.bands[band].until;
+            situation.bands.RemoveAt(band);
+        });
+        #endregion
+    }
+}

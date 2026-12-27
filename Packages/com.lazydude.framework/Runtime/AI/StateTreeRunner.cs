@@ -76,6 +76,15 @@ namespace LazyDude.AI
                 var state = Instance.Active[i];
                 page.Row(new string(' ', i * 3) + state.name, $"{state.ActiveTime:0.0} s", i == Instance.Active.Count - 1 ? DebugPage.Good : DebugPage.Plain);
             }
+            if (Instance.Moves is { } moves)
+            {
+                page.Group("Moves");
+                for (int i = moves.Decisions.Count - 1; i >= Mathf.Max(0, moves.Decisions.Count - 4); i--)
+                {
+                    var choice = moves.Decisions[i];
+                    page.Row(choice.Move, $"{choice.Situation} at {choice.Gap:0.0} m, {choice.Share:0} %: {choice.Outcome}", choice.End == MoveEnd.None ? DebugPage.Good : DebugPage.Quiet);
+                }
+            }
             page.Group("Last changes");
             log.Describe(page);
         }
