@@ -52,10 +52,7 @@ namespace LazyDude.Animation.EditorTools
 
         /// <summary>The sections that a role plays one after the other.</summary>
         public static IEnumerable<MontageSection> Sections(PairedRole role)
-        {
-            var seen = new HashSet<MontageSection>();
-            for (var section = role.FirstSection; section != null && seen.Add(section); section = string.IsNullOrEmpty(section.next) ? null : role.montage.Section(section.next)) yield return section;
-        }
+            => role.FirstSection is { } first ? role.montage.PlayedFrom(first.name).Select(p => p.Section) : Enumerable.Empty<MontageSection>();
 
         /// <summary>Puts the characters on the stage; call it when a montage has changed.</summary>
         public void Rebuild()

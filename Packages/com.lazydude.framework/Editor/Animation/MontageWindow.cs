@@ -302,16 +302,7 @@ namespace LazyDude.Animation.EditorTools
             if (notify is AnimNotifyState window)
                 notifyFields.Add(EditorUi.Number("Duration (s)", window.duration, v => MoveNotify(notifyIndex, Notify.time, Mathf.Max(v, AnimNotifyState.Shortest), true)));
 
-            var serialized = new SerializedObject(montage);
-            var property = serialized.FindProperty(nameof(MontageAsset.sections)).GetArrayElementAtIndex(sectionIndex)
-                .FindPropertyRelative(nameof(MontageSection.notifies)).GetArrayElementAtIndex(notifyIndex);
-            var fields = new VisualElement();   // an element can be bound to one montage only
-            notifyFields.Add(fields);
-            var end = property.GetEndProperty();
-            for (bool more = property.NextVisible(true); more && !SerializedProperty.EqualContents(property, end); more = property.NextVisible(false))
-                if (property.name != nameof(AnimNotify.time) && property.name != nameof(AnimNotifyState.duration)) fields.Add(new PropertyField(property.Copy()));
-            fields.Bind(serialized);
-            fields.TrackSerializedObjectValue(serialized, _ => RefreshTimeline());
+            notifyFields.Add(NotifyTypes.Fields(montage, sectionIndex, notifyIndex, RefreshTimeline));
             notifyFields.Add(EditorUi.Button("Remove", "Delete key", RemoveNotify));
             if (notify is MotionWarpWindow warp) AddWarpTry(warp);
         }

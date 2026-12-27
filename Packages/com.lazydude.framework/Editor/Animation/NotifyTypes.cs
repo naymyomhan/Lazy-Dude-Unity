@@ -4,7 +4,9 @@ using System.Linq;
 using System.Reflection;
 using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
+using UnityEditor.UIElements;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace LazyDude.Animation.EditorTools
 {
@@ -36,6 +38,22 @@ namespace LazyDude.Animation.EditorTools
 
         /// <summary>Shown on the timeline.</summary>
         public static string Label(AnimNotify notify) => string.IsNullOrEmpty(notify.Label) ? Of(notify).name : notify.Label;
+
+        /// <summary>The values of a notify, without its time and duration, which the timeline shows.</summary>
+        /// <param name="changed">Something in the montage changed.</param>
+        public static VisualElement Fields(MontageAsset montage, int section, int notify, Action changed = null)
+        {
+            var serialized = new SerializedObject(montage);
+            var property = serialized.FindProperty(nameof(MontageAsset.sections)).GetArrayElementAtIndex(section)
+                .FindPropertyRelative(nameof(MontageSection.notifies)).GetArrayElementAtIndex(notify);
+            var fields = new VisualElement();   // an element can be bound to one montage only
+            var end = property.GetEndProperty();
+            for (bool more = property.NextVisible(true); more && !SerializedProperty.EqualContents(property, end); more = property.NextVisible(false))
+                if (property.name != nameof(AnimNotify.time) && property.name != nameof(AnimNotifyState.duration)) fields.Add(new PropertyField(property.Copy()));
+            fields.Bind(serialized);
+            if (changed != null) fields.TrackSerializedObjectValue(serialized, _ => changed());
+            return fields;
+        }
 
         public static AnimNotify Clone(AnimNotify notify) => (AnimNotify)JsonUtility.FromJson(JsonUtility.ToJson(notify), notify.GetType());
     }

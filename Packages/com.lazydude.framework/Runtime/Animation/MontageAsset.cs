@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -29,6 +30,30 @@ namespace LazyDude.Animation
 
         /// <summary>Seconds of the clip that are played.</summary>
         public float Length => end - start;
+    }
+
+    /// <summary>
+    /// A section where it lies in a run of its montage. The times of a section are those of its clip; how long the player
+    /// waits for something also depends on the speeds and on the sections before.
+    /// </summary>
+    public readonly struct PlayedSection
+    {
+        /// <summary>The section.</summary>
+        public readonly MontageSection Section;
+        /// <summary>Seconds after the start of the run.</summary>
+        public readonly float Begins;
+
+        /// <summary>Describes a section of a run.</summary>
+        public PlayedSection(MontageSection section, float begins) => (Section, Begins) = (section, begins);
+
+        /// <summary>Seconds after the start of the run.</summary>
+        public float Ends => Begins + Section.Length / Section.rate;
+        /// <summary>When in the run a moment of the clip is shown.</summary>
+        /// <param name="clipTime">Seconds of the clip, as the notifies of the section have them.</param>
+        public float TimeOf(float clipTime) => Begins + (clipTime - Section.start) / Section.rate;
+        /// <summary>Which moment of the clip is shown then.</summary>
+        /// <param name="time">Seconds after the start of the run.</param>
+        public float ClipTimeAt(float time) => Section.start + (time - Begins) * Section.rate;
     }
 
     /// <summary>
@@ -67,6 +92,22 @@ namespace LazyDude.Animation
         public bool IsFullBody => !mask;
         /// <summary>A section by name, or null.</summary>
         public MontageSection Section(string sectionName) => Array.Find(sections, s => s.name == sectionName);
+
+        /// <summary>
+        /// What a run goes through by itself: this section and those that follow, in order. One that repeats comes once.
+        /// Empty when there is no such section.
+        /// </summary>
+        public List<PlayedSection> PlayedFrom(string sectionName)
+        {
+            var played = new List<PlayedSection>();
+            float time = 0f;
+            for (var section = Section(sectionName); section != null && !played.Exists(p => p.Section == section); section = string.IsNullOrEmpty(section.next) ? null : Section(section.next))
+            {
+                played.Add(new PlayedSection(section, time));
+                time = played[^1].Ends;
+            }
+            return played;
+        }
 
         void OnValidate()
         {

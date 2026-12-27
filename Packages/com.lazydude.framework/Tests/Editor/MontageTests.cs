@@ -14,6 +14,12 @@ namespace LazyDude.Tests
     {
         class Owner : MonoBehaviour, IGameplayTagOwner { public GameplayTagCounter Tags { get; } = new GameplayTagCounter(); }
 
+        class Archer : MonoBehaviour, IWarpAimer
+        {
+            public readonly List<float> aims = new List<float>();
+            public void TakeAim(float metres) => aims.Add(metres);
+        }
+
         class Probe : AnimNotifyState
         {
             public List<string> log;
@@ -80,6 +86,100 @@ namespace LazyDude.Tests
         void Run(float seconds, float dt = 0.1f)
         {
             for (int i = 0, n = Mathf.RoundToInt(seconds / dt); i < n; i++) player.Tick(dt);
+        }
+
+        [Test] public void Aims_as_long_as_the_window_is_open([Values(0.07f, 0.033f, 0.008f)] float dt)
+        {
+            var archer = owner.gameObject.AddComponent<Archer>();
+            var montage = Montage(("A", 1f, ""));
+            montage.sections[0].rate = 0.5f;
+            montage.sections[0].notifies = new AnimNotify[] { new TrackTargetWindow { time = 0.2f, duration = 0.3f, followSpeed = 4f } };
+            player.Play(montage);
+            Run(0.35f, dt);
+            Assert.IsEmpty(archer.aims);
+            Run(0.8f, dt);
+            Assert.AreEqual(4f * 0.6f, archer.aims.Sum(), 1e-3f, "as far as it may in the 0.6 s that a player sees");
+            int before = archer.aims.Count;
+            Run(0.4f, dt);
+            Assert.AreEqual(before, archer.aims.Count, "it has committed");
+        }
+
+        [Test] public void Aims_at_once_without_a_follow_speed()
+        {
+            var archer = owner.gameObject.AddComponent<Archer>();
+            var montage = Montage(("A", 1f, ""));
+            montage.sections[0].notifies = new AnimNotify[] { new TrackTargetWindow { duration = 0.3f } };
+            player.Play(montage);
+            Run(0.3f);
+            Assert.That(archer.aims, Is.Not.Empty.And.All.EqualTo(float.PositiveInfinity));
+        }
+
+        [Test] public void A_run_knows_when_its_sections_are_shown()
+        {
+            var montage = Montage(("Other", 1f, ""), ("A", 0.5f, "B"), ("B", 1f, "C"), ("C", 1f, "C"));
+            montage.sections[2].start = 0.2f;
+            montage.sections[2].rate = 0.5f;
+            var run = montage.PlayedFrom("A");
+            Assert.AreEqual("A B C", string.Join(" ", run.Select(p => p.Section.name)), "one that repeats comes once");
+            Assert.AreEqual(0.5f, run[1].Begins, 1e-5f);
+            Assert.AreEqual(2.1f, run[1].Ends, 1e-5f);
+            Assert.AreEqual(0.9f, run[1].TimeOf(0.4f), 1e-5f);
+            Assert.AreEqual(0.4f, run[1].ClipTimeAt(0.9f), 1e-5f);
+            Assert.AreEqual(2.1f, run[2].Begins, 1e-5f);
+            Assert.IsEmpty(montage.PlayedFrom("Nothing"));
+        }
+
+        // A crouch that is played slowly, then a leap of 2 m by the clip itself.
+        (MontageAsset montage, AnimationDatabase database) Leap()
+        {
+            var montage = Montage(("Crouch", 0.25f, "Leap"), ("Leap", 1f, ""));
+            montage.sections[0].rate = 0.5f;
+            montage.sections[0].notifies = new AnimNotify[] { new TrackTargetWindow { duration = 0.25f } };
+            montage.sections[1].notifies = new AnimNotify[]
+            {
+                new TrackTargetWindow { duration = 0.4f }, new MotionWarpWindow { target = "T", duration = 0.8f, maxDistance = 9f, height = true, arc = 1f }, new Sweep { time = 0.8f, duration = 0.1f },
+            };
+            var database = Keep(ScriptableObject.CreateInstance<AnimationDatabase>());
+            database.clips = montage.sections.Select((s, i) => new ClipInfo { clip = s.clip, length = s.end, rootSampleRate = 1f / s.end, rootPositions = new[] { Vector3.zero, Vector3.forward * 2f * i }, rootYaw = new[] { 0f, 0f } }).ToArray();
+            return (montage, database);
+        }
+
+        [System.Serializable] class Sweep : AnimNotifyState, ISweepNotify { public (string start, string end) Edge => ("", ""); }
+
+        [Test] public void The_picture_shows_the_way_that_the_game_goes([Values(6f, 20f)] float ahead)
+        {
+            var (montage, database) = Leap();
+            var way = MontagePicture.Way(montage.PlayedFrom("Crouch"), database, ahead);
+            Vector3 At(float time) => way.OrderBy(p => Mathf.Abs(p.time - time)).First().place;
+            Assert.AreEqual(0f, At(0.5f).z, 1e-3f, "it crouches");
+            Assert.AreEqual(Mathf.Min(ahead, 9f), At(1.3f).z, 0.05f, "it lands");
+            Assert.AreEqual(1f, way.Max(p => p.place.y), 0.02f);
+            Assert.AreEqual(0f, At(1.3f).y, 0.02f);
+            Assert.AreEqual(1.5f, way[^1].time, 1e-3f);
+        }
+
+        [Test] public void Dragging_in_the_picture_changes_the_montage()
+        {
+            var (montage, _) = Leap();
+            var picture = new MontagePicture();
+            int edits = 0;
+            picture.Edited += () => edits++;
+            picture.Show(montage, "Crouch", 6f, new PictureBand { row = "Dodge", from = 0.6f, to = 1.2f });
+            Assert.AreEqual(0.9f, picture.Commits, 1e-3f);
+            Assert.AreEqual(1.3f, picture.Blow.Value, 1e-3f);
+            picture.Move(0, 0.1f, 0.2f, false);   // the crouch plays at half speed
+            var crouch = (TrackTargetWindow)montage.sections[0].notifies[0];
+            Assert.AreEqual(0.05f, crouch.time, 1e-4f);
+            Assert.AreEqual(0.1f, crouch.duration, 1e-4f);
+            Assert.AreEqual(0, edits, "not before the mouse is let go");
+            picture.Move(1, 0.5f, 5f, true);
+            Assert.AreEqual(1f, ((TrackTargetWindow)montage.sections[1].notifies[0]).End, 1e-4f, "it stays in its section");
+            Assert.AreEqual(1, edits);
+            Assert.AreEqual(1.5f, picture.Commits, 1e-3f);
+            // The window that ends later comes later in the list; the one that was dragged is still the one that is dragged.
+            picture.Move(1, 0.9f, 0.3f, true);
+            Assert.AreEqual("MotionWarpWindow TrackTargetWindow Sweep", string.Join(" ", montage.sections[1].notifies.Select(n => n.GetType().Name)));
+            Assert.AreEqual(0.4f, montage.sections[1].notifies[1].time, 1e-4f);
         }
 
         [Test] public void Notifies_fire_once_however_long_the_frame_is([Values(0.01f, 0.05f, 0.5f)] float dt)

@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.12.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.13.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -119,7 +119,9 @@ when an attack begins, `Release` when it is over. After `CrowdRing.Join` its cir
 5. For your own events derive from `AnimNotify` or `AnimNotifyState`; they show up in the Montage Editor.
 
 A **Motion Warping** window can also carry a clip that stays in place: `Progress` and `Climb` say when it goes forward and up,
-`Arc` bends the way into a jump.
+`Arc` bends the way into a jump. A **Track Target** window keeps aiming it at a target that moves, as fast as its `Follow Speed`
+allows; where it closes, the place stays. For that the script of the character implements `IWarpAimer`. To see and drag all this
+in the inspector of an attack, put a `MontagePicture` there and call `Show(montage, section, metresAhead)`.
 
 For more, next to the Animator of a Humanoid:
 

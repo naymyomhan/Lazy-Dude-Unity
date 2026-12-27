@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.13.0] - 2026-12-28
+
+- New: the event window **Track Target**. While it is open a character keeps aiming its Motion Warping windows at its target;
+  where it closes the character has committed, also in the middle of a leap. `Follow Speed` limits how fast the aim may move, so
+  somebody who is faster gets away. The script of the character implements `IWarpAimer`.
+- New: `MontagePicture`, for the inspector of an attack or a skill. It shows a whole run of a montage in the seconds that a player
+  sees: how far and how high the character goes, until when it follows, where it commits and when the blow comes. The windows
+  below can be dragged there and their values changed, and the game can add stretches of time of its own.
+- New: `MontageAsset.PlayedFrom`, the sections that a run goes through, with the seconds at which they are shown.
+- `TimelineItem` can have limits while it is dragged, or be there only to look at.
+- `NotifyContext.Seconds`: how long a window was open since its last `OnTick`. All ticks together make the whole window, so what
+  happens per second in it is the same at any frame rate.
+- Fixed: a bar of a timeline that was dragged when something else took the mouse was left half moved. The drag now ends there.
+
 ## [0.12.0] - 2026-12-28
 
 - New: `RunUp`, whether somebody who goes up to its target walks there or runs: a chance, the distances between which it counts,

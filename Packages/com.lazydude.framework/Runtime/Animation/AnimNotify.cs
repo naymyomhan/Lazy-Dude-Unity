@@ -13,10 +13,12 @@ namespace LazyDude.Animation
         public readonly MontagePlayback Playback;
         /// <summary>Where in this frame the notify lies: 0 at its start, 1 at its end.</summary>
         public readonly float FrameFraction;
+        /// <summary>In <see cref="AnimNotifyState.OnTick"/>: how long the window was open since the tick before, in seconds of the character. All ticks together make the whole window, at any frame rate.</summary>
+        public readonly float Seconds;
 
         /// <summary>Describes one moment of a montage.</summary>
-        public NotifyContext(MontagePlayer player, MontagePlayback playback, float frameFraction)
-            => (Player, Playback, FrameFraction) = (player, playback, frameFraction);
+        public NotifyContext(MontagePlayer player, MontagePlayback playback, float frameFraction, float seconds = 0f)
+            => (Player, Playback, FrameFraction, Seconds) = (player, playback, frameFraction, seconds);
 
         /// <summary>The character's object.</summary>
         public GameObject Owner => Player.gameObject;

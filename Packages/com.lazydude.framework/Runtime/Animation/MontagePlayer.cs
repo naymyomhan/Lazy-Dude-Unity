@@ -11,7 +11,7 @@ namespace LazyDude.Animation
     public class MontagePlayback
     {
         /// <summary>A window that is open, with what its OnBegin returned.</summary>
-        internal struct OpenWindow { public AnimNotifyState notify; public object state; }
+        internal struct OpenWindow { public AnimNotifyState notify; public object state; public float ticked; }   // ticked: clip time
 
         internal AnimatorGraph.Layer layer;
         internal AnimationClipPlayable playable;
@@ -281,14 +281,17 @@ namespace LazyDude.Animation
             for (int i = playback.openWindows.Count - 1; i >= 0; i--)
             {
                 var open = playback.openWindows[i];
-                open.notify.OnTick(new NotifyContext(this, playback, 1f), open.state);
+                float until = Mathf.Min(to, open.notify.End), speed = section.rate * playback.Rate, seconds = speed > 0f ? (until - open.ticked) / speed : 0f;
+                open.ticked = until;
+                playback.openWindows[i] = open;
+                open.notify.OnTick(new NotifyContext(this, playback, 1f, seconds), open.state);
             }
             foreach (var notify in section.notifies)
             {
                 // The end belongs to the next frame, except for the very end of the section, which has none.
                 if (notify == null || notify.time < from || (notify.time >= to && !(to >= section.end && from < to))) continue;
                 var context = new NotifyContext(this, playback, Fraction(notify.time));
-                if (notify is AnimNotifyState window) playback.openWindows.Add(new MontagePlayback.OpenWindow { notify = window, state = window.OnBegin(context) });
+                if (notify is AnimNotifyState window) playback.openWindows.Add(new MontagePlayback.OpenWindow { notify = window, state = window.OnBegin(context), ticked = window.time });
                 else notify.OnNotify(context);
                 if (playback.WasInterrupted || playback.Section != section) return;
             }

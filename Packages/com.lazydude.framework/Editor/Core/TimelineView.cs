@@ -20,6 +20,10 @@ namespace LazyDude.EditorTools
         public float start, duration;
         /// <summary>Has a length that can be dragged.</summary>
         public bool window;
+        /// <summary>Seconds that it stays between while it is dragged; with the same number twice, the whole timeline.</summary>
+        public float from, to;
+        /// <summary>Only to look at, on a timeline whose other items can be changed.</summary>
+        public bool locked;
     }
 
     /// <summary>
@@ -56,6 +60,8 @@ namespace LazyDude.EditorTools
 
         /// <summary>The track is a heading of those below it.</summary>
         public Func<int, bool> IsHeading;
+        /// <summary>The wheel zooms. Off inside something that scrolls, such as an Inspector.</summary>
+        public bool WheelZooms = true;
 
         /// <summary>An empty timeline.</summary>
         /// <param name="readOnly">The items cannot be changed; each track is one line high.</param>
@@ -207,7 +213,8 @@ namespace LazyDude.EditorTools
             var label = new Label(item.label) { pickingMode = PickingMode.Ignore };
             label.AddToClassList("timeline__label");
             bar.Add(label);
-            if (readOnly) { bar.style.top = 2f; return bar; }   // presses go on to the track and move the playhead
+            if (readOnly) bar.style.top = 2f;
+            if (readOnly || item.locked) return bar;   // presses go on to the track and move the playhead
             if (item.window) { bar.Add(Edge("left")); bar.Add(Edge("right")); }
             bar.AddManipulator(new DragManipulator((x, grabbed, finished, shift) => Drag(index, x, grabbed, finished, shift)));
             bar.AddManipulator(new ContextualMenuManipulator(e => { Select(index); ItemMenu?.Invoke(e.menu, index); e.StopPropagation(); }));
@@ -257,15 +264,16 @@ namespace LazyDude.EditorTools
             }
             float delta = x / Width * viewLength;
             float start = original.start, end = original.start + original.duration, frame = 1f / FrameRate;
+            float first = Mathf.Max(Start, original.from), last = original.to > original.from ? Mathf.Min(duration, original.to) : duration;
             if (Mathf.Abs(x) >= 1f)
             {
                 if (grip == Grip.Whole)
                 {
-                    start = Mathf.Clamp(SnapTo(start + delta), Start, Mathf.Max(Start, duration - original.duration));
+                    start = Mathf.Clamp(SnapTo(start + delta), first, Mathf.Max(first, last - original.duration));
                     end = start + original.duration;
                 }
-                else if (grip == Grip.Start) start = Mathf.Clamp(SnapTo(start + delta), Start, end - frame);
-                else end = Mathf.Clamp(SnapTo(end + delta), start + frame, duration);
+                else if (grip == Grip.Start) start = Mathf.Clamp(SnapTo(start + delta), first, end - frame);
+                else end = Mathf.Clamp(SnapTo(end + delta), start + frame, last);
             }
 
             var item = items[index];
@@ -314,7 +322,7 @@ namespace LazyDude.EditorTools
         void OnWheel(WheelEvent e)
         {
             float x = overlay.WorldToLocal(e.mousePosition).x;
-            if (x < 0f) return;   // over the track names the list scrolls
+            if (x < 0f || !WheelZooms) return;   // over the track names the list scrolls
             float under = TimeAt(x), length = viewLength * Mathf.Pow(1.1f, Mathf.Clamp(e.delta.y, -5f, 5f));
             SetView(under - x / Width * Mathf.Clamp(length, Mathf.Min(ShortestView, duration), duration), length);
             e.StopPropagation();
@@ -418,7 +426,7 @@ namespace LazyDude.EditorTools
     class DragManipulator : PointerManipulator
     {
         readonly Action<float, float?, bool, bool> moved;
-        float pressed;
+        float pressed, last;
         bool dragging;
 
         public DragManipulator(Action<float, float?, bool, bool> moved)
@@ -453,6 +461,7 @@ namespace LazyDude.EditorTools
             if (dragging || !CanStartManipulation(e)) return;
             dragging = true;
             pressed = e.position.x;
+            last = IsBar ? 0f : e.localPosition.x;
             target.CapturePointer(e.pointerId);
             moved(e.localPosition.x, e.localPosition.x, false, e.shiftKey);
             e.StopPropagation();
@@ -460,7 +469,7 @@ namespace LazyDude.EditorTools
 
         void Move(PointerMoveEvent e)
         {
-            if (dragging) moved(Position(e.localPosition, e.position), null, false, e.shiftKey);
+            if (dragging) moved(last = Position(e.localPosition, e.position), null, false, e.shiftKey);
         }
 
         void Up(PointerUpEvent e)
@@ -472,6 +481,12 @@ namespace LazyDude.EditorTools
             e.StopPropagation();
         }
 
-        void Lost(PointerCaptureOutEvent e) => dragging = false;
+        // Something else took the mouse, for example another window: it ends where it was last.
+        void Lost(PointerCaptureOutEvent e)
+        {
+            if (!dragging) return;
+            dragging = false;
+            if (target.panel != null) moved(last, null, true, false);
+        }
     }
 }

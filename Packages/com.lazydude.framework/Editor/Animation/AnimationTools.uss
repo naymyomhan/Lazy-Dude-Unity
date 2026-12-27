@@ -23,3 +23,15 @@
 .anim__side .unity-base-field__label, .anim__list .unity-base-field__label { min-width: 84px; width: 84px; }
 .anim__list-item--new { color: rgb(240, 190, 90); }
 .anim__kind { -unity-font-style: bold; }
+
+/* A run as it is played, in an Inspector: names on the left (100px), time on the right */
+.montage-picture { margin: 2px 0; }
+.montage-picture .timeline { flex-grow: 0; flex-shrink: 0; }
+.montage-picture .timeline__ruler { margin-left: 100px; }
+.montage-picture .timeline__overlay { left: 100px; }
+.montage-picture .timeline__track-name { width: 100px; padding-left: 4px; }
+.way { height: 116px; margin: 0 10px 0 100px; overflow: hidden; background-color: rgba(0, 0, 0, 0.14); }
+.way__label { position: absolute; top: 16px; font-size: 11px; -unity-font-style: bold; }
+.way__readout { position: absolute; left: 4px; top: 1px; font-size: 11px; opacity: 0.75; }
+.way__metre { position: absolute; bottom: 1px; width: 30px; -unity-text-align: upper-center; font-size: 10px; opacity: 0.75; }
+.way__fields { margin: 6px 0 0 0; padding-left: 4px; }
