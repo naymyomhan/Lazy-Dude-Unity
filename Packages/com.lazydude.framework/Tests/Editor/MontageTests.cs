@@ -7,6 +7,7 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
+using UnityEngine.Playables;
 
 namespace LazyDude.Tests
 {
@@ -307,6 +308,23 @@ namespace LazyDude.Tests
             Assert.AreEqual(0.4f, player.PlayedTime, 1e-4f);
             player.JumpToSection("B");
             Assert.AreEqual(0.3f, playback.Time, 1e-4f);
+        }
+
+        [Test] public void A_change_between_two_ticks_is_seen_in_the_same_frame()
+        {
+            var inertializer = player.gameObject.AddComponent<PoseInertializer>();
+            var serialized = new SerializedObject(player);
+            serialized.FindProperty("inertializer").objectReferenceValue = inertializer;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            var montage = Montage(("A", 1f, ""), ("B", 1f, ""));
+            montage.sections[1].start = 0.3f;
+            var playback = player.Play(montage);
+            Run(0.4f);
+            Assert.AreEqual(1f, playback.layer.Weight);
+            player.JumpToSection("B");
+            Assert.AreEqual(0.3, playback.playable.GetTime(), 1e-4, "the section shows where it begins, not the start of its clip");
+            player.Stop(montage, 0.2f);
+            Assert.AreEqual(0f, playback.layer.Weight, "the pose below is there in the frame in which the inertializer remembers the old one");
         }
 
         [Test] public void A_section_may_bring_its_own_blend([Values] bool own)

@@ -148,6 +148,7 @@ namespace LazyDude.Animation
             CloseWindows(Current);
             if (Snaps(Current.Montage)) inertializer.Request(BlendInto(Current.Montage, target));
             EnterSection(Current, target);
+            Show(Current, 0f);
             return true;
         }
 
@@ -325,7 +326,12 @@ namespace LazyDude.Animation
             playback.IsBlendingOut = true;
             playback.blendOutDuration = playback.blendOutLeft = duration;
             LastBlendOut = duration;
-            if (Snaps(playback.Montage)) inertializer.Request(duration);
+            if (Snaps(playback.Montage))
+            {
+                // Now and not with the next Tick: the inertializer takes the pose of this frame for the new one.
+                inertializer.Request(duration);
+                Show(playback, 0f);
+            }
             playback.RaiseBlendingOut();
         }
 

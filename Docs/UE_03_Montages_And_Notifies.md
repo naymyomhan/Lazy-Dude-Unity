@@ -44,5 +44,6 @@ Animation တစ်ခုကို အပိုင်း (section) တွေခ�
 | M20 | ညီတဲ့မြေပေါ် ခုန်တာ၊ ထိုင်ချတာ၊ ကိုယ်ယိမ်းတာ: character နေရာ မပြောင်း | အောင် |
 | M21 | လေထဲမှာ စတဲ့ clip | စတဲ့အမြင့်ကနေ မှန်မှန် ကျ |
 | M22 | Mixamo clip ၃ ခုကို mesh မပါဘဲ သွင်း၊ mesh ပါတဲ့ မူရင်းနဲ့ ယှဉ် | ကြွက်သားတန်ဖိုး အများဆုံး 0.06 ကွာ (လက်ချောင်း) |
+| M23 | `Tick` ပြီးမှ `Stop` ဒါမှမဟုတ် `JumpToSection` (v0.13.1) | အောက်က pose နဲ့ section အစကို အဲ့ဒီ frame မှာပဲ ပြ၊ နောက် frame မှာ မခုန် |
 
-M1 က M9 နဲ့ M12 က M15 ကို `Tests/Editor/MontageTests.cs` မှာ၊ M19 က M21 ကို `LocomotionTests.cs` မှာ၊ M22 ကို ဂိမ်းထဲမှာ၊ M10 ကို package ကို သုံးတဲ့ game ထဲမှာ စမ်းတယ်။
+M1 က M9၊ M12 က M15 နဲ့ M23 ကို `Tests/Editor/MontageTests.cs` မှာ၊ M19 က M21 ကို `LocomotionTests.cs` မှာ၊ M22 ကို ဂိမ်းထဲမှာ၊ M10 ကို package ကို သုံးတဲ့ game ထဲမှာ စမ်းတယ်။

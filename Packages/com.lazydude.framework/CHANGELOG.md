@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.1] - 2026-12-28
+
+- Fixed: a whole-body montage that was stopped after the `Tick` of a frame, as an ability does when something cuts it short, kept
+  its pose for that frame. The `PoseInertializer` took it for the new pose, and the character snapped into the next one a frame
+  later instead of easing into it. The pose below is now there at once.
+- Fixed: `JumpToSection` showed the first frame of the clip for one frame when the section begins later in it.
+
 ## [0.13.0] - 2026-12-28
 
 - New: the event window **Track Target**. While it is open a character keeps aiming its Motion Warping windows at its target;
