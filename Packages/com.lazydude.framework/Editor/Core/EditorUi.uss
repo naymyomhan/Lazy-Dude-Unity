@@ -237,7 +237,8 @@
 .catalog__cell > Label { white-space: normal; }
 .catalog__cell .unity-base-field__label { display: none; }
 .catalog__more { margin: 2px 0 8px 22px; padding: 4px 8px; border-left-width: 2px; border-left-color: rgba(94, 150, 206, 0.6); }
-.moveset__card-row { flex-direction: row; min-height: 24px; padding: 2px 0; border-top-width: 1px; border-top-color: rgba(128, 128, 128, 0.2); }
+.moveset__card-entry { border-top-width: 1px; border-top-color: rgba(128, 128, 128, 0.2); }
+.moveset__card-row { flex-direction: row; min-height: 24px; padding: 2px 0; }
 .moveset__card-row:hover { background-color: rgba(128, 128, 128, 0.12); }
 .moveset__card-row > .moveset__switch { align-self: flex-start; margin-top: 2px; }
 .moveset__card-row--inherited .moveset__card-name { opacity: 0.7; -unity-font-style: italic; }
@@ -246,5 +247,14 @@
 .moveset__card-name > Label { padding: 0; white-space: normal; }
 .moveset__card-does { flex-grow: 1; flex-shrink: 1; flex-basis: 0; }
 .moveset__card-band { flex-direction: row; }
+.moveset__card-details { max-width: 560px; }
+.moveset__card-details .unity-base-field__label { min-width: 130px; width: 130px; }
+.moveset__card .catalog__fold { height: 20px; }
+.moveset__card-does .catalog__fields { max-width: 460px; }
+.answers__cell { width: 190px; flex-shrink: 0; padding-right: 10px; }
+.answers__cell--off .answers__what, .answers__cell--off .answers__chance { opacity: 0.35; }
+.answers__chance { width: 46px; }
+.answers__what { white-space: normal; font-size: 11px; opacity: 0.75; margin-left: 4px; }
+.moveset__card .catalog__row { align-items: flex-start; }
 .moveset__card-band > Label { padding: 0; white-space: normal; flex-shrink: 1; }
 .moveset__card-band > .moveset__card-distance { width: 92px; flex-shrink: 0; opacity: 0.6; }

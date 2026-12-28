@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.20.0] - 2026-12-29
+
+- New: the moveset card of the **Data Catalog** unfolds a situation, to change on the page how often it is answered, at which
+  distance, and with which move how often. An inherited one can be given a version of its own there.
+- New: `MovesetCard.With` shows a field of another asset beside the situation that it belongs to.
+- New: **Compare** in the Data Catalog shows all entries of a list beside each other, or those that the search leaves. Say in
+  `DataCatalog.DescribeAll` what is compared. `CatalogPage.Answers` is a table for it: what each entry answers to what happens,
+  how often and with what, to change right there.
+- Changed: a card of your own that shows only some fields of an asset says so with `CatalogCard.Parts`.
+
 ## [0.19.0] - 2026-12-29
 
 - New: **Data Catalog** (**Tools > LazyDude > Data Catalog**): enemies, weapons or whatever a game is made of as lists, and for

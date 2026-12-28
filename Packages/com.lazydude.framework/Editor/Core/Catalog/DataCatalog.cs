@@ -36,6 +36,7 @@ namespace LazyDude.EditorTools
         internal abstract string Name(Object entry);
         internal abstract bool Has(Object entry);
         internal abstract void Fill(CatalogPage page);
+        internal abstract void FillAll(CatalogPage page, IReadOnlyList<Object> entries);
 
         /// <summary>All lists of the project, in their order.</summary>
         internal static List<DataCatalog> All() => TypeCache.GetTypesDerivedFrom<DataCatalog>()
@@ -54,6 +55,8 @@ namespace LazyDude.EditorTools
 
         /// <summary>Says what is on the page of an entry. It is asked again after every change, so it only reads.</summary>
         protected abstract void Describe(CatalogPage page, T entry);
+        /// <summary>Says what is on the page about all entries together, to compare them. Nothing: there is no such page.</summary>
+        protected virtual void DescribeAll(CatalogPage page, IReadOnlyList<T> entries) { }
         /// <summary>False leaves an entry out of the list.</summary>
         protected virtual bool Shows(T entry) => true;
         /// <summary>Its name in the list.</summary>
@@ -62,5 +65,6 @@ namespace LazyDude.EditorTools
         internal override string Name(Object entry) => NameOf((T)entry);
         internal override bool Has(Object entry) => Shows((T)entry);
         internal override void Fill(CatalogPage page) => Describe(page, (T)page.Entry);
+        internal override void FillAll(CatalogPage page, IReadOnlyList<Object> entries) => DescribeAll(page, entries.Cast<T>().ToList());
     }
 }

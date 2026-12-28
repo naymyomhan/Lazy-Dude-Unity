@@ -25,8 +25,8 @@ namespace LazyDude.EditorTools
         /// <summary>Something has changed. The card is described anew after every change; this is what it would be now.</summary>
         public virtual void Refresh(CatalogCard now) { }
 
-        /// <summary>Of an asset that the card shows in part, the paths of the fields it shows; null when it shows all of it or none.</summary>
-        internal virtual (Object asset, IReadOnlyList<string> fields)? Part => null;
+        /// <summary>Of the assets that the card shows only in part, the paths of the fields it shows. The last card of the page has the rest.</summary>
+        public virtual IEnumerable<(Object asset, IReadOnlyList<string> fields)> Parts => Array.Empty<(Object, IReadOnlyList<string>)>();
 
         internal static string Ids(IEnumerable<Object> assets) => string.Join(" ", assets.Select(a => a ? a.GetEntityId().ToString() : "-"));
 
@@ -55,7 +55,7 @@ namespace LazyDude.EditorTools
 
         public override IEnumerable<Object> Assets { get { if (asset) yield return asset; } }
         public override string Shape => base.Shape + " " + string.Join(",", fields);
-        internal override (Object, IReadOnlyList<string>)? Part => asset && fields.Length > 0 ? (asset, fields) : null;
+        public override IEnumerable<(Object asset, IReadOnlyList<string> fields)> Parts { get { if (asset && fields.Length > 0) yield return (asset, fields); } }
 
         public override VisualElement Build()
         {
@@ -82,14 +82,13 @@ namespace LazyDude.EditorTools
         internal static RestCard For(CatalogPage page)
         {
             var named = new Dictionary<Object, HashSet<string>> { [page.Entry] = new HashSet<string>() };
-            foreach (var part in page.Cards.Select(c => c.Part))
+            foreach (var (asset, fields) in page.Cards.SelectMany(c => c.Parts))
             {
-                if (part is not { } shown) continue;
-                if (!named.TryGetValue(shown.asset, out var paths)) named[shown.asset] = paths = new HashSet<string>();
-                paths.UnionWith(shown.fields);
+                if (!named.TryGetValue(asset, out var paths)) named[asset] = paths = new HashSet<string>();
+                paths.UnionWith(fields);
             }
             // One card may show an asset in part, and another all of it.
-            var whole = page.Cards.Where(c => c.Part == null).SelectMany(c => c.Assets).ToHashSet();
+            var whole = page.Cards.SelectMany(c => c.Assets.Except(c.Parts.Select(p => p.asset))).ToHashSet();
             var rest = named.Where(n => !whole.Contains(n.Key)).Select(n => (n.Key, Unnamed(n.Key, n.Value))).Where(r => r.Item2.Count > 0).ToList();
             return rest.Count > 0 ? new RestCard(rest) : null;
         }

@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.19.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.20.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -98,14 +98,22 @@ class EnemyCatalog : DataCatalog<Enemy>          // a component on the root of a
         page.Table("Attacks", attacks.Keys).Fields("power", "stagger")   // edited side by side
             .Text("Damage", a => $"{enemy.strength * a.power:0}")        // worked out, only read
             .Button("Montage", "", a => MontageWindow.Open(a.montage));
-        page.Moveset("Behaviour", enemy.moveset);                        // what it does when, to switch on and off
+        page.Moveset("Behaviour", enemy.moveset)                         // what it does when, to switch on and off and to change
+            .With("Its guard held", enemy.guard, "chance");              // a field that belongs to one of its answers
+    }
+
+    protected override void DescribeAll(CatalogPage page, IReadOnlyList<Enemy> enemies)
+    {
+        page.Answers("What They Answer", enemies, e => e.moveset);       // each enemy against everything that can happen
+        page.Table("Bodies", enemies.Select(e => e.stats)).Fields("health", "speed");
     }
 }
 ```
 
 The page keeps nothing itself: it changes the assets, with Undo, and as overrides in a prefab variant. Fields that you do not
 name are in a last card, **Everything Else**, so nothing is hidden. The page says when another entry uses the same asset, and
-an entry in which Data Validation finds something has a mark in the list. For a card of your own derive from `CatalogCard`.
+an entry in which Data Validation finds something has a mark in the list. **Compare** shows all entries beside each other, or
+those that the search leaves, when the catalog has a `DescribeAll`. For a card of your own derive from `CatalogCard`.
 
 ## Save games in four steps
 

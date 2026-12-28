@@ -17,7 +17,7 @@ namespace LazyDude.EditorTools
 
         CatalogPage(Object entry) => Entry = entry;
 
-        /// <summary>What the page is about.</summary>
+        /// <summary>What the page is about; null on the page about all entries.</summary>
         public Object Entry { get; }
         /// <summary>The cards in their order.</summary>
         public IReadOnlyList<CatalogCard> Cards => cards;
@@ -28,11 +28,28 @@ namespace LazyDude.EditorTools
         internal static CatalogPage Of(DataCatalog catalog, Object entry)
         {
             var page = new CatalogPage(entry);
-            try { catalog.Fill(page); }
-            catch (Exception e) { page.Error = $"{catalog.GetType().Name} could not describe it: {e.Message}"; }
+            page.Describe(catalog, () => catalog.Fill(page));
             if (RestCard.For(page) is { } rest) page.cards.Add(rest);
             return page;
         }
+
+        /// <summary>What a catalog says about all of its entries. It has no card when the catalog has no such page.</summary>
+        internal static CatalogPage OfAll(DataCatalog catalog, IReadOnlyList<Object> entries)
+        {
+            var page = new CatalogPage(null);
+            page.Describe(catalog, () => catalog.FillAll(page, entries));
+            return page;
+        }
+
+        void Describe(DataCatalog catalog, Action how)
+        {
+            try { how(); }
+            catch (Exception e) { Error = $"{catalog.GetType().Name} could not describe it: {e.Message}"; }
+        }
+
+        /// <summary>Shows the page of another entry of the same list, for a card that leads to it.</summary>
+        public void Show(Object entry) => Shown?.Invoke(entry);
+        internal Action<Object> Shown { get; set; }
 
         /// <summary>A card with fields of the entry itself, by the path of the property, such as "speed" or "guard.angle".</summary>
         public void Card(string title, params string[] fields) => Add(new FieldsCard(title, Entry, fields));

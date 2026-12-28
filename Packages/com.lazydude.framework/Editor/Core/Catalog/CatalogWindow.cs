@@ -21,6 +21,7 @@ namespace LazyDude.EditorTools
 
         [SerializeField] string chosenCatalog = "";
         [SerializeField] Object entry;
+        [SerializeField] bool all;
 
         IReadOnlyList<DataCatalog> catalogs = Array.Empty<DataCatalog>();
         List<Object> entries = new List<Object>(), shown = new List<Object>();
@@ -31,6 +32,7 @@ namespace LazyDude.EditorTools
         DataCatalog catalog;
         VisualElement tabs, problems, usedBy;
         ToolbarSearchField search;
+        Button compare;
         ListView list;
         ScrollView content;
         bool stale;
@@ -74,24 +76,25 @@ namespace LazyDude.EditorTools
             tabs = EditorUi.Box("catalog__tabs");
             search = new ToolbarSearchField { tooltip = "Show only entries with this text" };
             search.style.width = StyleKeyword.Auto;
-            search.RegisterValueChangedCallback(_ => Filter());
+            search.RegisterValueChangedCallback(_ => { Filter(); if (all) ShowPage(); });
             list = new ListView { fixedItemHeight = 24f, selectionType = SelectionType.Single, makeItem = EditorUi.ListItem, bindItem = BindRow };
             list.AddToClassList("tool__list");
-            list.selectionChanged += _ => { if (list.selectedIndex >= 0 && shown[list.selectedIndex] != entry) Select(catalog, shown[list.selectedIndex]); };
+            list.selectionChanged += _ => { if (list.selectedIndex >= 0 && (all || shown[list.selectedIndex] != entry)) Select(catalog, shown[list.selectedIndex]); };
+            compare = EditorUi.Button("Compare", "All of the list beside each other. The search leaves out the others.", () => Select(catalog, entry, true));
             content = new ScrollView();
             content.AddToClassList("tool__grow");
-            rootVisualElement.Add(EditorUi.Split(0, 230f, TwoPaneSplitViewOrientation.Horizontal, "catalog", EditorUi.Box("tool__pane", tabs, search, list), EditorUi.Box("tool__pane catalog", content)));
+            rootVisualElement.Add(EditorUi.Split(0, 230f, TwoPaneSplitViewOrientation.Horizontal, "catalog", EditorUi.Box("tool__pane", tabs, search, compare, list), EditorUi.Box("tool__pane catalog", content)));
             content.schedule.Execute(Tick).Every(200);
-            Select(catalogs.FirstOrDefault(c => c.GetType().FullName == chosenCatalog) ?? catalogs[0], first);
+            Select(catalogs.FirstOrDefault(c => c.GetType().FullName == chosenCatalog) ?? catalogs[0], first, all);
         }
         #endregion
 
         #region The list
-        /// <summary>Shows the page of an entry, and its list.</summary>
-        internal void Select(DataCatalog which, Object what)
+        /// <summary>Shows the page of an entry, or that of all, and its list.</summary>
+        internal void Select(DataCatalog which, Object what, bool together = false)
         {
             bool other = which != catalog;
-            (catalog, chosenCatalog, entry) = (which, which.GetType().FullName, what);
+            (catalog, chosenCatalog, entry, all) = (which, which.GetType().FullName, what, together);
             if (other)
             {
                 tabs.Clear();
@@ -113,6 +116,9 @@ namespace LazyDude.EditorTools
             if (list == null) return;
             entries = catalog.Entries();
             if (!entries.Contains(entry)) entry = entries.FirstOrDefault();
+            bool comparable = CatalogPage.OfAll(catalog, entries) is var about && (about.Cards.Count > 0 || about.Error != null);
+            EditorUi.Show(compare, comparable);
+            all &= comparable;
             Filter();
             ShowPage();
             lookAt = 0.0;
@@ -127,7 +133,11 @@ namespace LazyDude.EditorTools
             Mark();
         }
 
-        void Mark() => list.SetSelectionWithoutNotify(shown.Contains(entry) ? new[] { shown.IndexOf(entry) } : Array.Empty<int>());
+        void Mark()
+        {
+            list.SetSelectionWithoutNotify(!all && shown.Contains(entry) ? new[] { shown.IndexOf(entry) } : Array.Empty<int>());
+            compare.EnableInClassList("catalog__tab--on", all);
+        }
 
         void BindRow(VisualElement row, int at)
         {
@@ -143,22 +153,16 @@ namespace LazyDude.EditorTools
         void ShowPage()
         {
             var offset = content.scrollOffset;
-            bool same = page != null && page.Entry == entry;
+            bool same = page != null && page.Entry == (all ? null : entry);
             content.Clear();
             shares.Clear();
             built.Clear();
             (page, stale) = (null, false);
             if (!entry) { content.Add(EditorUi.Empty(entries.Count == 0 ? $"There is nothing of the kind {catalog.EntryType.Name} in the project." : "Choose one on the left.")); return; }
 
-            page = CatalogPage.Of(catalog, entry);
+            page = Describe();
             edits = page.Edits;
-            var main = entry is Component part ? part.gameObject : entry;
-            var name = EditorUi.Text(catalog.Name(entry), "catalog__title");
-            name.tooltip = AssetDatabase.GetAssetPath(entry);
-            var head = EditorUi.Box("catalog__head", new Image { image = AssetPreview.GetMiniThumbnail(main) }, name,
-                EditorUi.Button("Select", "Selects it, so that the Inspector shows it.", () => { Selection.activeObject = main; EditorGUIUtility.PingObject(main); }));
-            if (main is GameObject) head.Add(EditorUi.Button("Open Prefab", "Opens the prefab, to change its model and its parts.", () => AssetDatabase.OpenAsset(main)));
-            content.Add(head);
+            content.Add(all ? EditorUi.Box("catalog__head", EditorUi.Text(shown.Count == entries.Count ? $"All {catalog.Title}" : $"{catalog.Title}, {shown.Count} of {entries.Count}", "catalog__title")) : Head());
             content.Add(usedBy = EditorUi.Box("chips"));
             content.Add(problems = new VisualElement());
             foreach (var card in page.Cards) content.Add(Card(card));
@@ -167,10 +171,28 @@ namespace LazyDude.EditorTools
             if (same) content.schedule.Execute(() => content.scrollOffset = offset).ExecuteLater(30);
         }
 
+        CatalogPage Describe()
+        {
+            var made = all ? CatalogPage.OfAll(catalog, shown) : CatalogPage.Of(catalog, entry);
+            made.Shown = one => Select(catalog, one);
+            return made;
+        }
+
+        VisualElement Head()
+        {
+            var main = entry is Component part ? part.gameObject : entry;
+            var name = EditorUi.Text(catalog.Name(entry), "catalog__title");
+            name.tooltip = AssetDatabase.GetAssetPath(entry);
+            var head = EditorUi.Box("catalog__head", new Image { image = AssetPreview.GetMiniThumbnail(main) }, name,
+                EditorUi.Button("Select", "Selects it, so that the Inspector shows it.", () => { Selection.activeObject = main; EditorGUIUtility.PingObject(main); }));
+            if (main is GameObject) head.Add(EditorUi.Button("Open Prefab", "Opens the prefab, to change its model and its parts.", () => AssetDatabase.OpenAsset(main)));
+            return head;
+        }
+
         VisualElement Card(CatalogCard card)
         {
             bool rest = card is RestCard;
-            string key = FoldKey + chosenCatalog + "." + (rest ? "Rest" : card.Title);
+            string key = FoldKey + chosenCatalog + (all ? ".All." : ".") + (rest ? "Rest" : card.Title);
             var fold = new Foldout { text = card.Title, value = EditorPrefs.GetBool(key, !rest) };
             fold.AddToClassList("catalog__card");
             var share = EditorUi.Text("", "catalog__share");
@@ -198,23 +220,24 @@ namespace LazyDude.EditorTools
         {
             if (page == null) return;
             problems.Clear();
-            var wrong = index.ProblemsOf(entry);
+            var wrong = all ? Array.Empty<string>() : index.ProblemsOf(entry);
             if (page.Error != null && !wrong.Contains(page.Error)) problems.Add(CatalogCard.Problem(page.Error));
             foreach (string text in wrong) problems.Add(CatalogCard.Problem(text));
             usedBy.Clear();
-            var users = index.UsersOf(entry, entry).ToList();
+            var users = all ? new List<(DataCatalog catalog, Object entry)>() : index.UsersOf(entry, entry).ToList();
             EditorUi.Show(usedBy, users.Count > 0);
             if (users.Count > 0) usedBy.Add(EditorUi.Hint("Used by"));
             foreach (var (where, who) in users) usedBy.Add(EditorUi.Button(where.Name(who), $"Shows its page in {where.Title}.", () => Select(where, who)));
             foreach (var (card, label) in shares)
             {
-                var assets = card.Assets.Where(a => a && a != entry).Distinct().ToList();
+                var assets = card.Assets.Where(a => a && (all || a != entry)).Distinct().ToList();
                 var shared = assets.GroupBy(Users).Where(g => g.Key != "").ToList();
                 EditorUi.Show(label, shared.Count > 0);
                 label.text = "What you change here changes there as well: " + string.Join(";  ", shared.Select(g => g.Key + (assets.Count == 1 ? "" : g.Count() == assets.Count ? " (all of them)" : $" ({string.Join(", ", g.Select(a => a.name))})")));
             }
 
-            string Users(Object asset) => string.Join(", ", index.UsersOf(asset, entry).GroupBy(u => u.catalog).Select(g => (g.Key == catalog ? "" : g.Key.Title + " › ") + Names(g.Select(u => g.Key.Name(u.entry)).ToList())));
+            // Beside each other everybody is on the page; there it only matters who shares.
+            string Users(Object asset) => all && index.UsersOf(asset, null).Count() < 2 ? "" : string.Join(", ", index.UsersOf(asset, all ? null : entry).GroupBy(u => u.catalog).Select(g => (g.Key == catalog ? "" : g.Key.Title + " › ") + Names(g.Select(u => g.Key.Name(u.entry)).ToList())));
             static string Names(List<string> all) => string.Join(", ", all.Take(MaxNames)) + (all.Count > MaxNames ? $" and {all.Count - MaxNames} more" : "");
         }
         #endregion
@@ -238,7 +261,7 @@ namespace LazyDude.EditorTools
         /// <summary>Takes over what has changed in the assets.</summary>
         internal void Follow()
         {
-            var now = CatalogPage.Of(catalog, entry);
+            var now = Describe();
             if (now.Shape == page.Shape)
             {
                 for (int i = 0; i < page.Cards.Count; i++) if (built.Contains(page.Cards[i])) page.Cards[i].Refresh(now.Cards[i]);

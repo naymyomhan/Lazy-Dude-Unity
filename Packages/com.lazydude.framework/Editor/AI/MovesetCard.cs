@@ -1,69 +1,248 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using LazyDude.EditorTools;
+using UnityEditor;
+using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
 
 namespace LazyDude.AI.EditorTools
 {
-    /// <summary>What a moveset adds to a page of the Data Catalog.</summary>
+    /// <summary>What movesets add to a page of the Data Catalog.</summary>
     public static class MovesetCatalog
     {
         /// <summary>
-        /// A card with the situations of a moveset: each can be switched on and off, and shows what is done in it at which
-        /// distance and how often. A click opens it in the Moveset window.
+        /// A card with the situations of a moveset: each can be switched on and off, shows what is done in it at which distance
+        /// and how often, and can be unfolded to change that.
         /// </summary>
-        public static void Moveset(this CatalogPage page, string title, Moveset moveset) => page.Add(new MovesetCard(title, moveset));
+        public static MovesetCard Moveset(this CatalogPage page, string title, Moveset moveset)
+        {
+            var card = new MovesetCard(title, moveset);
+            page.Add(card);
+            return card;
+        }
+
+        /// <summary>A table for the page of all entries: what each of them answers to what happens, and how often.</summary>
+        public static void Answers<T>(this CatalogPage page, string title, IEnumerable<T> entries, Func<T, Moveset> moveset) where T : Object
+            => page.Add(new AnswersCard(title, entries.Select(e => ((Object)e, moveset(e))), page.Show));
     }
 
     /// <summary>The situations of a moveset as a card in the Data Catalog.</summary>
-    sealed class MovesetCard : CatalogCard
+    public sealed class MovesetCard : CatalogCard
     {
-        readonly Moveset set;
-        readonly VisualElement rows = new VisualElement();
+        /// <summary>One situation in the card. It stays the same element while it is edited, so that nothing is lost that is being typed.</summary>
+        sealed class Row
+        {
+            public Situation situation;
+            public VisualElement root, bands, details;
+            public Label name, when;
+            public Toggle on;
+            public Button fold;
+            public string shown, detailed;
+        }
 
-        public MovesetCard(string title, Moveset set) : base(title) => this.set = set;
+        readonly Moveset set;
+        readonly List<(string situation, Object asset, string[] fields)> with = new List<(string, Object, string[])>();
+        readonly VisualElement rows = new VisualElement();
+        readonly List<Row> built = new List<Row>();
+        readonly HashSet<string> open = new HashSet<string>();
+        string order;
+
+        internal MovesetCard(string title, Moveset set) : base(title) => this.set = set;
+
+        /// <summary>
+        /// Shows fields of another asset with a situation, such as the setting that makes an event happen. They are left out
+        /// when the moveset has no such situation; then they are in the last card of the page.
+        /// </summary>
+        public MovesetCard With(string situation, Object asset, params string[] fields)
+        {
+            if (set && asset && set.FindSituation(situation) != null) with.Add((situation, asset, fields));
+            return this;
+        }
 
         /// <inheritdoc/>
-        public override IEnumerable<Object> Assets { get { if (set) yield return set; } }
+        public override IEnumerable<Object> Assets => with.Select(w => w.asset).Prepend(set).Where(a => a).Distinct();
+        /// <inheritdoc/>
+        public override IEnumerable<(Object asset, IReadOnlyList<string> fields)> Parts => with.Select(w => (w.asset, (IReadOnlyList<string>)w.fields));
+        /// <inheritdoc/>
+        public override string Shape => base.Shape + string.Concat(with.Select(w => $" {w.situation}:{string.Join(",", w.fields)}"));
 
         /// <inheritdoc/>
         public override VisualElement Build()
         {
             if (!set) return EditorUi.Hint("It has no moveset.");
-            Fill();
-            return EditorUi.Box("moveset__card", rows, EditorUi.Button("Open the Moveset Window", "To change moves, distances, shares and conditions.", () => MovesetWindow.Open(set)).Also(b => b.AddToClassList("cards__add")));
+            Show();
+            return EditorUi.Box("moveset__card", rows, EditorUi.Button("Open the Moveset Window", "To add moves and situations, and to see them all on one ruler.", () => MovesetWindow.Open(set)).Also(b => b.AddToClassList("cards__add")));
         }
 
         /// <inheritdoc/>
-        public override void Refresh(CatalogCard now) => Fill();
+        public override void Refresh(CatalogCard now) => Show();
 
-        void Fill()
+        void Show()
         {
+            string now = string.Join("\n", set.KnownSituations.Select(s => $"{s.name}|{s.when}|{set.situations.Contains(s)}"));
+            if (now == order && built.All(r => r.situation == set.FindSituation(r.situation.name))) { foreach (var row in built) Update(row); return; }
+            order = now;
             rows.Clear();
+            built.Clear();
             foreach (var group in new[] { SituationTrigger.Event, SituationTrigger.AfterAttack, SituationTrigger.NextMove })
             {
                 var some = set.KnownSituations.Where(s => s.when == group).ToList();
                 if (some.Count == 0) continue;
                 rows.Add(EditorUi.Text(MovesetText.Group(group), "ruler__group"));
-                foreach (var situation in some) rows.Add(Row(situation));
+                foreach (var situation in some) rows.Add(Make(situation).root);
             }
         }
 
-        VisualElement Row(Situation situation)
+        Row Make(Situation situation)
         {
-            bool own = set.situations.Contains(situation), off = set.IsOff(situation.name);
-            var name = EditorUi.Box("moveset__card-name", new Label(situation.name));
-            string when = MovesetText.When(situation);
-            if (when != "") name.Add(EditorUi.Text(when, "ruler__when"));
-            var does = EditorUi.Box("moveset__card-does");
-            for (int i = 0; i < situation.bands.Count; i++) does.Add(EditorUi.Box("moveset__card-band", EditorUi.Text(MovesetText.Distance(situation, i), "moveset__card-distance"), new Label(MovesetText.Shares(situation.bands[i]))));
-            var row = EditorUi.Box("moveset__card-row", MovesetText.Switch(off, on => { MovesetEdit.Switch(set, situation.name, on); Fill(); }), name, does);
-            row.EnableInClassList("moveset__card-row--inherited", !own);
-            row.EnableInClassList("moveset__card-row--off", off);
-            row.tooltip = (own ? "" : $"Comes from {MovesetEdit.OwnerOf(set, situation)?.name}. ") + "Click to open it in the Moveset window.";
-            foreach (var part in new[] { name, does }) part.RegisterCallback<ClickEvent>(_ => MovesetWindow.Open(set, situation.name));
+            bool own = set.situations.Contains(situation);
+            var row = new Row { situation = situation, name = new Label(situation.name), when = EditorUi.Text("", "ruler__when"), bands = new VisualElement(), details = EditorUi.Box("catalog__more moveset__card-details") };
+            row.on = MovesetText.Switch(set.IsOff(situation.name), on => { MovesetEdit.Switch(set, situation.name, on); Show(); });
+            row.fold = new Button { tooltip = "Shows all of it, to change it." };
+            row.fold.AddToClassList("catalog__fold");
+            row.fold.clicked += Turn;
+            var name = EditorUi.Box("moveset__card-name", row.name, row.when);
+            name.tooltip = (own ? "" : $"Comes from {MovesetEdit.OwnerOf(set, situation)?.name}. ") + "Click to change it.";
+            name.RegisterCallback<ClickEvent>(_ => Turn());
+            var does = EditorUi.Box("moveset__card-does", row.bands);
+            foreach (var (_, asset, fields) in with.Where(w => w.situation == situation.name)) does.Add(FieldsOf(asset, fields));
+            row.root = EditorUi.Box("moveset__card-entry", EditorUi.Box("moveset__card-row", row.fold, row.on, name, does), row.details);
+            row.root.EnableInClassList("moveset__card-row--inherited", !own);
+            built.Add(row);
+            Update(row);
             return row;
+
+            void Turn()
+            {
+                if (!open.Remove(situation.name)) open.Add(situation.name);
+                row.detailed = null;
+                Update(row);
+            }
         }
+
+        void Update(Row row)
+        {
+            var situation = row.situation;
+            bool off = set.IsOff(situation.name), isOpen = open.Contains(situation.name);
+            row.on.SetValueWithoutNotify(!off);
+            row.root.EnableInClassList("moveset__card-row--off", off);
+            row.fold.text = isOpen ? "▼" : "►";
+            row.when.text = MovesetText.When(situation);
+            EditorUi.Show(row.when, row.when.text != "");
+            string says = off + row.when.text + situation.endless + string.Concat(situation.bands.Select((b, i) => $"\n{MovesetText.Distance(situation, i)}\t{MovesetText.Shares(b)}"));
+            if (row.shown != says)
+            {
+                row.shown = says;
+                row.bands.Clear();
+                for (int i = 0; i < situation.bands.Count; i++) row.bands.Add(EditorUi.Box("moveset__card-band", EditorUi.Text(MovesetText.Distance(situation, i), "moveset__card-distance"), new Label(MovesetText.Shares(situation.bands[i]))));
+            }
+            EditorUi.Show(row.details, isOpen);
+            if (!isOpen) { row.details.Clear(); return; }
+            // Its fields follow by themselves. What is made of its lists is made anew, but not under the hands of somebody who types.
+            string lists = $"{off}{situation.when}{situation.endless}{string.Join(",", situation.afterMoves)}{string.Concat(situation.bands.Select((b, i) => $"\n{MovesetText.Distance(situation, i)}\t{MovesetText.Shares(b)}"))}";
+            if (row.detailed == lists || row.detailed != null && IsUsed(row.details)) return;
+            row.detailed = lists;
+            row.details.Clear();
+            row.details.Add(MovesetDetails.Of(set, situation, -1, to => Go(row, to)));
+        }
+
+        static bool IsUsed(VisualElement part) => part.focusController?.focusedElement is VisualElement at && part.Contains(at);
+
+        // What the details have done, or where they lead.
+        void Go(Row row, object to)
+        {
+            if (to is Move move) { MovesetWindow.Open(set, move.name); return; }
+            if (to is Situation other && other.name != row.situation.name && open.Remove(row.situation.name)) open.Add(other.name);
+            row.detailed = null;
+            Show();
+        }
+
+        static VisualElement FieldsOf(Object asset, string[] fields)
+        {
+            var box = EditorUi.Box("catalog__fields catalog__fields--named");
+            var data = new SerializedObject(asset);
+            foreach (string path in fields)
+                box.Add(data.FindProperty(path) is { } field ? new PropertyField(field) { name = path } : EditorUi.Box("summary summary--problem", new Label($"{asset.GetType().Name} has no field '{path}'.")));
+            box.Bind(data);
+            return box;
+        }
+    }
+
+    /// <summary>What many movesets answer to the same things, beside each other.</summary>
+    sealed class AnswersCard : CatalogCard
+    {
+        readonly List<(Object entry, Moveset set)> sets;
+        readonly Action<Object> show;
+        readonly VisualElement table = EditorUi.Box("catalog__table");
+        string shown;
+
+        public AnswersCard(string title, IEnumerable<(Object entry, Moveset set)> sets, Action<Object> show) : base(title) => (this.sets, this.show) = (sets.Where(s => s.set).ToList(), show);
+
+        /// <inheritdoc/>
+        public override IEnumerable<Object> Assets => sets.Select(s => (Object)s.set).Distinct();
+        /// <inheritdoc/>
+        public override string Shape => base.Shape + string.Concat(sets.Select(s => " " + s.entry.name));
+
+        static IEnumerable<Situation> Answers(Moveset set) => set.KnownSituations.Where(s => s.when != SituationTrigger.NextMove);
+
+        /// <inheritdoc/>
+        public override VisualElement Build()
+        {
+            if (sets.Count == 0) return EditorUi.Hint("There is no moveset here.");
+            Show();
+            var scroll = new ScrollView(ScrollViewMode.Horizontal);
+            scroll.Add(table);
+            return EditorUi.Box("moveset__card", EditorUi.Hint("How often each answers to what happens, in per cent, and with what. A change of one that is inherited gives it one of its own."), scroll);
+        }
+
+        /// <inheritdoc/>
+        public override void Refresh(CatalogCard now) => Show();
+
+        void Show()
+        {
+            string says = string.Join("\n", sets.SelectMany(s => Answers(s.set).Select(a => $"{s.entry.name}|{a.name}|{a.chance}|{s.set.IsOff(a.name)}|{What(a)}")));
+            if (says == shown || shown != null && table.focusController?.focusedElement is VisualElement at && table.Contains(at) && Sum(says) == Sum(shown)) return;
+            shown = says;
+            table.Clear();
+            // The same thing has the same name everywhere when it is inherited or was copied.
+            var columns = sets.SelectMany(s => Answers(s.set)).OrderBy(s => s.when == SituationTrigger.Event ? 0 : 1).Select(s => s.name).Distinct().ToList();
+            var head = EditorUi.Box("catalog__row catalog__row--head", EditorUi.Text("Name", "catalog__name"));
+            foreach (string column in columns) head.Add(EditorUi.Box("answers__cell", new Label(column)));
+            table.Add(head);
+            foreach (var (entry, set) in sets)
+            {
+                var row = EditorUi.Box("catalog__row", new Button(() => show(entry)) { text = entry.name, tooltip = "Shows its page." }.Also(b => b.AddToClassList("catalog__name")));
+                foreach (string column in columns) row.Add(Cell(set, set.FindSituation(column)));
+                table.Add(EditorUi.Box("catalog__entry", row));
+            }
+        }
+
+        static int Sum(string says) => says.Split('\n').Length;
+
+        VisualElement Cell(Moveset set, Situation situation)
+        {
+            if (situation == null || situation.when == SituationTrigger.NextMove) return EditorUi.Box("answers__cell", EditorUi.Text("–", "tool__hint"));
+            bool off = set.IsOff(situation.name), own = set.situations.Contains(situation);
+            var chance = EditorUi.Number("", situation.chance, v =>
+            {
+                var mine = set.situations.Contains(situation) ? situation : MovesetEdit.Override(set, situation);
+                MovesetEdit.Change(set, "Change Chance", () => mine.chance = Mathf.Clamp(v, 0f, 100f));
+                Again();
+            });
+            chance.tooltip = own ? "Per cent" : $"Per cent. It comes from {MovesetEdit.OwnerOf(set, situation)?.name}.";
+            chance.AddToClassList("answers__chance");
+            var cell = EditorUi.Box("answers__cell", EditorUi.Box("moveset__line", MovesetText.Switch(off, on => { MovesetEdit.Switch(set, situation.name, on); Again(); }), chance, EditorUi.Text("%", "range__word")),
+                EditorUi.Text(What(situation), "answers__what"));
+            cell.EnableInClassList("moveset__card-row--inherited", !own);
+            cell.EnableInClassList("answers__cell--off", off);
+            return cell;
+
+            void Again() { shown = null; Show(); }
+        }
+
+        static string What(Situation situation) => string.Join("\n", situation.bands.Select((b, i) => situation.bands.Count == 1 ? MovesetText.Shares(b) : MovesetText.Distance(situation, i) + ": " + MovesetText.Shares(b)));
     }
 }
