@@ -171,11 +171,15 @@ namespace LazyDude.AI
         public List<Situation> situations = new List<Situation>();
         /// <summary>Names of inherited moves and situations that it does not have.</summary>
         public List<string> without = new List<string>();
+        /// <summary>Names of situations that are switched off, its own and inherited ones. They keep what they say, but are never asked.</summary>
+        [Tooltip("Situations that are switched off, its own and inherited ones. They keep what they say, but are never asked.")]
+        public List<string> off = new List<string>();
 
         [NonSerialized] int version;
         [NonSerialized] int builtFor;
         [NonSerialized] List<Move> allMoves;
-        [NonSerialized] List<Situation> allSituations;
+        [NonSerialized] List<Situation> allSituations, knownSituations;
+        [NonSerialized] HashSet<string> offNames;
 
         void OnValidate() => Changed();
 
@@ -195,8 +199,12 @@ namespace LazyDude.AI
 
         /// <summary>All moves, with the inherited ones.</summary>
         public IReadOnlyList<Move> AllMoves { get { Build(); return allMoves; } }
-        /// <summary>All situations, with the inherited ones, in the order in which they are asked.</summary>
+        /// <summary>All situations that are asked, with the inherited ones, in their order. One that is switched off is not among them.</summary>
         public IReadOnlyList<Situation> AllSituations { get { Build(); return allSituations; } }
+        /// <summary>All situations in their order, also those that are switched off.</summary>
+        public IReadOnlyList<Situation> KnownSituations { get { Build(); return knownSituations; } }
+        /// <summary>A situation is switched off: here, or in the one it is inherited from.</summary>
+        public bool IsOff(string situation) { Build(); return offNames.Contains(situation); }
         /// <summary>Metres: the personal space that counts, its own or the inherited one.</summary>
         public float Space => WithSpace.personalSpace;
         /// <summary>The one whose personal space counts: this one, or one that it is based on.</summary>
@@ -204,8 +212,8 @@ namespace LazyDude.AI
 
         /// <summary>A move by name, also an inherited one; null when there is none.</summary>
         public Move FindMove(string move) { foreach (var known in AllMoves) if (known.name == move) return known; return null; }
-        /// <summary>A situation by name, also an inherited one; null when there is none.</summary>
-        public Situation FindSituation(string situation) { foreach (var known in AllSituations) if (known.name == situation) return known; return null; }
+        /// <summary>A situation by name, also an inherited one and one that is switched off; null when there is none.</summary>
+        public Situation FindSituation(string situation) { foreach (var known in KnownSituations) if (known.name == situation) return known; return null; }
 
         /// <summary>It is based on that one, directly or not.</summary>
         public bool DescendsFrom(Moveset other)
@@ -219,12 +227,17 @@ namespace LazyDude.AI
         {
             int stamp = Stamp;
             if (allMoves != null && builtFor == stamp) return;
-            (allMoves, allSituations) = (new List<Move>(), new List<Situation>());
+            (allMoves, knownSituations, offNames) = (new List<Move>(), new List<Situation>(), new HashSet<string>());
             builtFor = stamp;
             if (basedOn && !DescendsFrom(this))
             {
                 foreach (var move in basedOn.AllMoves) if (!without.Contains(move.name)) allMoves.Add(move);
-                foreach (var situation in basedOn.AllSituations) if (!without.Contains(situation.name)) allSituations.Add(situation);
+                foreach (var situation in basedOn.KnownSituations)
+                {
+                    if (without.Contains(situation.name)) continue;
+                    knownSituations.Add(situation);
+                    if (basedOn.IsOff(situation.name)) offNames.Add(situation.name);
+                }
             }
             foreach (var move in moves)
             {
@@ -234,12 +247,15 @@ namespace LazyDude.AI
             int front = 0;
             foreach (var situation in situations)
             {
-                int inherited = allSituations.FindIndex(s => s.name == situation.name && !situations.Contains(s));
-                if (inherited >= 0) { allSituations[inherited] = situation; continue; }
-                int next = situation.before == "" ? -1 : allSituations.FindIndex(s => s.name == situation.before);
-                allSituations.Insert(next < 0 ? front : next, situation);
+                int inherited = knownSituations.FindIndex(s => s.name == situation.name && !situations.Contains(s));
+                if (inherited >= 0) { knownSituations[inherited] = situation; offNames.Remove(situation.name); continue; }
+                int next = situation.before == "" ? -1 : knownSituations.FindIndex(s => s.name == situation.before);
+                knownSituations.Insert(next < 0 ? front : next, situation);
                 if (next < 0 || next < front) front++;
             }
+            // Only now, so that the order is the same whether one of them is switched off or not.
+            offNames.UnionWith(off);
+            allSituations = knownSituations.FindAll(s => !offNames.Contains(s.name));
         }
 
         #region Checking
@@ -249,6 +265,8 @@ namespace LazyDude.AI
             if (DescendsFrom(this)) { problems.Add("It is based on itself. Choose another one for Based On, or none."); return; }
             foreach (string name in without)
                 if (!basedOn || basedOn.FindMove(name) == null && basedOn.FindSituation(name) == null) problems.Add($"It goes without '{name}', but inherits nothing with that name. Take it back.");
+            foreach (string name in off)
+                if (FindSituation(name) == null) problems.Add($"It switches '{name}' off, but has no situation with that name. Take it back.");
 
             var names = new HashSet<string>();
             foreach (var move in moves)
@@ -311,16 +329,24 @@ namespace LazyDude.AI
             for (float gap = 0f; !float.IsPositiveInfinity(gap);)
             {
                 float next = gap;
-                foreach (var situation in AllSituations)
+                foreach (var situation in AllSituations) next = Mathf.Max(next, CoversUntil(situation, gap));
+                if (next <= gap)
                 {
-                    if (situation.when != SituationTrigger.NextMove || situation.sides != TargetSides.Anywhere || situation.conditions.Count > 0) continue;
-                    int band = situation.BandAt(gap);
-                    if (band < 0 || !situation.bands[band].choices.Exists(c => c.weight > 0f && FindMove(c.move) is { } move && move.Kind != MoveKind.Attack)) continue;
-                    next = Mathf.Max(next, situation.EndOf(band));
+                    Situation off = null;
+                    foreach (var situation in KnownSituations) if (off == null && IsOff(situation.name) && CoversUntil(situation, gap) > gap) off = situation;
+                    problems.Add($"At {gap:0.##} m it may find nothing to do. {(off == null ? "Add" : $"Switch '{off.name}' on again, or add")} a situation for that distance without conditions and for all sides, with a move that is not an attack.");
+                    return;
                 }
-                if (next <= gap) { problems.Add($"At {gap:0.##} m it may find nothing to do. Add a situation for that distance without conditions and for all sides, with a move that is not an attack."); return; }
                 gap = next;
             }
+        }
+
+        // How far from a distance on a situation always has something to do; the distance itself when it has not.
+        float CoversUntil(Situation situation, float gap)
+        {
+            if (situation.when != SituationTrigger.NextMove || situation.sides != TargetSides.Anywhere || situation.conditions.Count > 0) return gap;
+            int band = situation.BandAt(gap);
+            return band >= 0 && situation.bands[band].choices.Exists(c => c.weight > 0f && FindMove(c.move) is { } move && move.Kind != MoveKind.Attack) ? situation.EndOf(band) : gap;
         }
         #endregion
     }

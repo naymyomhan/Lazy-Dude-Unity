@@ -1,0 +1,66 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+[assembly: InternalsVisibleTo("LazyDude.Tests")]
+
+namespace LazyDude.EditorTools
+{
+    /// <summary>
+    /// One list of the Data Catalog window: all things of one kind, such as enemies or weapons, each with a page of everything
+    /// that belongs to it. Derive from <see cref="DataCatalog{T}"/> in an editor assembly; it is found by itself.
+    /// </summary>
+    public abstract class DataCatalog
+    {
+        /// <summary>Name of the list.</summary>
+        public virtual string Title => ObjectNames.NicifyVariableName(EntryType.Name);
+        /// <summary>Lists with a lower number come first.</summary>
+        public virtual int Order => 0;
+        /// <summary>An asset, or a component on the root of a prefab.</summary>
+        public abstract Type EntryType { get; }
+
+        /// <summary>All entries of the project, by name.</summary>
+        internal List<Object> Entries()
+        {
+            bool prefabs = typeof(Component).IsAssignableFrom(EntryType);
+            return AssetDatabase.FindAssets(prefabs ? "t:Prefab" : "t:" + EntryType.Name, new[] { "Assets" }).Distinct().Select(AssetDatabase.GUIDToAssetPath)
+                .Select(path => !prefabs ? AssetDatabase.LoadAssetAtPath(path, EntryType) : AssetDatabase.LoadAssetAtPath<GameObject>(path) is { } root && root.TryGetComponent(EntryType, out var part) ? part : null)
+                .Where(entry => entry && Has(entry)).OrderBy(Name, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        /// <summary>Its name in the list.</summary>
+        internal abstract string Name(Object entry);
+        internal abstract bool Has(Object entry);
+        internal abstract void Fill(CatalogPage page);
+
+        /// <summary>All lists of the project, in their order.</summary>
+        internal static List<DataCatalog> All() => TypeCache.GetTypesDerivedFrom<DataCatalog>()
+            .Where(t => !t.IsAbstract && !t.ContainsGenericParameters && !t.IsNested && t.GetConstructor(Type.EmptyTypes) != null)
+            .Select(t => (DataCatalog)Activator.CreateInstance(t)).OrderBy(c => c.Order).ThenBy(c => c.Title, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// One list of the Data Catalog window. An entry is an asset, also one of a derived class, or a component on the root of a
+    /// prefab. The class has a constructor without parameters and is not inside another class.
+    /// </summary>
+    public abstract class DataCatalog<T> : DataCatalog where T : Object
+    {
+        /// <inheritdoc/>
+        public sealed override Type EntryType => typeof(T);
+
+        /// <summary>Says what is on the page of an entry. It is asked again after every change, so it only reads.</summary>
+        protected abstract void Describe(CatalogPage page, T entry);
+        /// <summary>False leaves an entry out of the list.</summary>
+        protected virtual bool Shows(T entry) => true;
+        /// <summary>Its name in the list.</summary>
+        protected virtual string NameOf(T entry) => entry.name;
+
+        internal override string Name(Object entry) => NameOf((T)entry);
+        internal override bool Has(Object entry) => Shows((T)entry);
+        internal override void Fill(CatalogPage page) => Describe(page, (T)page.Entry);
+    }
+}

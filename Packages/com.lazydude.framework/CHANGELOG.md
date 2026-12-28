@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.19.0] - 2026-12-29
+
+- New: **Data Catalog** (**Tools > LazyDude > Data Catalog**): enemies, weapons or whatever a game is made of as lists, and for
+  each of them one page with everything that belongs to it, however many assets hold it. Derive from `DataCatalog<T>` in an
+  editor script and say what is on the page: cards with fields, tables of assets that are edited side by side, with columns
+  that are worked out, and buttons. The page changes the assets themselves, with Undo and as overrides in a prefab variant,
+  also in Play Mode. What you do not name is in a last card, so nothing is hidden. It says who else uses an asset, and marks
+  the entries in which Data Validation finds something.
+- New: a situation of a `Moveset` can be switched off, its own or an inherited one, with the check mark beside it in the Moveset
+  window. It keeps what it says and its place, but the next one is asked instead. `Moveset.off`, `IsOff`, `KnownSituations`.
+- New: `CatalogPage.Moveset` shows on a page what a character does when, to switch on and off. `MovesetEdit.Uses<T>` finds the
+  assets that the moves of a moveset name, such as its attacks, with the moves that use them.
+- Changed: `Moveset.AllSituations` has only those that are asked. `KnownSituations` has all of them.
+- Changed: when nothing is left to do at some distance, Data Validation also says which switched-off situation would fill it.
+- Fixed: the Moveset window follows changes that are made in another window.
+
 ## [0.18.0] - 2026-12-29
 
 - New: `HandPose`, how the fingers of a hand are bent, for every Humanoid and both hands. Its Inspector shows the hand with what

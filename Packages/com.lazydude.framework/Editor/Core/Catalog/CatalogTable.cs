@@ -1,0 +1,167 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.UIElements;
+using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
+
+namespace LazyDude.EditorTools
+{
+    /// <summary>
+    /// A card with a row for each of several assets, to compare and edit them side by side. A row can be unfolded, then it
+    /// shows everything that the asset has.
+    /// </summary>
+    public sealed class CatalogTable<T> : CatalogCard where T : Object
+    {
+        abstract class Column { public string title, tooltip = ""; public float width; }
+        sealed class FieldColumn : Column { public string path; }
+        sealed class TextColumn : Column { public Func<T, string> text; }
+        sealed class ButtonColumn : Column { public Action<T> click; }
+
+        readonly List<T> assets;
+        readonly List<Column> columns = new List<Column>();
+        readonly List<(Label label, T asset, int column)> texts = new List<(Label, T, int)>();
+        readonly HashSet<T> unfolded = new HashSet<T>();
+
+        internal CatalogTable(string title, IEnumerable<T> assets) : base(title) => this.assets = assets.Where(a => a).Distinct().ToList();
+
+        #region Columns
+        /// <summary>Columns to edit fields, by the path of the property.</summary>
+        public CatalogTable<T> Fields(params string[] paths)
+        {
+            foreach (string path in paths) Field(NameOf(path), path);
+            return this;
+        }
+
+        /// <summary>A column to edit a field, with a heading of its own.</summary>
+        public CatalogTable<T> Field(string title, string path)
+        {
+            columns.Add(new FieldColumn { title = title, path = path });
+            return this;
+        }
+
+        /// <summary>A column that is worked out and only read. It follows every change.</summary>
+        public CatalogTable<T> Text(string title, Func<T, string> text, string tooltip = "", float width = 75f)
+        {
+            columns.Add(new TextColumn { title = title, text = text, tooltip = tooltip, width = width });
+            return this;
+        }
+
+        /// <summary>A column with a button, for example to open the editor of something that belongs to the asset.</summary>
+        public CatalogTable<T> Button(string text, string tooltip, Action<T> click)
+        {
+            columns.Add(new ButtonColumn { title = text, tooltip = tooltip, click = click, width = 75f });
+            return this;
+        }
+        #endregion
+
+        /// <inheritdoc/>
+        public override IEnumerable<Object> Assets => assets;
+        /// <inheritdoc/>
+        public override string Shape => base.Shape + " " + string.Join(",", columns.Select(c => c.title + (c as FieldColumn)?.path));
+
+        /// <inheritdoc/>
+        public override VisualElement Build()
+        {
+            texts.Clear();
+            if (assets.Count == 0) return EditorUi.Hint("There are none here.");
+            var data = assets.ToDictionary(a => a, a => new SerializedObject(a));
+            var content = new VisualElement();
+            foreach (var column in columns)
+            {
+                if (column is not FieldColumn field) continue;
+                var example = data.Values.Select(d => d.FindProperty(field.path)).FirstOrDefault(p => p != null);
+                if (example == null) content.Add(Problem($"{typeof(T).Name} has no field '{field.path}'."));
+                else (field.width, field.tooltip) = (WidthOf(example), example.tooltip);
+            }
+            var table = EditorUi.Box("catalog__table");
+            var head = EditorUi.Box("catalog__row catalog__row--head", EditorUi.Text("", "catalog__fold"), EditorUi.Text("Name", "catalog__name"));
+            foreach (var column in columns.Where(c => c.width > 0f)) head.Add(Cell(column, new Label(column is ButtonColumn ? "" : column.title) { tooltip = column.tooltip }));
+            table.Add(head);
+            foreach (var asset in assets) table.Add(Row(asset, data[asset]));
+            var scroll = new ScrollView(ScrollViewMode.Horizontal);
+            scroll.Add(table);
+            content.Add(scroll);
+            return content;
+        }
+
+        VisualElement Row(T asset, SerializedObject data)
+        {
+            var whole = EditorUi.Box("catalog__more");
+            var fold = new Button { tooltip = "Shows everything that it has." };
+            fold.AddToClassList("catalog__fold");
+            void Fold()
+            {
+                bool open = unfolded.Contains(asset);
+                fold.text = open ? "▼" : "►";
+                whole.Clear();
+                if (open) whole.Add(Whole(asset));
+                EditorUi.Show(whole, open);
+            }
+            fold.clicked += () => { if (!unfolded.Remove(asset)) unfolded.Add(asset); Fold(); };
+            Fold();
+            var name = new Button(() => EditorGUIUtility.PingObject(asset)) { text = asset.name, tooltip = asset.name + "\nClick to find it in the Project window." };
+            name.AddToClassList("catalog__name");
+            var row = EditorUi.Box("catalog__row", fold, name);
+            for (int i = 0; i < columns.Count; i++)
+            {
+                var column = columns[i];
+                if (column.width > 0f) row.Add(Cell(column, column switch
+                {
+                    FieldColumn field => data.FindProperty(field.path) is { } property ? Edit(property) : null,
+                    ButtonColumn button => EditorUi.Button(button.title, button.tooltip, () => button.click(asset)),
+                    _ => Written(asset, i)
+                }));
+            }
+            row.Bind(data);
+            return EditorUi.Box("catalog__entry", row, whole);
+        }
+
+        // Without the [Header] and [Space] above the field, which would hide the value.
+        static VisualElement Edit(SerializedProperty property)
+        {
+            var field = new PropertyField(property, "") { name = property.propertyPath };
+            field.AddToClassList("table-cell");
+            return field;
+        }
+
+        static VisualElement Cell(Column column, VisualElement content)
+        {
+            var cell = EditorUi.Box("catalog__cell", content);
+            cell.style.width = column.width;
+            return cell;
+        }
+
+        Label Written(T asset, int column)
+        {
+            var label = new Label();
+            texts.Add((label, asset, column));
+            Write(label, asset, (TextColumn)columns[column]);
+            return label;
+        }
+
+        static void Write(Label label, T asset, TextColumn column)
+        {
+            try { (label.text, label.tooltip) = (column.text(asset) ?? "", column.tooltip); }
+            catch (Exception e) { (label.text, label.tooltip) = ("?", "It could not be worked out: " + e.Message); }
+        }
+
+        static float WidthOf(SerializedProperty field) => field.propertyType switch
+        {
+            SerializedPropertyType.Boolean => 78f,
+            SerializedPropertyType.Integer or SerializedPropertyType.Float => 75f,
+            SerializedPropertyType.Enum => 110f,
+            _ => 170f
+        };
+
+        /// <inheritdoc/>
+        public override void Refresh(CatalogCard now)
+        {
+            // The new one has the same columns and rows, but may have taken other values along in its functions.
+            var table = (CatalogTable<T>)now;
+            foreach (var (label, asset, column) in texts) if (asset) Write(label, asset, (TextColumn)table.columns[column]);
+            for (int i = 0; i < columns.Count; i++) if (columns[i] is ButtonColumn button) button.click = ((ButtonColumn)table.columns[i]).click;
+        }
+    }
+}

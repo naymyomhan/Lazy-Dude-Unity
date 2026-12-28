@@ -21,6 +21,7 @@ namespace LazyDude.AI.EditorTools
 
         readonly Action<Situation, int> select;
         readonly Action<Situation, DropdownMenu, int, float> fillMenu;
+        readonly Action<Situation, bool> turn;
         readonly Action changed;
         readonly VisualElement axis = EditorUi.Box("ruler__axis"), lanes = EditorUi.Box("ruler__lanes"), marks = EditorUi.Box("ruler__marks");
         readonly VisualElement space = EditorUi.Box("ruler__space", new Label("personal space") { pickingMode = PickingMode.Ignore }), target = EditorUi.Box("ruler__target", new Label());
@@ -32,10 +33,11 @@ namespace LazyDude.AI.EditorTools
 
         /// <param name="select">A situation was clicked, and one of its stretches, or -1.</param>
         /// <param name="fillMenu">Fills the context menu of a situation, for one of its stretches (or -1) and a distance.</param>
+        /// <param name="turn">Switches a situation on or off.</param>
         /// <param name="changed">Something was dragged to its new place.</param>
-        public MovesetRuler(Action<Situation, int> select, Action<Situation, DropdownMenu, int, float> fillMenu, Action changed)
+        public MovesetRuler(Action<Situation, int> select, Action<Situation, DropdownMenu, int, float> fillMenu, Action<Situation, bool> turn, Action changed)
         {
-            (this.select, this.fillMenu, this.changed) = (select, fillMenu, changed);
+            (this.select, this.fillMenu, this.turn, this.changed) = (select, fillMenu, turn, changed);
             AddToClassList("ruler");
             marks.pickingMode = space.pickingMode = target.pickingMode = PickingMode.Ignore;
             target.Q<Label>().pickingMode = PickingMode.Ignore;
@@ -60,15 +62,15 @@ namespace LazyDude.AI.EditorTools
             shown.Clear();
             lit = null;
             if (!set) return;
-            length = Mathf.Max(Least, set.AllSituations.SelectMany(s => Enumerable.Range(0, s.bands.Count).Select(s.EndOf)).Where(e => !float.IsPositiveInfinity(e)).DefaultIfEmpty(0f).Max() * Behind);
+            length = Mathf.Max(Least, set.KnownSituations.SelectMany(s => Enumerable.Range(0, s.bands.Count).Select(s.EndOf)).Where(e => !float.IsPositiveInfinity(e)).DefaultIfEmpty(0f).Max() * Behind);
             // The start of an endless stretch behind everything else has to be on it as well.
-            length = Mathf.Max(length, set.AllSituations.Where(s => s.bands.Count > 0).Select(s => s.StartOf(s.bands.Count - 1)).DefaultIfEmpty(0f).Max() * Behind);
+            length = Mathf.Max(length, set.KnownSituations.Where(s => s.bands.Count > 0).Select(s => s.StartOf(s.bands.Count - 1)).DefaultIfEmpty(0f).Max() * Behind);
             Ticks();
             foreach (var group in new[] { SituationTrigger.Event, SituationTrigger.AfterAttack, SituationTrigger.NextMove })
             {
-                var some = set.AllSituations.Where(s => s.when == group).ToList();
+                var some = set.KnownSituations.Where(s => s.when == group).ToList();
                 if (some.Count == 0) continue;
-                lanes.Add(EditorUi.Text(group switch { SituationTrigger.Event => "When something happens", SituationTrigger.AfterAttack => "Right after its own attack", _ => "Otherwise: the first one that fits, from above" }, "ruler__group"));
+                lanes.Add(EditorUi.Text(MovesetText.Group(group), "ruler__group"));
                 foreach (var situation in some) lanes.Add(Lane(situation, situation == selected, selectedBand, move));
             }
             space.style.left = Length.Percent(set.Space / length * 100f);
@@ -108,7 +110,7 @@ namespace LazyDude.AI.EditorTools
         #region Lanes
         VisualElement Lane(Situation situation, bool selected, int selectedBand, Move move)
         {
-            bool own = set.situations.Contains(situation);
+            bool own = set.situations.Contains(situation), off = set.IsOff(situation.name);
             var name = EditorUi.Box("ruler__name", new Label(situation.name));
             string when = MovesetText.When(situation);
             if (when != "") name.Add(EditorUi.Text(when, "ruler__when"));
@@ -116,7 +118,8 @@ namespace LazyDude.AI.EditorTools
             var track = EditorUi.Box("ruler__track");
             for (int i = 0; i < situation.bands.Count; i++) track.Add(shown[(situation.name, i)] = Band(situation, i, own, selected && i == selectedBand, move));
             if (own) for (int i = 0; i <= situation.bands.Count; i++) if (i < situation.bands.Count || !situation.endless) track.Add(Edge(situation, i, track));
-            var lane = EditorUi.Box("ruler__lane", name, track);
+            var lane = EditorUi.Box("ruler__lane", MovesetText.Switch(off, on => turn(situation, on)), name, track);
+            lane.EnableInClassList("ruler__lane--off", off);
             lane.EnableInClassList("ruler__lane--selected", selected);
             lane.EnableInClassList("ruler__lane--inherited", !own);
             name.RegisterCallback<PointerDownEvent>(e => { if (e.button == 0) select(situation, -1); });
@@ -264,6 +267,25 @@ namespace LazyDude.AI.EditorTools
         /// <summary>From where to where a stretch goes.</summary>
         public static string Distance(Situation situation, int band)
             => float.IsPositiveInfinity(situation.EndOf(band)) ? $"from {situation.StartOf(band):0.##} m on" : $"{situation.StartOf(band):0.##} to {situation.EndOf(band):0.##} m";
+
+        /// <summary>Heading of the situations that are asked at the same time.</summary>
+        public static string Group(SituationTrigger when) => when switch { SituationTrigger.Event => "When something happens", SituationTrigger.AfterAttack => "Right after its own attack", _ => "Otherwise: the first one that fits, from above" };
+
+        /// <summary>What is chosen in a stretch, and how often.</summary>
+        public static string Shares(MoveBand band)
+        {
+            var some = band.choices.Where(c => c.weight > 0f).Select(c => $"{(c.move == "" ? "?" : c.move)} {MovesetEdit.ShareOf(band, band.choices.IndexOf(c)):0.#} %").ToList();
+            return some.Count > 0 ? string.Join(",  ", some) : "nothing";
+        }
+
+        /// <summary>Switches a situation on and off.</summary>
+        public static Toggle Switch(bool off, Action<bool> turn)
+        {
+            var toggle = new Toggle { value = !off, tooltip = off ? "It is switched off: never asked, but it keeps what it says. Click to have it asked again." : "Click to switch it off: it keeps what it says, but is not asked any more." };
+            toggle.AddToClassList("moveset__switch");
+            toggle.RegisterValueChangedCallback(e => turn(e.newValue));
+            return toggle;
+        }
 
         /// <summary>When a situation holds, in a few words; empty for always.</summary>
         public static string When(Situation situation)

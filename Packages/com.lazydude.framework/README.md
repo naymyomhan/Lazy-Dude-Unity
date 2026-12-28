@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.18.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.19.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -63,6 +63,7 @@ A `Moveset` is a table of what a character does in a fight: at which distance it
    first one that fits draws a move by its weights. A situation is a ruler: drag its edges, and drag between two moves to
    shift the per cent. It can also wait for an event, such as a target that drinks, or follow an attack. With **Even While
    Busy** it also hears what happens while the character is busy, such as a hit that makes it reel, and answers afterwards.
+   Take away the check mark of a situation to switch it off: it keeps what it says, but the next one is asked instead.
 4. For the next kind of character create another one and set **Based On**: it only holds what is different. In Play Mode the
    window shows for the selected AI what it chose, from what, and what spoke against the rest.
 
@@ -80,6 +81,31 @@ when an attack begins, `Release` when it is over. After `CrowdRing.Join` its cir
 
 Outside of a fight, on patrol or on the way home, `PathFollower.Bystanders` does the same with anybody: add a `Bystander` for
 everyone who may stand in the way. When there is no way past, the walk fails and `HeldUpBy` says who it was.
+
+## All data of one thing on one page
+
+An enemy is a prefab, some assets and a dozen attacks. The **Data Catalog** shows them on one page. Say in an editor script
+what belongs to it; the class is found by itself:
+
+```csharp
+class EnemyCatalog : DataCatalog<Enemy>          // a component on the root of a prefab, or a kind of asset
+{
+    protected override void Describe(CatalogPage page, Enemy enemy)
+    {
+        page.Card("Body", enemy.stats, "health", "speed");               // some fields of an asset
+        page.Card("Guard", enemy.guard);                                 // all of an asset
+        var attacks = MovesetEdit.Uses<Attack>(enemy.moveset);           // each attack, with the moves that use it
+        page.Table("Attacks", attacks.Keys).Fields("power", "stagger")   // edited side by side
+            .Text("Damage", a => $"{enemy.strength * a.power:0}")        // worked out, only read
+            .Button("Montage", "", a => MontageWindow.Open(a.montage));
+        page.Moveset("Behaviour", enemy.moveset);                        // what it does when, to switch on and off
+    }
+}
+```
+
+The page keeps nothing itself: it changes the assets, with Undo, and as overrides in a prefab variant. Fields that you do not
+name are in a last card, **Everything Else**, so nothing is hidden. The page says when another entry uses the same asset, and
+an entry in which Data Validation finds something has a mark in the list. For a card of your own derive from `CatalogCard`.
 
 ## Save games in four steps
 
@@ -104,6 +130,8 @@ everyone who may stand in the way. When there is no way past, the walk fails and
 - **Data Validation** (**Tools > LazyDude > Data Validation**) finds missing references, empty `[Required]` fields and
   broken data. Add checks with `IValidated` or a `ValidationRule`. For a build server:
   `-executeMethod LazyDude.EditorTools.DataValidation.RunFromCommandLine`, which exits with 1 when something is wrong.
+- **Data Catalog** (**Tools > LazyDude > Data Catalog**): your enemies, weapons or items as lists, and for each of them one
+  page with everything that belongs to it, however many assets that is. See below.
 - **Compare in a Table**: right-click an asset to edit all assets of its kind side by side.
 - **Chooser** (**Create > LazyDude > Chooser**): the first row whose conditions fit gives the result. Try values in its
   Inspector; while the game runs, the row it chose lights up.

@@ -1,0 +1,266 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.UIElements;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
+
+namespace LazyDude.EditorTools
+{
+    /// <summary>
+    /// Tools > LazyDude > Data Catalog: lists of the things that a game is made of, and a page for each of them with everything
+    /// that belongs to it. It keeps nothing itself: what is changed on a page is changed in the assets.
+    /// </summary>
+    class CatalogWindow : EditorWindow
+    {
+        const string FoldKey = "LazyDude.Catalog.Fold.";
+        const int MaxNames = 5;
+        const double Settle = 0.8;   // seconds without a change before everything is looked through again
+
+        [SerializeField] string chosenCatalog = "";
+        [SerializeField] Object entry;
+
+        IReadOnlyList<DataCatalog> catalogs = Array.Empty<DataCatalog>();
+        List<Object> entries = new List<Object>(), shown = new List<Object>();
+        readonly CatalogIndex index = new CatalogIndex();
+        readonly List<(CatalogCard card, Label label)> shares = new List<(CatalogCard, Label)>();
+        readonly HashSet<CatalogCard> built = new HashSet<CatalogCard>();
+        CatalogPage page;
+        DataCatalog catalog;
+        VisualElement tabs, problems, usedBy;
+        ToolbarSearchField search;
+        ListView list;
+        ScrollView content;
+        bool stale;
+        int edits;
+        double lookAt;
+
+        [MenuItem(EditorUi.Menu + "Data Catalog")]
+        static void Open() => GetWindow<CatalogWindow>("Data Catalog").minSize = new Vector2(640f, 320f);
+
+        #region Life
+        void OnEnable()
+        {
+            Undo.undoRedoPerformed += Touch;
+            EditorApplication.projectChanged += Read;
+            ObjectChangeEvents.changesPublished += OnChanges;
+            EditorApplication.update += Work;
+        }
+
+        void OnDisable()
+        {
+            Undo.undoRedoPerformed -= Touch;
+            EditorApplication.projectChanged -= Read;
+            ObjectChangeEvents.changesPublished -= OnChanges;
+            EditorApplication.update -= Work;
+        }
+
+        void CreateGUI() => Begin(DataCatalog.All(), entry);
+
+        /// <summary>Builds the window with these lists.</summary>
+        internal void Begin(IReadOnlyList<DataCatalog> lists, Object first)
+        {
+            rootVisualElement.Clear();
+            rootVisualElement.styleSheets.Clear();
+            EditorUi.Style(rootVisualElement);
+            (catalogs, catalog) = (lists, null);
+            if (catalogs.Count == 0)
+            {
+                rootVisualElement.Add(EditorUi.Empty("There is no list yet. Derive a class from DataCatalog<T> in an editor script, for a kind of asset or for a component of your prefabs, and say in Describe what is on the page of one."));
+                return;
+            }
+            tabs = EditorUi.Box("catalog__tabs");
+            search = new ToolbarSearchField { tooltip = "Show only entries with this text" };
+            search.style.width = StyleKeyword.Auto;
+            search.RegisterValueChangedCallback(_ => Filter());
+            list = new ListView { fixedItemHeight = 24f, selectionType = SelectionType.Single, makeItem = EditorUi.ListItem, bindItem = BindRow };
+            list.AddToClassList("tool__list");
+            list.selectionChanged += _ => { if (list.selectedIndex >= 0 && shown[list.selectedIndex] != entry) Select(catalog, shown[list.selectedIndex]); };
+            content = new ScrollView();
+            content.AddToClassList("tool__grow");
+            rootVisualElement.Add(EditorUi.Split(0, 230f, TwoPaneSplitViewOrientation.Horizontal, "catalog", EditorUi.Box("tool__pane", tabs, search, list), EditorUi.Box("tool__pane catalog", content)));
+            content.schedule.Execute(Tick).Every(200);
+            Select(catalogs.FirstOrDefault(c => c.GetType().FullName == chosenCatalog) ?? catalogs[0], first);
+        }
+        #endregion
+
+        #region The list
+        /// <summary>Shows the page of an entry, and its list.</summary>
+        internal void Select(DataCatalog which, Object what)
+        {
+            bool other = which != catalog;
+            (catalog, chosenCatalog, entry) = (which, which.GetType().FullName, what);
+            if (other)
+            {
+                tabs.Clear();
+                foreach (var one in catalogs)
+                {
+                    var tab = EditorUi.Button(one.Title, "", () => Select(one, null));
+                    tab.EnableInClassList("catalog__tab--on", one == which);
+                    tabs.Add(tab);
+                }
+                search.SetValueWithoutNotify("");
+                Read();
+            }
+            else { Mark(); ShowPage(); }
+        }
+
+        // What is in the project may have changed.
+        void Read()
+        {
+            if (list == null) return;
+            entries = catalog.Entries();
+            if (!entries.Contains(entry)) entry = entries.FirstOrDefault();
+            Filter();
+            ShowPage();
+            lookAt = 0.0;
+            index.Begin(catalogs, entry, true);
+        }
+
+        void Filter()
+        {
+            shown = entries.Where(e => e && catalog.Name(e).IndexOf(search.value ?? "", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            list.itemsSource = shown;
+            list.Rebuild();
+            Mark();
+        }
+
+        void Mark() => list.SetSelectionWithoutNotify(shown.Contains(entry) ? new[] { shown.IndexOf(entry) } : Array.Empty<int>());
+
+        void BindRow(VisualElement row, int at)
+        {
+            var one = shown[at];
+            if (!one) return;
+            var wrong = index.ProblemsOf(one);
+            EditorUi.Bind(row, catalog.Name(one), wrong.Count == 0 ? "" : "⚠ " + wrong.Count);
+            row.tooltip = AssetDatabase.GetAssetPath(one) + string.Concat(wrong.Select(p => "\n" + p));
+        }
+        #endregion
+
+        #region The page
+        void ShowPage()
+        {
+            var offset = content.scrollOffset;
+            bool same = page != null && page.Entry == entry;
+            content.Clear();
+            shares.Clear();
+            built.Clear();
+            (page, stale) = (null, false);
+            if (!entry) { content.Add(EditorUi.Empty(entries.Count == 0 ? $"There is nothing of the kind {catalog.EntryType.Name} in the project." : "Choose one on the left.")); return; }
+
+            page = CatalogPage.Of(catalog, entry);
+            edits = page.Edits;
+            var main = entry is Component part ? part.gameObject : entry;
+            var name = EditorUi.Text(catalog.Name(entry), "catalog__title");
+            name.tooltip = AssetDatabase.GetAssetPath(entry);
+            var head = EditorUi.Box("catalog__head", new Image { image = AssetPreview.GetMiniThumbnail(main) }, name,
+                EditorUi.Button("Select", "Selects it, so that the Inspector shows it.", () => { Selection.activeObject = main; EditorGUIUtility.PingObject(main); }));
+            if (main is GameObject) head.Add(EditorUi.Button("Open Prefab", "Opens the prefab, to change its model and its parts.", () => AssetDatabase.OpenAsset(main)));
+            content.Add(head);
+            content.Add(usedBy = EditorUi.Box("chips"));
+            content.Add(problems = new VisualElement());
+            foreach (var card in page.Cards) content.Add(Card(card));
+            Say();
+            // Only when the new content has its height the old place exists again.
+            if (same) content.schedule.Execute(() => content.scrollOffset = offset).ExecuteLater(30);
+        }
+
+        VisualElement Card(CatalogCard card)
+        {
+            bool rest = card is RestCard;
+            string key = FoldKey + chosenCatalog + "." + (rest ? "Rest" : card.Title);
+            var fold = new Foldout { text = card.Title, value = EditorPrefs.GetBool(key, !rest) };
+            fold.AddToClassList("catalog__card");
+            var share = EditorUi.Text("", "catalog__share");
+            fold.Add(share);
+            shares.Add((card, share));
+            // What is folded is only built when it is opened.
+            void Fill()
+            {
+                if (!fold.value || !built.Add(card)) return;
+                try { fold.Add(card.Build()); }
+                catch (Exception e) { fold.Add(CatalogCard.Problem($"This card could not be shown: {e.Message}")); Debug.LogException(e); }
+            }
+            fold.RegisterValueChangedCallback(e =>
+            {
+                if (e.target != fold) return;
+                EditorPrefs.SetBool(key, e.newValue);
+                Fill();
+            });
+            Fill();
+            return EditorUi.Box("section", fold);
+        }
+
+        // What the look through all entries has found out.
+        void Say()
+        {
+            if (page == null) return;
+            problems.Clear();
+            var wrong = index.ProblemsOf(entry);
+            if (page.Error != null && !wrong.Contains(page.Error)) problems.Add(CatalogCard.Problem(page.Error));
+            foreach (string text in wrong) problems.Add(CatalogCard.Problem(text));
+            usedBy.Clear();
+            var users = index.UsersOf(entry, entry).ToList();
+            EditorUi.Show(usedBy, users.Count > 0);
+            if (users.Count > 0) usedBy.Add(EditorUi.Hint("Used by"));
+            foreach (var (where, who) in users) usedBy.Add(EditorUi.Button(where.Name(who), $"Shows its page in {where.Title}.", () => Select(where, who)));
+            foreach (var (card, label) in shares)
+            {
+                var assets = card.Assets.Where(a => a && a != entry).Distinct().ToList();
+                var shared = assets.GroupBy(Users).Where(g => g.Key != "").ToList();
+                EditorUi.Show(label, shared.Count > 0);
+                label.text = "What you change here changes there as well: " + string.Join(";  ", shared.Select(g => g.Key + (assets.Count == 1 ? "" : g.Count() == assets.Count ? " (all of them)" : $" ({string.Join(", ", g.Select(a => a.name))})")));
+            }
+
+            string Users(Object asset) => string.Join(", ", index.UsersOf(asset, entry).GroupBy(u => u.catalog).Select(g => (g.Key == catalog ? "" : g.Key.Title + " › ") + Names(g.Select(u => g.Key.Name(u.entry)).ToList())));
+            static string Names(List<string> all) => string.Join(", ", all.Take(MaxNames)) + (all.Count > MaxNames ? $" and {all.Count - MaxNames} more" : "");
+        }
+        #endregion
+
+        #region Following changes
+        void Touch() => stale = true;
+
+        void OnChanges(ref ObjectChangeEventStream stream)
+        {
+            for (int i = 0; i < stream.length; i++)
+                if (stream.GetEventType(i) is ObjectChangeKind.ChangeAssetObjectProperties or ObjectChangeKind.CreateAssetObject or ObjectChangeKind.DestroyAssetObject) { stale = true; return; }
+        }
+
+        void Tick()
+        {
+            if (page == null) return;
+            if (!entry) { Read(); return; }
+            if (stale || page.Edits != edits) Follow();
+        }
+
+        /// <summary>Takes over what has changed in the assets.</summary>
+        internal void Follow()
+        {
+            var now = CatalogPage.Of(catalog, entry);
+            if (now.Shape == page.Shape)
+            {
+                for (int i = 0; i < page.Cards.Count; i++) if (built.Contains(page.Cards[i])) page.Cards[i].Refresh(now.Cards[i]);
+                (stale, edits) = (false, page.Edits);
+            }
+            // A field that is typed into would be gone with the old page.
+            else if (IsTyping) stale = true;
+            else ShowPage();
+            lookAt = EditorApplication.timeSinceStartup + Settle;
+        }
+
+        bool IsTyping => focusedWindow == this && rootVisualElement.focusController?.focusedElement is VisualElement at
+            && (at.ClassListContains(TextField.inputUssClassName) || at.parent?.ClassListContains(TextField.inputUssClassName) == true || at.Q(className: TextField.inputUssClassName) != null);
+
+        void Work()
+        {
+            if (list == null || EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (lookAt > 0.0 && EditorApplication.timeSinceStartup >= lookAt) { lookAt = 0.0; index.Begin(catalogs, entry, false); }
+            if (!index.IsWorking || !index.Step(8)) return;
+            Say();
+            list.RefreshItems();
+        }
+        #endregion
+    }
+}

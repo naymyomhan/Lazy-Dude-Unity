@@ -194,5 +194,73 @@ namespace LazyDude.Tests
             Undo.PerformRedo();
             Assert.That(set.FindMove("Wait").does, Is.InstanceOf<WaitTask>());
         }
+
+        [Test] public void SwitchesOnAndOff()   // E10
+        {
+            MovesetEdit.AddSituation(set, "Behind");
+            Save(set);
+            var child = New(set);
+            Save(child);
+            Undo.IncrementCurrentGroup();
+            MovesetEdit.Switch(child, "Behind", false);
+            Assert.That((child.IsOff("Behind"), set.IsOff("Behind"), child.situations.Count), Is.EqualTo((true, false, 0)));
+            Undo.PerformUndo();
+            Assert.That(child.IsOff("Behind"), Is.False);
+            Undo.PerformRedo();
+            Assert.That(child.IsOff("Behind"));
+
+            Undo.IncrementCurrentGroup();
+            Assert.That(MovesetEdit.Rename(set, set.FindSituation("Behind"), "At Its Back"));
+            Assert.That(child.off, Is.EqualTo(new[] { "At Its Back" }));
+            MovesetEdit.Switch(child, "At Its Back", true);
+            Assert.That(child.off, Is.Empty);
+
+            // What the parent has switched off can only be on as one of its own.
+            MovesetEdit.Switch(set, "At Its Back", false);
+            Undo.IncrementCurrentGroup();
+            MovesetEdit.Switch(child, "At Its Back", true);
+            Assert.That((child.IsOff("At Its Back"), child.situations.Count, set.IsOff("At Its Back")), Is.EqualTo((false, 1, true)));
+            Undo.PerformUndo();
+            Assert.That((child.IsOff("At Its Back"), child.situations.Count), Is.EqualTo((true, 0)));
+
+            // To answer it in its own way does not switch it on.
+            Undo.IncrementCurrentGroup();
+            MovesetEdit.Override(child, child.FindSituation("At Its Back"));
+            Assert.That((child.IsOff("At Its Back"), child.situations.Count), Is.EqualTo((true, 1)));
+            MovesetEdit.Switch(child, "At Its Back", true);
+            Assert.That((child.IsOff("At Its Back"), child.situations.Count), Is.EqualTo((false, 1)));
+            Undo.PerformUndo();
+            Assert.That((child.IsOff("At Its Back"), child.situations.Count), Is.EqualTo((true, 0)));
+
+            // One that is off still has its place, and nothing of it is left when it goes.
+            Assert.That(MovesetEdit.CanShift(set, set.FindSituation("At Its Back"), 1));
+            MovesetEdit.Shift(set, set.FindSituation("At Its Back"), 1);
+            Assert.That(set.KnownSituations.Select(s => s.name), Is.EqualTo(new[] { "Always", "At Its Back" }));
+            MovesetEdit.Remove(set, set.FindSituation("At Its Back"));
+            Assert.That(set.off, Is.Empty);
+        }
+
+        [Test] public void KnowsWhichMovesUseAnAsset()
+        {
+            var tree = ScriptableObject.CreateInstance<StateTree>();
+            var other = ScriptableObject.CreateInstance<StateTree>();
+            made.Add(tree); made.Add(other);
+            var child = New(set);
+            foreach (var (to, name, used) in new[] { (set, "Slash", tree), (child, "Leap", other), (child, "Slash Again", tree) })
+                to.moves.Add(new Move { name = name, does = new Uses { parts = { new Uses.Part { tree = used }, new Uses.Part { tree = used } } } });
+            set.Changed();
+            child.Changed();
+            var uses = MovesetEdit.Uses<StateTree>(child);
+            Assert.That(uses.Keys, Is.EqualTo(new[] { tree, other }));
+            Assert.That(uses[tree], Is.EqualTo(new[] { "Slash", "Slash Again" }));
+            Assert.That(MovesetEdit.Uses<Moveset>(child), Is.Empty);
+            Assert.That(MovesetEdit.Uses<StateTree>(null), Is.Empty);
+        }
+
+        [System.Serializable] class Uses : StateTask
+        {
+            [System.Serializable] public class Part { public StateTree tree; }
+            public List<Part> parts = new List<Part>();
+        }
     }
 }

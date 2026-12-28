@@ -653,6 +653,79 @@ namespace LazyDude.Tests
             Assert.That(Log, Has.Member("+Leap"));
         }
 
+        [Test] public void OneThatIsSwitchedOffIsNotAsked()   // M37
+        {
+            foreach (string move in new[] { "Shout", "Walk" }) Add(set, move);
+            When(set, "Angry", Band(1f, ("Shout", 1f)));
+            When(set, "Usual", Band(1f, ("Walk", 1f)));
+            string First() { Begin(); run.Tick(Frame); return Now; }
+            Assert.That(First(), Is.EqualTo("Shout"));
+            set.off.Add("Angry");
+            set.Changed();
+            Assert.That(First(), Is.EqualTo("Walk"));
+            Assert.That((set.IsOff("Angry"), set.IsOff("Usual")), Is.EqualTo((true, false)));
+            Assert.That(set.AllSituations.Select(s => s.name), Is.EqualTo(new[] { "Usual" }));
+            Assert.That(set.KnownSituations.Select(s => s.name), Is.EqualTo(new[] { "Angry", "Usual" }));
+            Assert.That(set.FindSituation("Angry").bands[0].choices[0].move, Is.EqualTo("Shout"), "it keeps what it says");
+            set.off.Clear();
+            set.Changed();
+            Assert.That(First(), Is.EqualTo("Shout"));
+        }
+
+        [Test] public void SwitchingOffIsAMatterOfTheChild()   // M38
+        {
+            Add(set, "Walk"); Add(set, "Shout");
+            When(set, "Angry", Band(1f, ("Shout", 1f)));
+            When(set, "Usual", Band(1f, ("Walk", 1f)));
+            var child = NewSet(set);
+            var grandchild = NewSet(child);
+            string Asked(Moveset of) => string.Join(" ", of.AllSituations.Select(s => s.name));
+            child.off.Add("Angry");
+            child.Changed();
+            Assert.That((Asked(set), Asked(child), Asked(grandchild)), Is.EqualTo(("Angry Usual", "Usual", "Usual")));
+            Assert.That(grandchild.IsOff("Angry"), "what the parent switched off is off");
+
+            // One of its own that takes the place of the inherited one: neither of them is asked, or its own one alone.
+            var own = When(child, "Angry", Band(1f, ("Walk", 1f)));
+            Assert.That(Asked(child), Is.EqualTo("Usual"));
+            child.off.Clear();
+            child.Changed();
+            Assert.That(child.AllSituations[0], Is.SameAs(own));
+            child.situations.Clear();
+            set.off.Add("Angry");
+            set.Changed();
+            Assert.That(Asked(child), Is.EqualTo("Usual"));
+            own = When(child, "Angry", Band(1f, ("Walk", 1f)));
+            Assert.That(child.AllSituations[0], Is.SameAs(own), "its own one is on, although that of the parent is off");
+        }
+
+        [Test] public void SwitchingOffDoesNotChangeTheOrder()   // M39
+        {
+            Add(set, "Walk");
+            foreach (string name in new[] { "Behind", "Hurt", "Usual" }) When(set, name, Band(1f, ("Walk", 1f)));
+            var child = NewSet(set);
+            When(child, "Tired", Band(1f, ("Walk", 1f))).before = "Hurt";
+            child.off.Add("Hurt");
+            child.Changed();
+            Assert.That(child.AllSituations.Select(s => s.name), Is.EqualTo(new[] { "Behind", "Tired", "Usual" }));
+            Assert.That(child.KnownSituations.Select(s => s.name), Is.EqualTo(new[] { "Behind", "Tired", "Hurt", "Usual" }));
+        }
+
+        [Test] public void FindsWhatIsMissingWhenOneIsOff()   // M40
+        {
+            List<string> Problems() { var list = new List<string>(); set.Validate(list); return list; }
+            Add(set, "Walk");
+            When(set, "Near", Band(3f, ("Walk", 1f))).endless = false;
+            When(set, "Usual", Band(4f, ("Walk", 1f)));
+            Assert.That(Problems(), Is.Empty);
+            set.off.Add("Usual");
+            set.Changed();
+            Assert.That(Problems().Single(), Does.Contain("At 3 m").And.Contain("Switch 'Usual' on again"));
+            set.off[0] = "Usul";
+            set.Changed();
+            Assert.That(Problems().Single(), Does.Contain("'Usul'"));
+        }
+
         [Test] public void FindsMistakes()   // M19
         {
             List<string> Problems() { var list = new List<string>(); set.Validate(list); return list; }

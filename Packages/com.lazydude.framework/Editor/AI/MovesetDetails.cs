@@ -73,12 +73,12 @@ namespace LazyDude.AI.EditorTools
                 cooldown);
             this.Bind(serialized);
 
-            var used = set.AllSituations.SelectMany(s => s.bands.SelectMany((b, i) => b.choices.Where(c => c.move == move.name && c.weight > 0f).Select(c => (situation: s, band: i, share: MovesetEdit.ShareOf(b, b.choices.IndexOf(c)))))).ToList();
+            var used = set.KnownSituations.SelectMany(s => s.bands.SelectMany((b, i) => b.choices.Where(c => c.move == move.name && c.weight > 0f).Select(c => (situation: s, band: i, share: MovesetEdit.ShareOf(b, b.choices.IndexOf(c)))))).ToList();
             var where = EditorUi.Section("Chosen", used.Count == 0 ? EditorUi.Hint("Nowhere yet. Select a situation and add it there.") : null);
             foreach (var (situation, band, share) in used)
             {
                 var line = EditorUi.ListItem();
-                EditorUi.Bind(line, $"{situation.name}, {MovesetText.Distance(situation, band)}", $"{share:0.#} %");
+                EditorUi.Bind(line, $"{situation.name}, {MovesetText.Distance(situation, band)}", set.IsOff(situation.name) ? "off" : $"{share:0.#} %");
                 line.AddToClassList("moveset__link");
                 line.RegisterCallback<ClickEvent>(_ => go((situation, band)));
                 where.Add(line);
@@ -92,6 +92,8 @@ namespace LazyDude.AI.EditorTools
         VisualElement Build(Situation situation, int selected)
         {
             Head(situation.name, MovesetEdit.Replaces(set, situation), () => MovesetEdit.Override(set, situation), () => MovesetEdit.Remove(set, situation));
+            // Also for an inherited one: that is a matter of this moveset.
+            Add(new Toggle("Switched On") { value = !set.IsOff(situation.name), tooltip = $"Off: {set.name} never asks it, but it keeps what it says." }.Also(t => t.RegisterValueChangedCallback(e => { MovesetEdit.Switch(set, situation.name, e.newValue); go(set.FindSituation(situation.name)); })));
             var property = serialized.FindProperty("situations").GetArrayElementAtIndex(owner.situations.IndexOf(situation));
             PropertyField Field(string name, string label, string tooltip = null)
             {

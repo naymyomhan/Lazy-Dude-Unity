@@ -34,6 +34,7 @@ namespace LazyDude.AI.EditorTools
         StateTreeRunner runner;
         GameObject lastSelection;
         string logged;
+        int edits;
         readonly Dictionary<string, (VisualElement row, Label detail)> rows = new Dictionary<string, (VisualElement, Label)>();
 
         [MenuItem(EditorUi.Menu + "Moveset", false, 12)]
@@ -45,6 +46,14 @@ namespace LazyDude.AI.EditorTools
             var window = GetWindow<MovesetWindow>("Moveset");
             window.minSize = new Vector2(760f, 340f);
             if (asset) window.Load(asset);
+            return window;
+        }
+
+        /// <summary>Opens the window with a moveset, and selects a move or a situation in it.</summary>
+        public static MovesetWindow Open(Moveset asset, string name)
+        {
+            var window = Open(asset);
+            window.Select(name);
             return window;
         }
 
@@ -101,7 +110,7 @@ namespace LazyDude.AI.EditorTools
             addMove = EditorUi.Button("+ Move", "Adds something that it can do.", () => AddMove(addMove));
             var left = EditorUi.Box("tool__pane moveset__moves", basedOn, heirs, EditorUi.Box("tool__toolbar", ownSpace, space, wider), keeps, EditorUi.Heading("Moves"), moves, withoutBox, EditorUi.Row(addMove));
 
-            ruler = new MovesetRuler((s, b) => Select("", s.name, b), SituationMenu, Rebuild);
+            ruler = new MovesetRuler((s, b) => Select("", s.name, b), SituationMenu, Turn, Rebuild);
             log = new VisualElement();
             live = EditorUi.Box("moveset__live", EditorUi.Text("Its last choices", "section__title"), log);
             problems = new VisualElement();
@@ -181,7 +190,9 @@ namespace LazyDude.AI.EditorTools
             if (heirs.childCount > 0) heirs.Insert(0, EditorUi.Hint("Based on this:"));
             without.Clear();
             foreach (string name in set.without) without.Add(EditorUi.Button(name + "  ↩", "Click to have it again.", () => { MovesetEdit.GoWithout(set, name, false); Rebuild(); }).Also(b => b.AddToClassList("chip__add")));
-            EditorUi.Show(withoutBox, set.without.Count > 0);
+            foreach (string name in set.off.Where(o => set.FindSituation(o) == null))
+                without.Add(EditorUi.Button(name + "  ↩", "It is switched off here, but there is no situation with that name any more. Click to forget it.", () => { MovesetEdit.Change(set, "Take Back", () => set.off.Remove(name)); Rebuild(); }).Also(b => b.AddToClassList("chip__add")));
+            EditorUi.Show(withoutBox, without.childCount > 0);
 
             moves.Clear();
             rows.Clear();
@@ -206,8 +217,11 @@ namespace LazyDude.AI.EditorTools
         }
 
         // Without building the details anew, in which somebody is typing.
+        int Edits => MovesetEdit.Chain(set).Sum(EditorUtility.GetDirtyCount);
+
         void Refresh()
         {
+            edits = Edits;
             foreach (var one in set.AllMoves) if (rows.TryGetValue(one.name, out var known)) Colour(known.row, one);
             ruler.Show(set, set.FindSituation(situation), band, set.FindMove(move));
             problems.Clear();
@@ -273,10 +287,18 @@ namespace LazyDude.AI.EditorTools
                 menu.AppendAction("Duplicate", _ => Select("", MovesetEdit.Duplicate(set, one).name, -1));
             }
             else menu.AppendAction("Change It Here", _ => Go(MovesetEdit.Override(set, one)));
+            bool off = set.IsOff(one.name);
+            menu.AppendAction(off ? "Switch On" : "Switch Off", _ => Turn(one, off));
             menu.AppendSeparator();
             menu.AppendAction(!own ? "Go Without" : MovesetEdit.Replaces(set, one) ? "Back to the Inherited One" : "Remove", _ => Remove(one));
 
             void Shift(int by) { MovesetEdit.Shift(set, one, by); Select("", one.name, -1); }
+        }
+
+        void Turn(Situation one, bool on)
+        {
+            MovesetEdit.Switch(set, one.name, on);
+            Rebuild();
         }
 
         void Remove(Move one)
@@ -312,6 +334,8 @@ namespace LazyDude.AI.EditorTools
         void FollowGame()
         {
             if (ruler == null) return;
+            // Changed somewhere else, such as in the Data Catalog. In this window whoever makes a change also shows it.
+            if (set && focusedWindow != this && Edits != edits) Rebuild();
             if (!Application.isPlaying) runner = null;
             else if (Selection.activeGameObject != lastSelection)
             {

@@ -54,13 +54,18 @@ namespace LazyDude.AI.EditorTools
             return own;
         }
 
-        /// <summary>A copy of an inherited situation, to answer it in its own way.</summary>
+        /// <summary>A copy of an inherited situation, to answer it in its own way. One that is switched off stays so.</summary>
         public static Situation Override(Moveset set, Situation inherited)
         {
             var owner = OwnerOf(set, inherited);
             Situation own = null;
             FromCopy(owner, copy => own = copy.situations[owner.situations.IndexOf(inherited)]);
-            Change(set, "Change Inherited Situation", () => set.situations.Add(own));
+            bool isOff = set.IsOff(inherited.name);
+            Change(set, "Change Inherited Situation", () =>
+            {
+                set.situations.Add(own);
+                if (isOff && !set.off.Contains(own.name)) set.off.Add(own.name);
+            });
             return own;
         }
 
@@ -77,7 +82,49 @@ namespace LazyDude.AI.EditorTools
         {
             set.without.RemoveAll(w => w == name);
             if (without) set.without.Add(name);
+            if (without && !set.situations.Exists(s => s.name == name)) set.off.RemoveAll(o => o == name);
         });
+
+        /// <summary>
+        /// Switches a situation on or off, its own or an inherited one, only for this moveset and those based on it. One that
+        /// the moveset it comes from has switched off gets a copy here, which is on.
+        /// </summary>
+        public static void Switch(Moveset set, string situation, bool on)
+        {
+            if (on != set.IsOff(situation)) return;
+            if (on && !set.situations.Exists(s => s.name == situation) && set.basedOn && set.basedOn.IsOff(situation)) Override(set, set.FindSituation(situation));
+            Change(set, on ? "Switch Situation On" : "Switch Situation Off", () =>
+            {
+                set.off.RemoveAll(o => o == situation);
+                if (!on) set.off.Add(situation);
+            });
+        }
+
+        /// <summary>
+        /// The assets of one kind that the moves of a moveset name, at any depth, with the moves that do: an attack that two
+        /// moves use is there once. In the order of the moves.
+        /// </summary>
+        public static Dictionary<T, List<string>> Uses<T>(Moveset set) where T : UnityEngine.Object
+        {
+            var uses = new Dictionary<T, List<string>>();
+            if (!set) return uses;
+            var opened = new Dictionary<Moveset, SerializedObject>();
+            foreach (var move in set.AllMoves)
+            {
+                var owner = OwnerOf(set, move);
+                if (!opened.TryGetValue(owner, out var data)) opened[owner] = data = new SerializedObject(owner);
+                var field = data.FindProperty("moves").GetArrayElementAtIndex(owner.moves.IndexOf(move));
+                var end = field.GetEndProperty();
+                while (field.Next(true) && !SerializedProperty.EqualContents(field, end))
+                {
+                    if (field.propertyType != SerializedPropertyType.ObjectReference || field.objectReferenceValue is not T asset) continue;
+                    if (!uses.TryGetValue(asset, out var moves)) uses[asset] = moves = new List<string>();
+                    if (!moves.Contains(move.name)) moves.Add(move.name);
+                }
+            }
+            foreach (var data in opened.Values) data.Dispose();
+            return uses;
+        }
         #endregion
 
         #region Moves and situations
@@ -149,7 +196,11 @@ namespace LazyDude.AI.EditorTools
         });
 
         /// <summary>Removes a situation of its own. When it took the place of an inherited one, that one is back.</summary>
-        public static void Remove(Moveset set, Situation situation) => Change(set, "Remove Situation", () => set.situations.Remove(situation));
+        public static void Remove(Moveset set, Situation situation) => Change(set, "Remove Situation", () =>
+        {
+            set.situations.Remove(situation);
+            set.off.RemoveAll(o => o == situation.name);
+        });
 
         /// <summary>
         /// Whether <see cref="Shift"/> does anything. One that takes the place of an inherited one stays in that place, and none
@@ -158,8 +209,8 @@ namespace LazyDude.AI.EditorTools
         public static bool CanShift(Moveset set, Situation situation, int by)
         {
             if (!set.situations.Contains(situation) || Replaces(set, situation)) return false;
-            int to = set.AllSituations.ToList().IndexOf(situation) + by;
-            return to >= 0 && to < set.AllSituations.Count - (set.basedOn && set.AllSituations.Any(s => !IsNew(set, s)) ? 1 : 0);
+            int to = set.KnownSituations.ToList().IndexOf(situation) + by;
+            return to >= 0 && to < set.KnownSituations.Count - (set.basedOn && set.KnownSituations.Any(s => !IsNew(set, s)) ? 1 : 0);
         }
 
         static bool IsNew(Moveset set, Situation situation) => set.situations.Contains(situation) && !Replaces(set, situation);
@@ -168,7 +219,7 @@ namespace LazyDude.AI.EditorTools
         public static void Shift(Moveset set, Situation situation, int by)
         {
             if (!CanShift(set, situation, by)) return;
-            var order = set.AllSituations.ToList();
+            var order = set.KnownSituations.ToList();
             int to = order.IndexOf(situation) + by;
             order.Remove(situation);
             order.Insert(to, situation);
@@ -216,6 +267,7 @@ namespace LazyDude.AI.EditorTools
                         if (known.before == old) known.before = name;
                     }
                     Replace(one.without, old, name);
+                    Replace(one.off, old, name);
                 }
             });
             return true;
