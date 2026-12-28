@@ -11,12 +11,12 @@ namespace LazyDude.Tests
         static Vector3 Authored(float t) { t /= Length; return new Vector3(0.2f * Mathf.Sin(t * Mathf.PI), 0.1f * t, 2f * t * t); }
         static float AuthoredYaw(float t) => 30f * t / Length;
 
-        static Pose Play(MotionWarpWindow window, System.Func<float, WarpTarget> target, int steps, bool still = false, System.Action<float, Vector3> watch = null)
+        static Pose Play(MotionWarpWindow window, System.Func<float, WarpTarget> target, int steps, bool still = false, System.Action<float, Vector3> watch = null, Pose? start = null)
         {
             window.time = 0f;
             window.duration = Length;
-            var pose = new Pose(new Vector3(5f, 1f, 5f), Quaternion.Euler(0f, 40f, 0f));
-            float startYaw = 40f, turned = 0f;
+            var pose = start ?? new Pose(new Vector3(5f, 1f, 5f), Quaternion.Euler(0f, 40f, 0f));
+            float startYaw = pose.rotation.eulerAngles.y, turned = 0f;
             for (int i = 0; i < steps; i++)
             {
                 float from = Length * i / steps, to = Length * (i + 1) / steps, dt = to - from;
@@ -110,6 +110,23 @@ namespace LazyDude.Tests
             if (steps == 60) Assert.AreEqual(3.05f, top, 0.05f);   // half of the climb, the bow, and a little that lies behind the middle
         }
 
+        [Test] public void Rises_hangs_and_comes_down_on_the_target([Values(1, 7, 60)] int steps, [Values] bool still)
+        {
+            // The target goes on over the ground, and up a step, until the last window.
+            var feet = new Vector3(5f, 1f, 8f);
+            var pose = new Pose(new Vector3(5f, 1f, 5f), Quaternion.identity);
+            Pose Run(MotionWarpWindow window, System.Action<float, Vector3> watch = null)
+            {
+                (window.height, window.rotation) = (true, WarpRotation.Keep);
+                return pose = Play(window, _ => new WarpTarget { position = feet, rotation = Quaternion.identity }, steps, still, watch, pose);
+            }
+            Assert.AreEqual(4f, Run(new MotionWarpWindow { translation = false, above = 3f }).position.y, 1e-3f, "up");
+            Run(new MotionWarpWindow { translation = false, above = 3f }, (_, place) => Assert.AreEqual(4f, place.y, still ? 1e-3f : 0.11f, "it hangs"));
+            feet = new Vector3(6f, 1.3f, 9f);
+            Assert.AreEqual(4.3f, Run(new MotionWarpWindow { translation = false, above = 3f }).position.y, 1e-3f, "as high above a target that went up a step");
+            Assert.AreEqual(0f, (Run(new MotionWarpWindow()).position - feet).magnitude, 1e-3f, "down");
+        }
+
         // First up along the wall, then over the edge.
         static AnimationCurve Early => AnimationCurve.Linear(0f, 0f, 0.5f, 1f);
         static AnimationCurve Late => new AnimationCurve(new Keyframe(0f, 0f, 0f, 0f), new Keyframe(0.5f, 0f, 0f, 2f), new Keyframe(1f, 1f, 2f, 2f));
@@ -134,6 +151,7 @@ namespace LazyDude.Tests
         {
             Assert.IsNull(new MotionWarpWindow { target = "T", height = true, arc = 1f, climb = Early }.Problem);
             Assert.IsNotNull(new MotionWarpWindow { target = "T", arc = 1f }.Problem);
+            Assert.IsNotNull(new MotionWarpWindow { target = "T", above = 1f }.Problem);
             Assert.IsNotNull(new MotionWarpWindow { target = "T", progress = AnimationCurve.Linear(0f, 0f, 1f, 0.5f) }.Problem);
         }
     }

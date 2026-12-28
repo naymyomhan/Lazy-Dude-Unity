@@ -60,12 +60,15 @@ namespace LazyDude.Animation
         /// <summary>How far the way bows upwards in its middle, in metres, when <see cref="height"/> is on: a jump.</summary>
         [Min(0f), Tooltip("How far the way bows upwards in its middle, in metres, when Height is on: a jump.")]
         public float arc;
+        /// <summary>How far above the target it ends, in metres, when <see cref="height"/> is on: one window that rises to a height, one that stays there, and one that comes down on the target.</summary>
+        [Min(0f), Tooltip("Ends so many metres above the target, when Height is on. For an attack from the air: one window rises to a height, the next one with the same height hangs there, and one with 0 comes down on the target.")]
+        public float above;
 
         /// <inheritdoc/>
         public override string Label => string.IsNullOrEmpty(target) ? null : target;
         /// <inheritdoc/>
         public override string Problem => string.IsNullOrEmpty(target) ? "Name the target." : !translation && !height && rotation == WarpRotation.Keep ? "Warps nothing."
-            : !height && (arc > 0f || HasKeys(climb)) ? "Climb and Arc need Height." : !Arrives(progress) || !Arrives(climb) ? "A curve has to end at 1, or it never arrives." : null;
+            : !height && (arc > 0f || above > 0f || HasKeys(climb)) ? "Climb, Arc and Above need Height." : !Arrives(progress) || !Arrives(climb) ? "A curve has to end at 1, or it never arrives." : null;
 
         internal static bool HasKeys(AnimationCurve curve) => curve != null && curve.length > 0;
         static bool Arrives(AnimationCurve curve) => !HasKeys(curve) || Mathf.Abs(curve.Evaluate(1f) - 1f) < 0.01f;
@@ -122,6 +125,28 @@ namespace LazyDude.Animation
         public void RemoveTarget(string name) => targets.Remove(name);
         /// <summary>A target by name.</summary>
         public bool TryGetTarget(string name, out WarpTarget target) => targets.TryGetValue(name, out target);
+
+        /// <summary>Where the window that is open now carries the character, and when: to make room there, or to show the place.</summary>
+        /// <param name="place">Where its feet are when the window closes, if its Max Distance lets it get that far.</param>
+        /// <param name="seconds">Until then, in seconds of the character.</param>
+        /// <returns>False when no window is open, or its target is not set.</returns>
+        public bool TryGetGoal(out Vector3 place, out float seconds)
+        {
+            (place, seconds) = (receiver.transform.position, 0f);
+            if (!montages.FullBodyActive) return false;
+            var playback = montages.Current;
+            foreach (var notify in playback.Section.notifies)
+            {
+                if (notify is not MotionWarpWindow window || playback.Time < window.time || playback.Time >= window.End) continue;
+                if (!targets.TryGetValue(window.target, out var target)) continue;
+                if (window.translation) (place.x, place.z) = (target.Position.x, target.Position.z);
+                if (window.height) place.y = target.Position.y + window.above;
+                float speed = playback.Section.rate * playback.Rate;
+                seconds = speed > 0f ? (window.End - playback.Time) / speed : float.PositiveInfinity;
+                return true;
+            }
+            return false;
+        }
 
         /// <summary>Lets something else say where the character belongs, instead of the clip and the windows. Null ends it.</summary>
         internal void Follow(Func<IReadOnlyList<MontageSpan>, Pose> where, bool withHeight) => (way, wayHasHeight) = (where, withHeight);
@@ -221,7 +246,7 @@ namespace LazyDude.Animation
             if (window.height)
             {
                 // The bow lies on top of the way, so what is left of the way is seen from below it.
-                float bow = Bow(over) * window.arc, left = toTarget.y + bow;
+                float bow = Bow(over) * window.arc, left = toTarget.y + window.above + bow;
                 delta.y = MotionWarpWindow.HasKeys(window.climb) ? left * ShareOfRest(window.climb, over, then) : delta.y + (left - rest.y) * timeShare;
                 delta.y += Bow(then) * window.arc - bow;
             }

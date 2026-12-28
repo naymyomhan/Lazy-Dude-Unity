@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.22.0] - 2026-12-29
+
+- New: a **Motion Warping** window can end above its target (`Above`, in metres). One window that rises, one that hangs in the
+  air and one that comes down make an attack from the air; the picture of the way shows it.
+- New: `MotionWarping.TryGetGoal` tells where the window that is open carries the character, and in how many seconds.
+
 ## [0.21.0] - 2026-12-29
 
 - New: a situation of a `Moveset` can follow every kind of move, not only an attack: name the moves in **After Moves**, for

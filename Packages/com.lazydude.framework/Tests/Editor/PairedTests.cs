@@ -116,6 +116,23 @@ namespace LazyDude.Tests
             Assert.AreEqual(0.1f, Vector3.Distance(v, victim.transform.position), 1e-2f, "one step of its clip");
         }
 
+        [Test] public void A_warp_tells_where_it_carries_the_body_and_when()
+        {
+            var warping = attacker.GetComponent<MotionWarping>();
+            var montage = Montage(Vector3.forward, 0f);
+            montage.sections[0].notifies = new AnimNotify[] { new MotionWarpWindow { target = "Up", time = 0.2f, duration = 0.4f, height = true, above = 2f } };
+            attacker.Play(montage);
+            Frame(attacker, 0.3f);
+            Assert.IsFalse(warping.TryGetGoal(out _, out _), "nobody said where to");
+            warping.SetTarget("Up", new Vector3(6f, 1f, 7f), Quaternion.identity);
+            Assert.IsTrue(warping.TryGetGoal(out var place, out float seconds));
+            Assert.Less(Vector3.Distance(place, new Vector3(6f, 3f, 7f)), 1e-4f);
+            Assert.AreEqual(0.3f, seconds, 1e-3f);
+            for (int i = 0; i < 3; i++) Frame(attacker, 0.1f);
+            Frame(attacker, 0.01f);
+            Assert.IsFalse(warping.TryGetGoal(out _, out _), "the window is over");
+        }
+
         [Test] public void Places_turn_with_the_anchor()
         {
             var place = scene.PlaceOf(0, new Pose(new Vector3(5f, 0f, 5f), Quaternion.Euler(0f, 90f, 0f)));
