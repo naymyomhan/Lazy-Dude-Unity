@@ -65,14 +65,17 @@ namespace LazyDude.Animation.EditorTools
                 importer.resampleCurves = true;
                 importer.SaveAndReimport();
                 var model = AssetDatabase.LoadAssetAtPath<GameObject>(copy);
-                if (Find(model, settings.rootBone)) return Sample(copy, settings.character, null, settings.rootBone, settings.heels, settings.balls);
+                if (IsOwn(model, settings)) return Sample(copy, settings.character, null, settings.rootBone, settings.heels, settings.balls);
                 var skeleton = SkeletonOf(model, settings.otherSkeletons);
                 if (skeleton && CarrierOf(copy, skeleton) is { } carrier) return SampleCarried(copy, skeleton, carrier);
                 return skeleton ? SampleBody(copy, skeleton) : throw new InvalidDataException(
-                    $"{Path.GetFileName(fbxPath)} has no bone '{settings.rootBone}', and its bones are not those of one of the Other Skeletons. Add the character it was made for, in T-pose and with the Humanoid rig, in Settings.");
+                    $"The bones of {Path.GetFileName(fbxPath)} are neither those of the project's character, such as '{settings.rootBone}', nor those of one of the Other Skeletons. Add the character it was made for, in T-pose and with the Humanoid rig, in Settings.");
             }
             finally { AssetDatabase.DeleteAsset(TempFolder); }
         }
+
+        // It has all the bones that the import asks for. A root alone says nothing: many skeletons call theirs the same.
+        internal static bool IsOwn(GameObject model, ClipImportSettings settings) => settings.heels.Concat(settings.balls).Append(settings.rootBone).All(name => Find(model, name));
 
         // The bone above the hips, when the clip moves it.
         static string CarrierOf(string path, GameObject skeleton)

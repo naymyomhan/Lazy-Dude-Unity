@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.23.0] - 2026-12-29
+
+- New: **projectiles**. A Projectile asset says how something looks and flies: straight on, falling, or turning after its
+  target until it has passed it; round, or flat and wide such as a blade of air. A **Launch** window in a montage lets one or
+  several go. It checks the whole way it went, so nothing is jumped over, and it flies the same at every frame rate.
+- New: an attacker with an `AttackTurn` can say when the first and when the last blow of an attack lands (`CanStrike`, `Strike`),
+  for two cuts in a row or a volley of shots. The time between the blows of two attackers then holds for all of them.
+- Fixed: the import took a clip of another character for one of the project's when only the root bones had the same name, and
+  then failed with "has no bone".
+
 ## [0.22.0] - 2026-12-29
 
 - New: a **Motion Warping** window can end above its target (`Above`, in metres). One window that rises, one that hangs in the

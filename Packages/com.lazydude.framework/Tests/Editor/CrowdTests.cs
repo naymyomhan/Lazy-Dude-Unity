@@ -251,6 +251,30 @@ namespace LazyDude.Tests
             Assert.That(turns[0].CanStrike(0.1f), "a blow that was cut short does not come");
         }
 
+        [Test] public void NobodyStrikesBetweenTheBlowsOfAnother()   // T7
+        {
+            var tokens = Tokens();
+            var turns = Turns(tokens, 2);
+            foreach (var turn in turns) turn.Ask();
+            tokens.Tick(0f);
+            turns[0].Strike(0.4f, 3f);
+            Assert.That(turns[1].CanStrike(1.6f), Is.False, "between the first and the last one");
+            Assert.That(turns[1].CanStrike(4.1f), Is.False);
+            Assert.That(turns[1].CanStrike(4.2f));
+            tokens.Tick(2f);
+            Assert.That(turns[1].CanStrike(0.5f), Is.False, "the last one is still to come");
+            turns[0].Release();
+            Assert.That(turns[1].CanStrike(1.1f), Is.False, "one of them may just have landed");
+            Assert.That(turns[1].CanStrike(1.2f), "the others do not come");
+
+            turns[0].Ask();
+            tokens.Tick(5f);
+            turns[1].Strike(1.5f);
+            Assert.That(turns[0].CanStrike(0.2f, 0.3f), "all of them before the other one");
+            Assert.That(turns[0].CanStrike(0.2f, 0.5f), Is.False, "the last one too close to it");
+            Assert.That(turns[0].CanStrike(0.2f, 4f), Is.False, "around it");
+        }
+
         [Test] public void PausesWithTheTagsOfTheTarget()   // T8
         {
             var busy = new GameplayTag("Test.Busy");

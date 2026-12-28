@@ -46,6 +46,15 @@ namespace LazyDude.Tests
             Assert.IsNull(RawClip.SkeletonOf(nobody, new[] { Human("Other", 1f) }), "names that nobody has are no clip of another body");
         }
 
+        [Test] public void ARootOfTheSameNameDoesNotMakeItAClipOfTheProject()
+        {
+            var human = Human("Clip", 1f);
+            var settings = new ClipImportSettings { rootBone = "File", heels = new[] { "LeftFoot", "RightFoot" }, balls = new[] { "LeftToes", "RightToes" } };
+            Assert.IsTrue(RawClip.IsOwn(human, settings));
+            settings.heels = new[] { "foot_l", "foot_r" };
+            Assert.IsFalse(RawClip.IsOwn(human, settings));
+        }
+
         void Keep(Object item) => made.Add(item);
 
         [Test] public void TheFeetStandWhereTheClipHadThem()

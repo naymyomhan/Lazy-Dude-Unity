@@ -58,14 +58,24 @@ namespace LazyDude.AI
 
         /// <summary>An attack can begin now: its blow would not land too close to one of somebody else.</summary>
         /// <param name="blowIn">Seconds from the start of the attack until its blow lands.</param>
-        public bool CanStrike(float blowIn) => IsHeld && tokens.IsClear(this, blowIn);
+        public bool CanStrike(float blowIn) => CanStrike(blowIn, blowIn);
+
+        /// <summary>An attack with several blows can begin now: none of them would land too close to one of somebody else.</summary>
+        /// <param name="firstIn">Seconds from the start of the attack until its first blow lands.</param>
+        /// <param name="lastIn">Seconds until its last one lands.</param>
+        public bool CanStrike(float firstIn, float lastIn) => IsHeld && tokens.IsClear(this, firstIn, lastIn);
 
         /// <summary>An attack begins. Call it for every attack of a combo.</summary>
         /// <param name="blowIn">Seconds until its blow lands.</param>
-        public void Strike(float blowIn)
+        public void Strike(float blowIn) => Strike(blowIn, blowIn);
+
+        /// <summary>An attack with several blows begins, for example two cuts or a volley of shots: nobody else strikes between them.</summary>
+        /// <param name="firstIn">Seconds until its first blow lands.</param>
+        /// <param name="lastIn">Seconds until its last one lands.</param>
+        public void Strike(float firstIn, float lastIn)
         {
             IsStriking = true;
-            tokens.Announce(this, blowIn);
+            tokens.Announce(this, firstIn, lastIn);
         }
 
         /// <summary>Counts as if it had just attacked: everybody who waits longer comes before it.</summary>
@@ -96,7 +106,7 @@ namespace LazyDude.AI
         [SerializeField] Camera view;
 
         readonly List<AttackTurn> turns = new List<AttackTurn>();
-        readonly List<(AttackTurn of, float at)> blows = new List<(AttackTurn, float)>();
+        readonly List<(AttackTurn of, float first, float last)> blows = new List<(AttackTurn, float, float)>();
         IGameplayTagOwner tagOwner;
 
         /// <summary>The values.</summary>
@@ -142,7 +152,7 @@ namespace LazyDude.AI
                 turn.Release();
                 if (!turn.User) turns.RemoveAt(i);
             }
-            for (int i = blows.Count - 1; i >= 0; i--) if (blows[i].at < Now - settings.timeBetweenBlows) blows.RemoveAt(i);
+            for (int i = blows.Count - 1; i >= 0; i--) if (blows[i].last < Now - settings.timeBetweenBlows) blows.RemoveAt(i);
             if (IsPaused) return;
             // Strictly one after the other: if a cheap attack could overtake an expensive one, that one might never get its turn.
             while (Best() is { } next && (Fits(next.Cost, next) || TakeFromFarAway(next))) Give(next);
@@ -206,22 +216,29 @@ namespace LazyDude.AI
             return false;
         }
 
-        internal bool IsClear(AttackTurn turn, float blowIn)
+        internal bool IsClear(AttackTurn turn, float firstIn, float lastIn)
         {
             if (IsPaused) return false;
-            foreach (var (of, at) in blows) if (of != turn && Mathf.Abs(Now + blowIn - at) < settings.timeBetweenBlows) return false;
+            float apart = settings.timeBetweenBlows;
+            foreach (var (of, first, last) in blows) if (of != turn && Now + firstIn - last < apart && first - (Now + lastIn) < apart) return false;
             return true;
         }
 
-        internal void Announce(AttackTurn turn, float blowIn)
+        internal void Announce(AttackTurn turn, float firstIn, float lastIn)
         {
             turn.since = Now;
-            blows.Add((turn, Now + blowIn));
+            blows.Add((turn, Now + firstIn, Now + lastIn));
         }
 
         internal void Forget(AttackTurn turn)
         {
-            for (int i = blows.Count - 1; i >= 0; i--) if (blows[i].of == turn && blows[i].at > Now) blows.RemoveAt(i);
+            for (int i = blows.Count - 1; i >= 0; i--)
+            {
+                var (of, first, last) = blows[i];
+                if (of != turn || last <= Now) continue;
+                if (first > Now) blows.RemoveAt(i);
+                else blows[i] = (of, first, Now);
+            }
         }
 
         #region Debugging

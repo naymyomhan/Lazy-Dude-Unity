@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.22.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.23.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -22,7 +22,7 @@ definition needs a reference to the modules it uses, for example `LazyDude.Tags`
 | `LazyDude.Core` | Interpolation, angles and poses; wire capsules; `ActorClock` and `WorldClock` for hit stops and slow motion; `OneShot` for pooled sounds and effects |
 | `LazyDude.Tags` | Gameplay tags: names in levels, containers, queries, counted tags and a project-wide list |
 | `LazyDude.Animation` | Montages with notifies, root motion with motion warping, foot-synced locomotion, distance-matched stops and turns, pose inertialization, orientation warping, foot placement; hands and feet that reach an exact place, ladders; paired animations, look at, hit reactions, ragdolls |
-| `LazyDude.Gameplay` | Messages by tag, chooser tables (pick an asset by conditions), surface types of colliders and terrain |
+| `LazyDude.Gameplay` | Messages by tag, chooser tables (pick an asset by conditions), surface types of colliders and terrain, projectiles |
 | `LazyDude.Abilities` | Attributes, gameplay effects, abilities, cues: what a character is, what happens to it and what it can do |
 | `LazyDude.AI` | State trees with an editor, perception (sight, hearing, damage, closeness), environment queries, smart objects, path following, turns and places for several who fight one target |
 | `LazyDude.Debugging` | Gameplay Debugger: what every character is doing, over the game (F1) or in a window. Rewind: go back through the last seconds. Cheats: F4 |
@@ -166,6 +166,11 @@ A **Motion Warping** window can also carry a clip that stays in place: `Progress
 comes down make an attack from the air. A **Track Target** window keeps aiming it at a target that moves, as fast as its `Follow Speed`
 allows; where it closes, the place stays. For that the script of the character implements `IWarpAimer`. To see and drag all this
 in the inspector of an attack, put a `MontagePicture` there and call `Show(montage, section, metresAhead)`.
+
+A **Launch** window lets projectiles go: the first one where it opens, the others evenly until it closes. What flies is a
+**Projectile** (**Create > LazyDude > Projectile**): its look, its speed, whether it falls, whether it turns after its target,
+how thick and how wide it is. The character implements `ILauncher` and says whom at; an `IProjectileHandler` decides what a
+touch does. `Projectile.Launch` lets one go without a montage.
 
 For more, next to the Animator of a Humanoid:
 

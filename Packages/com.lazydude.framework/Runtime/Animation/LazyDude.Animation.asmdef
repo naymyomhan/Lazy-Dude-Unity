@@ -4,6 +4,7 @@
     "references": [
         "LazyDude.Core",
         "LazyDude.Tags",
+        "LazyDude.Gameplay",
         "Unity.Burst"
     ],
     "includePlatforms": [],
