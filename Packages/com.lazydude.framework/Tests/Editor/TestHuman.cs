@@ -33,10 +33,27 @@ namespace LazyDude.Tests
             ("LeftToes", "LeftFoot", new Vector3(-0.1f, 0.02f, 0.13f)), ("RightToes", "RightFoot", new Vector3(0.1f, 0.02f, 0.13f)),
         };
 
+        // Four fingers and a thumb: the hand of a T-pose has its palm down.
+        static IEnumerable<(string bone, string parent, Vector3 place)> Fingers()
+        {
+            foreach (var (side, to) in new[] { ("Left", -1f), ("Right", 1f) })
+                foreach (var (finger, ahead) in new[] { ("Thumb", 0.05f), ("Index", 0.03f), ("Middle", 0.01f), ("Ring", -0.01f), ("Little", -0.03f) })
+                {
+                    string parent = side + "Hand";
+                    foreach (var (part, along) in new[] { ("Proximal", 0.09f), ("Intermediate", 0.125f), ("Distal", 0.15f) })
+                    {
+                        string bone = $"{side} {finger} {part}";
+                        yield return (bone, parent, new Vector3(to * (0.7f + along), 1.4f, ahead));
+                        parent = bone;
+                    }
+                }
+        }
+
         /// <param name="lying">Like a model from a file with another up axis: the avatar has the turn in the root, the model in the object below it.</param>
         /// <param name="legs">How long the legs are, 1 is usual.</param>
         /// <param name="toes">With bones for the toes, as the import of clips needs them.</param>
-        public static Animator Make(List<Object> made, bool lying = false, float legs = 1f, bool toes = false)
+        /// <param name="fingers">With bones for the fingers.</param>
+        public static Animator Make(List<Object> made, bool lying = false, float legs = 1f, bool toes = false, bool fingers = false)
         {
             var body = new GameObject("Body");
             made.Add(body);
@@ -45,7 +62,7 @@ namespace LazyDude.Tests
             var turn = Quaternion.Euler(-90f, 0f, 0f);
             if (lying) body.transform.rotation = turn;
             var all = new Dictionary<string, Transform> { ["Body"] = body.transform };
-            var bones = toes ? Bones.Concat(Toes).ToArray() : Bones;
+            var bones = Bones.Concat(toes ? Toes : Enumerable.Empty<(string bone, string parent, Vector3 place)>()).Concat(fingers ? Fingers() : Enumerable.Empty<(string bone, string parent, Vector3 place)>()).ToArray();
             foreach (var (bone, parent, place) in bones)
             {
                 var made1 = new GameObject(bone).transform;

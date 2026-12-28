@@ -3,7 +3,8 @@
     "rootNamespace": "LazyDude",
     "references": [
         "LazyDude.Core",
-        "LazyDude.Tags"
+        "LazyDude.Tags",
+        "Unity.Burst"
     ],
     "includePlatforms": [],
     "autoReferenced": true

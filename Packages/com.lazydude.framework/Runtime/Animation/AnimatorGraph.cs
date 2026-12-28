@@ -60,6 +60,8 @@ namespace LazyDude.Animation
         PlayableGraph graph;
         AnimatorControllerPlayable controller;
         AnimationLayerMixerPlayable mixer;
+        AnimationPlayableOutput output;
+        readonly List<AnimationScriptPlayable> jobs = new List<AnimationScriptPlayable>();
 
         /// <summary>The Animator.</summary>
         public Animator Animator { get { Build(); return animator; } }
@@ -101,7 +103,8 @@ namespace LazyDude.Animation
             mixer = AnimationLayerMixerPlayable.Create(graph, 1);
             graph.Connect(controller, 0, mixer, 0);
             mixer.SetInputWeight(0, 1f);
-            AnimationPlayableOutput.Create(graph, "Pose", animator).SetSourcePlayable(mixer);
+            output = AnimationPlayableOutput.Create(graph, "Pose", animator);
+            output.SetSourcePlayable(mixer);
             graph.Play();
         }
 
@@ -124,6 +127,40 @@ namespace LazyDude.Animation
             if (!layers.Remove(layer) || !graph.IsValid()) return;
             Connect();
             if (layer.source.IsValid()) layer.source.Destroy();
+        }
+
+        /// <summary>
+        /// Runs a job on the pose when all layers are in it, also those that are added later. Take it away with
+        /// <see cref="RemoveJob"/> before the memory it uses is freed.
+        /// </summary>
+        public AnimationScriptPlayable AddJob<T>(T job) where T : struct, IAnimationJob
+        {
+            Build();
+            var playable = AnimationScriptPlayable.Create(graph, job, 1);
+            playable.SetInputWeight(0, 1f);
+            jobs.Add(playable);
+            ConnectJobs();
+            return playable;
+        }
+
+        /// <summary>Takes a job away.</summary>
+        public void RemoveJob(AnimationScriptPlayable job)
+        {
+            if (!jobs.Remove(job) || !graph.IsValid()) return;
+            ConnectJobs();
+            job.Destroy();
+        }
+
+        void ConnectJobs()
+        {
+            foreach (var job in jobs) graph.Disconnect(job, 0);
+            Playable last = mixer;
+            foreach (var job in jobs)
+            {
+                graph.Connect(last, 0, job, 0);
+                last = job;
+            }
+            output.SetSourcePlayable(last);
         }
 
         void Connect()

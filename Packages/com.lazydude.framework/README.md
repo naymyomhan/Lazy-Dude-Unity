@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.17.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.18.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -135,6 +135,10 @@ For more, next to the Animator of a Humanoid:
 - `HitReaction`: `AddHit(point, impulse)` lets the body give way to a blow, on top of any animation.
 - `LimbIK`: `Hold(Limb.LeftHand, new LimbTarget(place, rotation))` keeps the palm or the ball of a foot exactly there, for ledges,
   handles and rungs; `Release()` gives it back to the animation. In a montage, add a **Limb IK** window and call `SetTarget`.
+- `HandPoses`: bends the fingers around what a hand holds, over any animation. Make a **Hand Pose** for every kind of grip
+  (**Create > LazyDude > Hand Pose**; sliders and a picture, or taken from a clip), then set `hands.Right = sword.Grip`.
+  Without a pose a hand keeps the fingers of the clip. In a montage, a **Hand Pose** window gives a hand another pose for a
+  while, for example a fist.
 - `FootClearance`: lifts a foot that a pose or a blend puts below the ground, and bends the knee. Set `Ground` to its layers.
 - `LimbStepper`: moves hands and feet from rung to rung of a ladder by the height that was climbed.
 - `Ragdoll`: press **Build** in its Inspector, then call `Fall` and `GetUp`. Switch off what moves the character meanwhile.

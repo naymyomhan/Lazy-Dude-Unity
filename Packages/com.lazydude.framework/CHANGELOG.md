@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.18.0] - 2026-12-29
+
+- New: `HandPose`, how the fingers of a hand are bent, for every Humanoid and both hands. Its Inspector shows the hand with what
+  it holds, and takes a pose from a clip that has a good one.
+- New: `HandPoses` puts them on a character, over everything that plays: say what each hand holds with `Left` and `Right`. Only
+  the fingers change, smoothly. Without a pose a hand keeps the fingers of the clip.
+- New: the montage window **Hand Pose** gives a hand another pose for a while, or the fingers of the clip.
+- New: Data Validation finds an avatar that takes the bones in the palm for the first joints of the fingers. Unity maps some
+  skeletons like that; the tips of the fingers then never bend.
+- New: `AnimatorGraph.AddJob` runs an animation job of your own after all layers, also those that are added later.
+- Changed: the package needs `com.unity.burst`, which comes with the editor.
+
 ## [0.17.0] - 2026-12-28
 
 - Fixed: a clip of another skeleton could be read with the avatar of a character whose bones have the same names but another

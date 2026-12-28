@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using UnityEngine;
 
 [assembly: InternalsVisibleTo("LazyDude.Tests")]
+[assembly: InternalsVisibleTo("LazyDude.Animation.Editor")]
 
 namespace LazyDude.Animation
 {

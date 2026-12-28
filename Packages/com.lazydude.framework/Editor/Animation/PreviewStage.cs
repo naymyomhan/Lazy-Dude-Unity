@@ -14,7 +14,7 @@ namespace LazyDude.Animation.EditorTools
     {
         static readonly Color GroundColor = new Color(1f, 1f, 1f, 0.12f);
         readonly Vector2 startOrbit;
-        readonly float startDistance;
+        readonly float startDistance, nearest;
         readonly IMGUIContainer view;
 
         PreviewRenderUtility scene;
@@ -44,6 +44,7 @@ namespace LazyDude.Animation.EditorTools
         {
             startOrbit = orbit = new Vector2(yaw, 12f);
             startDistance = this.distance = distance;
+            nearest = Mathf.Min(1.2f, distance * 0.3f);
             AddToClassList("clip-preview");
             view = new IMGUIContainer(Draw);
             view.AddToClassList("clip-preview__view");
@@ -74,7 +75,7 @@ namespace LazyDude.Animation.EditorTools
             if (scene != null) return;
             scene = new PreviewRenderUtility();
             scene.camera.fieldOfView = 35f;
-            scene.camera.nearClipPlane = 0.05f;
+            scene.camera.nearClipPlane = Mathf.Min(0.05f, nearest * 0.2f);
             scene.camera.farClipPlane = 100f;
             scene.camera.clearFlags = CameraClearFlags.SolidColor;
             scene.camera.backgroundColor = new Color(0.16f, 0.17f, 0.19f);
@@ -149,7 +150,7 @@ namespace LazyDude.Animation.EditorTools
                     e.Use();
                     break;
                 case EventType.ScrollWheel when rect.Contains(e.mousePosition):
-                    distance = Mathf.Clamp(distance * (1f + e.delta.y * 0.04f), 1.2f, 15f);
+                    distance = Mathf.Clamp(distance * (1f + e.delta.y * 0.04f), nearest, 15f);
                     e.Use();
                     break;
             }
