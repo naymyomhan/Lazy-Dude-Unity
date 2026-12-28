@@ -179,13 +179,17 @@ namespace LazyDude.Tests
             Assert.That(Texts(Cells("Third")[hit]), Is.EqualTo("–"));
 
             // A change of an inherited one makes it its own; the parent and the others keep theirs.
+            var other = Cells("Parent")[hit];
             Cells("Child")[hit].Q<FloatField>().value = 90f;
             yield return null;
+            Assert.That(Cells("Parent")[hit], Is.SameAs(other), "Only what has changed is made anew.");
             Assert.That((parent.FindSituation("Hit").chance, child.FindSituation("Hit").chance), Is.EqualTo((30f, 90f)));
             Assert.That(child.IsOff("Hit"), Is.True, "A number does not switch it on.");
             Cells("Parent")[hit].Q<FloatField>().value = 130f;
             yield return null;
             Assert.That((parent.FindSituation("Hit").chance, child.FindSituation("Hit").chance), Is.EqualTo((100f, 90f)));
+            Cells("Parent")[hit].Q<FloatField>().value = 140f;
+            Assert.That(Cells("Parent")[hit].Q<FloatField>().value, Is.EqualTo(100f), "It shows what counts.");
 
             Press(Line("Third").Q<Button>());
             yield return null;

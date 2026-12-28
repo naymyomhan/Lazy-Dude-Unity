@@ -177,6 +177,7 @@ namespace LazyDude.AI.EditorTools
         readonly List<(Object entry, Moveset set)> sets;
         readonly Action<Object> show;
         readonly VisualElement table = EditorUi.Box("catalog__table");
+        readonly List<(string says, VisualElement cell)> cells = new List<(string, VisualElement)>();
         string shown;
 
         public AnswersCard(string title, IEnumerable<(Object entry, Moveset set)> sets, Action<Object> show) : base(title) => (this.sets, this.show) = (sets.Where(s => s.set).ToList(), show);
@@ -201,46 +202,62 @@ namespace LazyDude.AI.EditorTools
         /// <inheritdoc/>
         public override void Refresh(CatalogCard now) => Show();
 
+        // Only what has changed is made anew, so that one can go from number to number with the Tab key.
         void Show()
         {
-            string says = string.Join("\n", sets.SelectMany(s => Answers(s.set).Select(a => $"{s.entry.name}|{a.name}|{a.chance}|{s.set.IsOff(a.name)}|{What(a)}")));
-            if (says == shown || shown != null && table.focusController?.focusedElement is VisualElement at && table.Contains(at) && Sum(says) == Sum(shown)) return;
-            shown = says;
-            table.Clear();
             // The same thing has the same name everywhere when it is inherited or was copied.
             var columns = sets.SelectMany(s => Answers(s.set)).OrderBy(s => s.when == SituationTrigger.Event ? 0 : 1).Select(s => s.name).Distinct().ToList();
-            var head = EditorUi.Box("catalog__row catalog__row--head", EditorUi.Text("Name", "catalog__name"));
-            foreach (string column in columns) head.Add(EditorUi.Box("answers__cell", new Label(column)));
-            table.Add(head);
-            foreach (var (entry, set) in sets)
+            string now = string.Join("\n", columns);
+            if (now != shown)
             {
-                var row = EditorUi.Box("catalog__row", new Button(() => show(entry)) { text = entry.name, tooltip = "Shows its page." }.Also(b => b.AddToClassList("catalog__name")));
-                foreach (string column in columns) row.Add(Cell(set, set.FindSituation(column)));
-                table.Add(EditorUi.Box("catalog__entry", row));
+                shown = now;
+                table.Clear();
+                cells.Clear();
+                var head = EditorUi.Box("catalog__row catalog__row--head", EditorUi.Text("Name", "catalog__name"));
+                foreach (string column in columns) head.Add(EditorUi.Box("answers__cell", new Label(column)));
+                table.Add(head);
+                foreach (var (entry, _) in sets)
+                {
+                    var row = EditorUi.Box("catalog__row", new Button(() => show(entry)) { text = entry.name, tooltip = "Shows its page." }.Also(b => b.AddToClassList("catalog__name")));
+                    foreach (string _ in columns) { var cell = new VisualElement(); row.Add(cell); cells.Add(("", cell)); }
+                    table.Add(EditorUi.Box("catalog__entry", row));
+                }
+            }
+            for (int i = 0; i < cells.Count; i++)
+            {
+                var set = sets[i / columns.Count].set;
+                var situation = set.FindSituation(columns[i % columns.Count]);
+                if (situation?.when == SituationTrigger.NextMove) situation = null;
+                string says = situation == null ? "–" : $"{set.situations.Contains(situation)}|{set.IsOff(situation.name)}|{situation.chance}|{What(situation)}";
+                if (says == cells[i].says) continue;
+                var (cell, row) = (Cell(set, situation), cells[i].cell.parent);
+                row.Insert(row.IndexOf(cells[i].cell), cell);
+                cells[i].cell.RemoveFromHierarchy();
+                cells[i] = (says, cell);
             }
         }
 
-        static int Sum(string says) => says.Split('\n').Length;
-
         VisualElement Cell(Moveset set, Situation situation)
         {
-            if (situation == null || situation.when == SituationTrigger.NextMove) return EditorUi.Box("answers__cell", EditorUi.Text("–", "tool__hint"));
-            bool off = set.IsOff(situation.name), own = set.situations.Contains(situation);
-            var chance = EditorUi.Number("", situation.chance, v =>
+            if (situation == null) return EditorUi.Box("answers__cell", EditorUi.Text("–", "tool__hint"));
+            string name = situation.name;
+            bool off = set.IsOff(name), own = set.situations.Contains(situation);
+            FloatField chance = null;
+            chance = EditorUi.Number("", situation.chance, v =>
             {
-                var mine = set.situations.Contains(situation) ? situation : MovesetEdit.Override(set, situation);
+                var known = set.FindSituation(name);
+                var mine = set.situations.Contains(known) ? known : MovesetEdit.Override(set, known);
                 MovesetEdit.Change(set, "Change Chance", () => mine.chance = Mathf.Clamp(v, 0f, 100f));
-                Again();
+                chance.SetValueWithoutNotify(mine.chance);
+                Show();
             });
             chance.tooltip = own ? "Per cent" : $"Per cent. It comes from {MovesetEdit.OwnerOf(set, situation)?.name}.";
             chance.AddToClassList("answers__chance");
-            var cell = EditorUi.Box("answers__cell", EditorUi.Box("moveset__line", MovesetText.Switch(off, on => { MovesetEdit.Switch(set, situation.name, on); Again(); }), chance, EditorUi.Text("%", "range__word")),
+            var cell = EditorUi.Box("answers__cell", EditorUi.Box("moveset__line", MovesetText.Switch(off, on => { MovesetEdit.Switch(set, name, on); Show(); }), chance, EditorUi.Text("%", "range__word")),
                 EditorUi.Text(What(situation), "answers__what"));
             cell.EnableInClassList("moveset__card-row--inherited", !own);
             cell.EnableInClassList("answers__cell--off", off);
             return cell;
-
-            void Again() { shown = null; Show(); }
         }
 
         static string What(Situation situation) => string.Join("\n", situation.bands.Select((b, i) => situation.bands.Count == 1 ? MovesetText.Shares(b) : MovesetText.Distance(situation, i) + ": " + MovesetText.Shares(b)));
