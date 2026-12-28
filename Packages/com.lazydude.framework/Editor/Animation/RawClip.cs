@@ -24,13 +24,17 @@ namespace LazyDude.Animation.EditorTools
     {
         /// <summary>Feet are sampled densely: a footfall is found from the foot's speed.</summary>
         public const float FootRate = 120f;
+        const float StillAngle = 1f;   // degrees
         const string TempFolder = "Assets" + "/_ClipAnalysis";
 
         /// <summary>Seconds, and samples per second of the root.</summary>
         public float length, rootRate;
         /// <summary>Path of the root bone.</summary>
         public Vector3[] rootPositions;
-        /// <summary>Its heading in unwrapped degrees.</summary>
+        /// <summary>
+        /// Its heading in unwrapped degrees. 0 throughout when the clip never turns: some side steps are made with the root
+        /// looking along the way and the body turned back, and that is how they look, not a movement of the character.
+        /// </summary>
         public float[] rootYaw;
         /// <summary>Both feet.</summary>
         public FootTrack[] feet;
@@ -97,6 +101,7 @@ namespace LazyDude.Animation.EditorTools
                     float yaw = (root.rotation * toYaw).eulerAngles.y;
                     raw.rootYaw[i] = i == 0 ? Mathf.DeltaAngle(0f, yaw) : raw.rootYaw[i - 1] + Mathf.DeltaAngle(raw.rootYaw[i - 1], yaw);
                 }
+                raw.rootYaw = Turning(raw.rootYaw);
                 var heels = settings.heels.Select(name => Bone(model, name)).ToArray();
                 var balls = settings.balls.Select(name => Bone(model, name)).ToArray();
                 for (int i = 0; i <= steps; i++)
@@ -112,6 +117,9 @@ namespace LazyDude.Animation.EditorTools
             }
             finally { UnityEngine.Object.DestroyImmediate(model); }
         }
+
+        /// <summary>The headings of a root that turns, or 0 throughout for one that only stands turned.</summary>
+        internal static float[] Turning(float[] yaw) => yaw.Max() - yaw.Min() < StillAngle ? new float[yaw.Length] : yaw;
 
         static readonly HumanBodyBones[] FootBones = { HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes, HumanBodyBones.RightFoot, HumanBodyBones.RightToes };
 

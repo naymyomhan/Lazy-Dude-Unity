@@ -15,6 +15,8 @@ namespace LazyDude.Animation.EditorTools
         const float RunningSpeed = 3f;           // m/s
         // Footfalls in a cycle: slower than this share of the foot's median speed.
         const float CyclePlantShare = 0.35f;
+        const float OnTheSpotDistance = 0.1f;    // m that a clip may go and still count as one that walks on the spot
+        const float LowestHeight = 0.015f;       // m above the lowest place of both balls: this foot carries the body
         const float LandingTime = 0.04f;         // s from first contact until the foot has slowed down that far
         // Footfalls while stopping: the median is no guide there, so an absolute speed and height.
         const float StopPlantSpeed = 0.2f;       // m/s
@@ -83,13 +85,24 @@ namespace LazyDude.Animation.EditorTools
         {
             var falls = new List<SyncMarker>();
             int hold = HoldSamples(raw);
+            bool onTheSpot = LazyMath.Flat(raw.rootPositions[^1] - raw.rootPositions[0]).magnitude < OnTheSpotDistance;
+            Vector3 way = onTheSpot ? WayOverGround(raw) : Vector3.zero;
+            if (onTheSpot && way.magnitude < OnTheSpotDistance) return Array.Empty<SyncMarker>();   // it stands
             foreach (var track in raw.feet)
             {
-                float[] heel = Speeds(raw, track.heel), ball = Speeds(raw, track.ball);
+                float[] heel = Speeds(raw, track.heel, way), ball = Speeds(raw, track.ball, way);
                 int count = heel.Length;
-                float limit = heel.OrderBy(s => s).ElementAt(count / 2) * CyclePlantShare;
+                // In a slow walk a foot is down for more than half of the time, so there the median says nothing.
+                float limit = (onTheSpot ? way.magnitude : heel.OrderBy(s => s).ElementAt(count / 2)) * CyclePlantShare;
+                // On the spot a foot in the air also goes back for a moment, as fast as the ground.
+                float heelGround = onTheSpot ? track.heel.Min(p => p.y) + StopPlantHeight : float.MaxValue;
+                float ballGround = onTheSpot ? track.ball.Min(p => p.y) + StopPlantHeight : float.MaxValue;
                 // The clip loops, so the sample after the last one is the first one.
-                bool Planted(int i) => Mathf.Min(heel[(i + count) % count], ball[(i + count) % count]) < limit;
+                bool Planted(int i)
+                {
+                    i = (i + count) % count;
+                    return heel[i] < limit && track.heel[i + 1].y < heelGround || ball[i] < limit && track.ball[i + 1].y < ballGround;
+                }
                 for (int i = 0; i < count; i++)
                     if (!Planted(i - 1) && Enumerable.Range(i, hold).All(Planted))
                         falls.Add(new SyncMarker { foot = track.foot, time = Mathf.Repeat((i + 1) * raw.FootStep - LandingTime, raw.length) });
@@ -97,6 +110,16 @@ namespace LazyDude.Animation.EditorTools
             var steps = Alternate(falls);
             if (steps.Count > 1 && steps[0].foot == steps[^1].foot) steps.RemoveAt(steps.Count - 1);
             return steps.ToArray();
+        }
+
+        /// <summary>Metres per second that a clip which walks on the spot would go: a foot on the ground goes back under the body.</summary>
+        static Vector3 WayOverGround(RawClip raw)
+        {
+            float ground = raw.feet.Min(f => f.ball.Min(p => p.y)) + LowestHeight;
+            var back = raw.feet.SelectMany(f => Enumerable.Range(1, f.ball.Length - 1)
+                .Where(i => f.ball[i].y < ground && f.ball[i - 1].y < ground).Select(i => (f.ball[i - 1] - f.ball[i]) / raw.FootStep)).ToArray();
+            float Median(Func<Vector3, float> of) => back.Select(of).OrderBy(v => v).ElementAt(back.Length / 2);
+            return back.Length == 0 ? Vector3.zero : new Vector3(Median(v => v.x), 0f, Median(v => v.z));
         }
 
         static SyncMarker[] StopFootfalls(RawClip raw)
@@ -129,8 +152,8 @@ namespace LazyDude.Animation.EditorTools
             return steps;
         }
 
-        static float[] Speeds(RawClip raw, Vector3[] track)
-            => Enumerable.Range(1, track.Length - 1).Select(i => LazyMath.Flat(track[i] - track[i - 1]).magnitude / raw.FootStep).ToArray();
+        static float[] Speeds(RawClip raw, Vector3[] track, Vector3 way = default)
+            => Enumerable.Range(1, track.Length - 1).Select(i => LazyMath.Flat((track[i] - track[i - 1]) / raw.FootStep + way).magnitude).ToArray();
         #endregion
 
         static float SpeedAt(RawClip raw, float time)

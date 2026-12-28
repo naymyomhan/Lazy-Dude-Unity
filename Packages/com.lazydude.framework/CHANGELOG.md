@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.13.2] - 2026-12-28
+
+- Fixed: the import of a clip whose root bone stands turned from the first to the last frame, as in side steps that are made with
+  the root looking along the way and the body turned back. The heading was taken out as if it were a movement, and the character
+  walked 90 degrees beside its way. A root that never turns now leaves the pose as it is. Import such clips again.
+- Fixed: the footfalls of a cycle that walks on the spot. They were found where a foot leaves the ground, or not at all; now the
+  way that the feet on the ground go back is measured first, and a footfall is where a foot begins to go with it. Clips whose
+  root moves, and footfalls that were set by hand, stay as they are.
+
 ## [0.13.1] - 2026-12-28
 
 - Fixed: a whole-body montage that was stopped after the `Tick` of a frame, as an ability does when something cuts it short, kept

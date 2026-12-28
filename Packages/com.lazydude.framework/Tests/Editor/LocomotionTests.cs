@@ -1,3 +1,4 @@
+using System.Linq;
 using LazyDude.Animation;
 using LazyDude.Animation.EditorTools;
 using NUnit.Framework;
@@ -258,6 +259,41 @@ namespace LazyDude.Tests
             hips.Change(Vector3.zero, 0f, Frame);
             for (int i = 0; i < 40; i++) hips.Change(Vector3.zero, Fade, Frame);
             Assert.Less(hips.Output.magnitude, 0.001f);
+        }
+
+        // A side step can be made with its root looking along the way and its body turned back.
+        [Test] public void A_root_that_only_stands_turned_is_no_movement()
+        {
+            CollectionAssert.AreEqual(new[] { 0f, 0f, 0f }, RawClip.Turning(new[] { -90f, -89.9f, -90f }));
+            CollectionAssert.AreEqual(new[] { 90f, 120f, 180f }, RawClip.Turning(new[] { 90f, 120f, 180f }));
+        }
+
+        // Walks to the left at 0.9 m/s without leaving its place: a foot is down for 60% of a cycle, then swings back over the ground.
+        [Test] public void Footfalls_of_a_walk_on_the_spot_are_where_the_feet_land()
+        {
+            const float speed = 0.9f, down = 0.6f, length = 1.2f;
+            const int samples = 144;
+            FootTrack Track(Foot foot, float lands)
+            {
+                Vector3[] Path(float height) => Enumerable.Range(0, samples + 1).Select(i =>
+                {
+                    float t = Mathf.Repeat((float)i / samples - lands, 1f), half = speed * length * down / 2f;
+                    if (t < down) return new Vector3(Mathf.Lerp(-half, half, t / down), height, 0f);
+                    float swing = (t - down) / (1f - down);
+                    return new Vector3(Mathf.Lerp(half, -half, Mathf.SmoothStep(0f, 1f, swing)), height + 0.12f * Mathf.Sin(swing * Mathf.PI), 0f);
+                }).ToArray();
+                return new FootTrack { foot = foot, heel = Path(0.08f), ball = Path(0f) };
+            }
+            var raw = new RawClip
+            {
+                length = length, rootRate = 1f / length, rootPositions = new Vector3[2], rootYaw = new float[2],
+                feet = new[] { Track(Foot.Left, 0.2f), Track(Foot.Right, 0.7f) },
+            };
+            var info = new ClipInfo();
+            ClipAnalyzer.Fill(info, raw, ClipKind.Cycle);
+            CollectionAssert.AreEqual(new[] { Foot.Left, Foot.Right }, info.markers.Select(m => m.foot));
+            Assert.AreEqual(0.2f * length, info.markers[0].time, 0.05f);
+            Assert.AreEqual(0.7f * length, info.markers[1].time, 0.05f);
         }
 
         // Runs 6 units forward and turns to the right; the feet are where the body has them.
