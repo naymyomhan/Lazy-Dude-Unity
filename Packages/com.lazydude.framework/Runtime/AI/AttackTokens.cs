@@ -34,12 +34,14 @@ namespace LazyDude.AI
         /// </summary>
         /// <param name="cost">Tokens that its cheapest attack takes.</param>
         /// <param name="first">Goes before everybody who does not say this, for example to strike back.</param>
+        /// <param name="takesOver">Takes the turn of somebody who is farther away and does not strike yet, when none is left: for one whom the target walks up to.</param>
         /// <returns>It has a turn.</returns>
-        public bool Ask(int cost = 1, bool first = false)
+        public bool Ask(int cost = 1, bool first = false, bool takesOver = false)
         {
             if (IsHeld) return true;
             (waits, this.first, Cost) = (true, first, Mathf.Max(1, cost));
-            if (!tokens.IsPaused && !OthersWait && tokens.Fits(Cost, this)) tokens.Give(this);
+            if (tokens.IsPaused) return false;
+            if (takesOver ? tokens.Fits(Cost, this) || tokens.TakeOver(this) : !OthersWait && tokens.Fits(Cost, this)) tokens.Give(this);
             return IsHeld;
         }
 
@@ -150,7 +152,7 @@ namespace LazyDude.AI
 
         /// <summary>The points of somebody: whoever has the most gets the next token.</summary>
         public float Score(AttackTurn turn)
-            => (Now - turn.since) * settings.perSecondWaited - Distance(turn) * settings.perMetreAway - (IsInView(turn) ? 0f : settings.outOfView);
+            => (Now - turn.since) * settings.perSecondWaited - Distance(turn) * settings.perMetreAway - (IsInView(turn.User) ? 0f : settings.outOfView);
 
         AttackTurn Best()
         {
@@ -166,11 +168,13 @@ namespace LazyDude.AI
             return best;
         }
 
-        bool TakeFromFarAway(AttackTurn next)
+        bool TakeFromFarAway(AttackTurn next) => Distance(next) <= settings.keepWithin && Take(next, settings.keepWithin + KeepMargin);
+        internal bool TakeOver(AttackTurn next) => Take(next, Distance(next) + KeepMargin);
+
+        // From whoever is farthest away, farther than this distance, and does not strike.
+        bool Take(AttackTurn next, float distance)
         {
-            if (Distance(next) > settings.keepWithin) return false;
             AttackTurn farthest = null;
-            float distance = settings.keepWithin + KeepMargin;
             foreach (var turn in turns)
             {
                 if (!turn.IsHeld || turn.IsStriking || Distance(turn) <= distance) continue;
@@ -183,10 +187,11 @@ namespace LazyDude.AI
 
         float Distance(AttackTurn turn) => LazyMath.Flat(turn.User.transform.position - transform.position).magnitude;
 
-        bool IsInView(AttackTurn turn)
+        /// <summary>The camera sees somebody; always when there is none.</summary>
+        internal bool IsInView(GameObject user)
         {
             if (!view) return true;
-            Vector3 point = view.WorldToViewportPoint(turn.User.transform.position + Vector3.up);
+            Vector3 point = view.WorldToViewportPoint(user.transform.position + Vector3.up);
             return point.z > 0f && point.x > 0f && point.x < 1f && point.y > 0f && point.y < 1f;
         }
 

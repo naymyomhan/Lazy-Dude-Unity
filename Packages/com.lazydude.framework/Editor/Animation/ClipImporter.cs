@@ -11,7 +11,7 @@ namespace LazyDude.Animation.EditorTools
     /// <summary>
     /// Brings an animation FBX into the game: import settings, then its gameplay data in the AnimationDatabase. An FBX of
     /// the project skeleton must keep its root track. A clip for one of the other skeletons in the settings, for example
-    /// that of Mixamo, needs none; it can be a Pose or an Action, because how it turns cannot be told from its body.
+    /// that of Mixamo, needs none, but then nothing tells how it turns; it can be a Pose or an Action.
     /// </summary>
     public static class ClipImporter
     {
@@ -43,7 +43,7 @@ namespace LazyDude.Animation.EditorTools
         {
             var raw = Read(database, name);
             if (raw.skeleton && kind is not (ClipKind.Pose or ClipKind.Action))
-                throw new InvalidDataException($"{name} has no bone '{database.import.rootBone}', so it can only be a Pose or an Action, not a {kind}.");
+                throw new InvalidDataException($"{name} was made for another skeleton, so it can only be a Pose or an Action, not a {kind}.");
             Configure(database, name, raw, kind, loop);
 
             Undo.RecordObject(database, "Import " + name);

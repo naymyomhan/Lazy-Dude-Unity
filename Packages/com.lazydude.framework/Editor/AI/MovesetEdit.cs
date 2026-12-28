@@ -192,6 +192,7 @@ namespace LazyDude.AI.EditorTools
                 {
                     foreach (var known in one.moves.Where(m => m.name == old)) known.name = name;
                     foreach (var choice in one.situations.SelectMany(s => s.bands).SelectMany(b => b.choices).Where(c => c.move == old)) choice.move = name;
+                    foreach (var known in one.situations) Replace(known.afterMoves, old, name);
                     Replace(one.without, old, name);
                 }
             });

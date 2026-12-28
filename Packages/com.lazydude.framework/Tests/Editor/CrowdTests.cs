@@ -297,8 +297,10 @@ namespace LazyDude.Tests
         #endregion
 
         #region Places
+        // Everybody shares one circle here: nobody watches.
         CrowdRing Ring()
         {
+            settings.around = 99;
             var ring = Make("target", Vector3.zero).AddComponent<CrowdRing>();
             ring.Settings = settings;
             return ring;
@@ -570,6 +572,132 @@ namespace LazyDude.Tests
                 else if (frame > 240) foreach (var thing in made) if (thing is GameObject g && g.name.StartsWith("fighter")) nearest = Mathf.Min(nearest, LazyMath.Flat(g.transform.position - ring.transform.position).magnitude);
             });
             Assert.That(nearest, Is.GreaterThan(3.3f));
+        }
+
+        static int With(CrowdRing ring, GameObject[] all, CrowdRole role) => all.Count(m => m && ring.RoleOf(m) == role);
+
+        (CrowdRing ring, GameObject[] all) Fight(int count, float distance = 4f)
+        {
+            var ring = Make("target", Vector3.zero).AddComponent<CrowdRing>();
+            ring.Settings = settings;
+            var all = Enumerable.Range(0, count).Select(i => Make($"member {i}", At(i * 360f / count, distance + i * 0.1f))).ToArray();
+            foreach (var one in all) ring.Join(one);
+            return (ring, all);
+        }
+
+        [Test] public void SomePressAndTheOthersHoldBack([Range(1, 8)] int count)   // C1
+        {
+            var (ring, all) = Fight(count);
+            for (int i = 0; i < 3000; i++)
+            {
+                Assert.That(With(ring, all, CrowdRole.Front), Is.EqualTo(Mathf.Min(count, 2)));
+                Assert.That(With(ring, all, CrowdRole.Around), Is.EqualTo(Mathf.Clamp(count - 2, 0, 2)));
+                ring.Tick(1f / 60f);
+            }
+            Assert.That(ring.RoleOf(Make("a stranger", Vector3.zero)), Is.EqualTo(CrowdRole.Front));
+            Assert.That(CrowdRing.RoleAround(Make("without a ring", Vector3.zero).transform, all[0]), Is.EqualTo(CrowdRole.Front));
+        }
+
+        [Test] public void TheyTradePlaces([Values(3, 5)] int count)   // C2
+        {
+            var (ring, all) = Fight(count);
+            var inFront = new float[count];
+            var longest = new float[count];
+            var now = new float[count];
+            for (float t = 0f; t < 120f; t += 0.1f)
+            {
+                ring.Tick(0.1f);
+                for (int i = 0; i < count; i++)
+                {
+                    bool front = ring.RoleOf(all[i]) == CrowdRole.Front;
+                    now[i] = front ? now[i] + 0.1f : 0f;
+                    if (front) inFront[i] += 0.1f;
+                    longest[i] = Mathf.Max(longest[i], now[i]);
+                }
+            }
+            Assert.That(inFront.Min(), Is.GreaterThan(120f * 2f / count * 0.5f), "everybody has its time in front");
+            Assert.That(longest.Max(), Is.LessThanOrEqualTo(14.3f));
+
+            settings.frontFor = default;
+            for (int i = 0; i < 3; i++) ring.Tick(0.1f);
+            var before = all.Select(ring.RoleOf).ToArray();
+            for (int i = 0; i < 600; i++) ring.Tick(0.1f);
+            Assert.That(all.Select(ring.RoleOf), Is.EqualTo(before), "without a time they stay");
+        }
+
+        [Test] public void WhomTheTargetGoesToStepsUp()   // C3
+        {
+            settings.frontFor = default;
+            var (ring, all) = Fight(3);
+            var back = all.Single(m => ring.RoleOf(m) == CrowdRole.Around);
+            back.transform.position = Origin + (back.transform.position - Origin).normalized * 3.3f;
+            for (int i = 0; i < 100; i++) ring.Tick(0.1f);
+            Assert.That(ring.RoleOf(back), Is.EqualTo(CrowdRole.Around), "a little nearer is not enough");
+            back.transform.position = Origin + (back.transform.position - Origin).normalized * 1.5f;
+            for (int i = 0; i < 4; i++) ring.Tick(0.1f);
+            Assert.That(ring.RoleOf(back), Is.EqualTo(CrowdRole.Around), "not for a moment only");
+            for (int i = 0; i < 4; i++) ring.Tick(0.1f);
+            Assert.That(ring.RoleOf(back), Is.EqualTo(CrowdRole.Front));
+            Assert.That(With(ring, all, CrowdRole.Front), Is.EqualTo(2));
+        }
+
+        [Test] public void SomebodyComesForWhoeverFalls()   // C4
+        {
+            var (ring, all) = Fight(5);
+            Object.DestroyImmediate(all.First(m => ring.RoleOf(m) == CrowdRole.Front));
+            ring.Tick(0.1f);
+            Assert.That(With(ring, all, CrowdRole.Front), Is.EqualTo(2));
+            Assert.That(With(ring, all, CrowdRole.Around), Is.EqualTo(2));
+            settings.inFront = 1;
+            ring.Tick(0.1f);
+            Assert.That(With(ring, all, CrowdRole.Front), Is.EqualTo(1), "a changed value counts at once");
+        }
+
+        [Test] public void ThoseWhoWatchHaveACircleOfTheirOwn()   // C5
+        {
+            (settings.spacing, settings.frontFor) = (60f, default);
+            var (ring, all) = Fight(8);
+            for (int i = 0; i < 5; i++) ring.Tick(0.1f);
+            var watch = all.Where(m => ring.RoleOf(m) == CrowdRole.Watch).ToArray();
+            var fight = all.Except(watch).ToArray();
+            Assert.That(watch.Length, Is.EqualTo(4));
+            Assert.That(ring.Spacing(watch[0]), Is.EqualTo(60f), "eight in one circle would have 45");
+            foreach (var one in watch) one.transform.position = Origin + At(20f, 6f);
+            foreach (var one in fight) one.transform.position = Origin + At(20f, 3f);
+            ring.Tick(0f);
+            foreach (var circle in new[] { watch, fight })
+            {
+                var places = circle.Select(m => LazyMath.Yaw(ring.PlaceOf(m, 5f) - ring.transform.position)).ToArray();
+                for (int i = 0; i < 4; i++) for (int k = 0; k < i; k++) Assert.That(Mathf.Abs(Mathf.DeltaAngle(places[i], places[k])), Is.GreaterThan(59f));
+            }
+            Assert.That(ring.Room(watch[0], 1), Is.LessThan(1f), "those of its own circle are in the way");
+            foreach (var one in watch.Skip(1)) one.transform.position = Origin + At(200f, 6f);
+            ring.Tick(0f);
+            Assert.That(ring.Room(watch[0], 1), Is.EqualTo(180f).Within(1f), "the others are not");
+        }
+
+        [Test] public void OneWhomTheTargetWalksUpToTakesOver()   // T10
+        {
+            settings.tokens = 1;
+            var tokens = Tokens();
+            var far = tokens.Join(Make("far", At(0f, 4f)));
+            var near = tokens.Join(Make("near", At(90f, 1.5f)));
+            var third = tokens.Join(Make("third", At(180f, 3f)));
+            Assert.That(far.Ask(), Is.True);
+            third.Ask();
+            Assert.That(near.Ask(1, true), Is.False, "going first alone takes nothing away");
+            near.Release();
+            Assert.That(near.Ask(1, true, true), Is.True);
+            Assert.That(far.IsHeld, Is.False);
+            Assert.That(tokens.Taken, Is.EqualTo(1));
+
+            near.Release(); third.Release();
+            Assert.That(far.Ask(), Is.True);
+            far.Strike(0.5f);
+            Assert.That(near.Ask(1, true, true), Is.False, "never from one who strikes");
+            far.Release(); near.Release();
+            Assert.That(near.Ask(), Is.True);
+            Assert.That(far.Ask(1, true, true), Is.False, "nor from one who is nearer");
         }
 
         [Test] public void MakesNoGarbage()   // R8, T1

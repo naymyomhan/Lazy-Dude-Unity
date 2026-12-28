@@ -5,11 +5,12 @@ namespace LazyDude.AI
     /// <summary>
     /// The steps of somebody who goes around its target at a distance and keeps looking at it. It chooses a side when it
     /// begins and stays on it until a wall or an edge is in the way. Along an edge that leaves its circle it goes on as
-    /// near to the circle as the ground allows. It turns back only when there is room to go on the other side, and stands
-    /// and looks when there is none. Too near or too far, it goes back to the middle between its two distances, so it does
-    /// not cling to the limit it has just crossed. Around a target with a <see cref="CrowdRing"/> it keeps to its place: it
-    /// goes there when the others are too close, and turns back before it comes too close to one of them. A
-    /// <see cref="CircleTask"/> does nothing else; use it in tasks of your own for the time in which they wait. Make a new one for every walk.
+    /// near to the circle as the ground allows. It turns back only when there is room to go on the other side. When there is
+    /// none it goes to and fro between its two distances, so that it never just stands there. Too near or too far, it goes
+    /// back to the middle between its two distances, so it does not cling to the limit it has just crossed. Around a target
+    /// with a <see cref="CrowdRing"/> it keeps to its place: it goes there when the others are too close, and turns back
+    /// before it comes too close to one of them. A <see cref="CircleTask"/> does nothing else; use it in tasks of your own
+    /// for the time in which they wait. Make a new one for every walk.
     /// </summary>
     public class CircleWalk
     {
@@ -25,6 +26,7 @@ namespace LazyDude.AI
         readonly GameObject owner;
         readonly IAgent agent;
         int correcting;   // 1 outwards, -1 inwards, 0 not at all
+        int sways;        // the same, while neither side is free
         bool toPlace;
         Transform known;
         CrowdRing ring;
@@ -52,9 +54,23 @@ namespace LazyDude.AI
             else if (distance > max) correcting = -1;
             else if (toMiddle * correcting <= 0f) correcting = 0;
             float correction = correcting * Mathf.Clamp(Mathf.Abs(toMiddle) / Correction, LeastCorrection, 1f);
-            if (!FindWay(position, outwards, correction, out var way)) return false;
+            if (FindWay(position, outwards, correction, out var way)) sways = 0;
+            else if (!Sway(position, outwards, distance, min, max, out way)) return false;
             agent.Mover.Steer(way);
             return true;
+        }
+
+        // Neither side is free: outwards to the one limit, then inwards to the other.
+        bool Sway(Vector3 position, Vector3 outwards, float distance, float min, float max, out Vector3 way)
+        {
+            if (sways == 0) sways = distance < (min + max) * 0.5f ? 1 : -1;
+            if (distance <= min) sways = 1;
+            else if (distance >= max) sways = -1;
+            way = outwards * sways;
+            if (IsOpen(position, way, LookAhead)) return true;
+            sways = -sways;
+            way = -way;
+            return IsOpen(position, way, LookAhead);
         }
 
         // The free way on its side that is nearest to the one it wants, and then the same on the other side.
@@ -66,7 +82,7 @@ namespace LazyDude.AI
             float wanted = Mathf.Atan2(correction, 1f - Mathf.Abs(correction)) * Mathf.Rad2Deg;   // degrees outwards from the circle
             for (int i = 0; i < 2; i++, Side = -Side)
             {
-                if (toPlace ? i > 0 : ring && ring.Room(owner, -Side) < ring.Spacing + (i == 0 ? 0f : TurnMargin)) continue;
+                if (toPlace ? i > 0 : ring && ring.Room(owner, -Side) < ring.Spacing(owner) + (i == 0 ? 0f : TurnMargin)) continue;
                 float room = i == 0 ? LookAhead : TurnRoom;
                 Vector3 around = Vector3.Cross(outwards, Vector3.up) * Side;
                 if (IsFree(wanted, out way)) return true;
@@ -82,9 +98,8 @@ namespace LazyDude.AI
                     return IsOpen(position, direction, room);
                 }
             }
-            // No side is left to go to, but it can still keep its distance.
-            way = outwards * Mathf.Sign(correction);
-            return ring && correction != 0f && IsOpen(position, way, LookAhead);
+            way = default;
+            return false;
         }
 
         bool IsOpen(Vector3 position, Vector3 direction, float room)

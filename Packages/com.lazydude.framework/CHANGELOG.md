@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.15.0] - 2026-12-28
+
+- New: `CrowdRing` gives everybody who fights an object a **role**: `Front` presses it, `Around` surrounds it and holds back,
+  `Watch` stays farther away. After a while somebody who holds back takes the place of one in front, and at once when the target
+  goes to him or one falls. How many, and for how long: `In Front`, `Around` and `Front For` of the `CrowdSettings`.
+- New: the condition **Crowd Role**. With it a row of a `Moveset` says what somebody does in that role.
+- New: **Walks End With It** of a row in a `Moveset`: a walk that was chosen there is over as soon as the row does not hold any
+  more, for example because it is somebody's turn now. `MoveEnd.SituationOver` tells.
+- New: `AttackTurn.Ask(takesOver: true)`: when no token is left it takes the one of somebody who is farther away and does not
+  strike yet, for one whom the target walks up to.
+- New: `ComboBranch`, one way in which a combo goes on: how often, while the target is how far away and on which side, and
+  with conditions of your own. `Draw` chooses from those that are open, or stops.
+- New: three settings of a `Moveset`. **After Moves** of a row that comes after an attack: only after these. **More Each Time**
+  of a row that answers an event: the chance grows until it answers. A personal space **up to** a second number changes between
+  the two while the character fights.
+- New: `AnimationDatabase.more`: other databases whose clips montages can use too, for example one in the folder of a pack.
+- New: a clip of another skeleton whose hips hang under a bone that carries the movement keeps its way and its turns. Until now
+  both were worked out from the body, as a clip of Mixamo needs it.
+- Changed: a move that is chosen because the target came close counts as an answer (`MovesetInstance.Reacts`).
+- Changed: `CircleWalk` goes to and fro between its two distances where neither side is free. It stood still there before.
+- Changed: `CrowdRing.Spacing` is a method, because those who watch have a circle of their own: `ring.Spacing(user)`.
+
 ## [0.14.0] - 2026-12-28
 
 - New: `FootClearance`, next to the Animator of a Humanoid. A foot that a clip or a blend puts below the ground is lifted onto it

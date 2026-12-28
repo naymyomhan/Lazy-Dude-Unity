@@ -17,8 +17,8 @@ namespace LazyDude.Animation.EditorTools
 
     /// <summary>
     /// The bone movement exactly as it is stored in an FBX: root bone and feet in metres, before Humanoid retargeting.
-    /// A clip that was made for another skeleton, for example by Mixamo, may have no root bone: its way is then worked out
-    /// from the body (<see cref="BodyPath"/>).
+    /// A clip that was made for another skeleton is read by that one's bones: the bone above the hips carries the movement when
+    /// the clip moves it. Mixamo has none: the way is then worked out from the body (<see cref="BodyPath"/>).
     /// </summary>
     public class RawClip
     {
@@ -62,15 +62,31 @@ namespace LazyDude.Animation.EditorTools
                 importer.resampleCurves = true;
                 importer.SaveAndReimport();
                 var model = AssetDatabase.LoadAssetAtPath<GameObject>(copy);
-                if (Find(model, settings.rootBone)) return Sample(copy, settings);
+                if (Find(model, settings.rootBone)) return Sample(copy, settings.character, null, settings.rootBone, settings.heels, settings.balls);
                 var skeleton = settings.otherSkeletons.FirstOrDefault(other => other && Fits(model, other));
+                if (skeleton && CarrierOf(copy, skeleton) is { } carrier) return SampleCarried(copy, skeleton, carrier);
                 return skeleton ? SampleBody(copy, skeleton) : throw new InvalidDataException(
                     $"{Path.GetFileName(fbxPath)} has no bone '{settings.rootBone}', and its bones are not those of one of the Other Skeletons. Add the character it was made for, in T-pose and with the Humanoid rig, in Settings.");
             }
             finally { AssetDatabase.DeleteAsset(TempFolder); }
         }
 
-        static RawClip Sample(string path, ClipImportSettings settings)
+        // The bone above the hips, when the clip moves it.
+        static string CarrierOf(string path, GameObject skeleton)
+        {
+            var above = skeleton.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Hips).parent;
+            if (!above || above == skeleton.transform) return null;
+            return AnimationUtility.GetCurveBindings(Clip(path)).Any(b => b.type == typeof(Transform) && b.propertyName.StartsWith("m_LocalPosition") && b.path.Split('/').Last() == above.name) ? above.name : null;
+        }
+
+        static RawClip SampleCarried(string path, GameObject skeleton, string carrier)
+        {
+            var body = skeleton.GetComponent<Animator>();
+            string Name(HumanBodyBones bone) => body.GetBoneTransform(bone).name;
+            return Sample(path, skeleton, body, carrier, new[] { Name(HumanBodyBones.LeftFoot), Name(HumanBodyBones.RightFoot) }, new[] { Name(HumanBodyBones.LeftToes), Name(HumanBodyBones.RightToes) });
+        }
+
+        static RawClip Sample(string path, GameObject character, Animator skeleton, string rootBone, string[] heelBones, string[] ballBones)
         {
             var clip = Clip(path);
             var model = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path));
@@ -78,14 +94,15 @@ namespace LazyDude.Animation.EditorTools
             try
             {
                 model.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-                Transform root = Bone(model, settings.rootBone);
-                Quaternion toYaw = Quaternion.Inverse(Bone(settings.character, settings.rootBone).rotation);
+                Transform root = Bone(model, rootBone);
+                Quaternion toYaw = Quaternion.Inverse(Bone(character, rootBone).rotation);
 
                 float rate = clip.frameRate;
                 int frames = Mathf.Max(1, Mathf.RoundToInt(clip.length * rate));
                 int steps = Mathf.Max(1, Mathf.RoundToInt(clip.length * FootRate));
                 var raw = new RawClip
                 {
+                    skeleton = skeleton,
                     length = clip.length, rootRate = frames / clip.length,
                     rootPositions = new Vector3[frames + 1], rootYaw = new float[frames + 1],
                     feet = new[]
@@ -102,8 +119,8 @@ namespace LazyDude.Animation.EditorTools
                     raw.rootYaw[i] = i == 0 ? Mathf.DeltaAngle(0f, yaw) : raw.rootYaw[i - 1] + Mathf.DeltaAngle(raw.rootYaw[i - 1], yaw);
                 }
                 raw.rootYaw = Turning(raw.rootYaw);
-                var heels = settings.heels.Select(name => Bone(model, name)).ToArray();
-                var balls = settings.balls.Select(name => Bone(model, name)).ToArray();
+                var heels = heelBones.Select(name => Bone(model, name)).ToArray();
+                var balls = ballBones.Select(name => Bone(model, name)).ToArray();
                 for (int i = 0; i <= steps; i++)
                 {
                     clip.SampleAnimation(model, clip.length * i / steps);

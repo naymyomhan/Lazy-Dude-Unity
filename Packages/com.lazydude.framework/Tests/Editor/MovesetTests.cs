@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace LazyDude.Tests
 {
-    /// <summary>Movesets: M1 to M26 of the test table.</summary>
+    /// <summary>Movesets: M1 to M34 of the test table.</summary>
     [NoAutoStaticsCleanup]
     public class MovesetTests
     {
@@ -246,6 +246,59 @@ namespace LazyDude.Tests
             Assert.That(Now, Is.EqualTo("Strike"), "in the same frame");
             Assert.That(run.Moves.LastEnd, Is.EqualTo(MoveEnd.TargetCameClose));
             Assert.That(run.Moves.Decisions[0].End, Is.EqualTo(MoveEnd.TargetCameClose));
+        }
+
+        [Test] public void ATargetThatComesCloseIsAnswered()   // M27
+        {
+            bool reacts = false;
+            Add(set, "Walk"); Add(set, "Strike", MoveKind.Attack);
+            When(set, "Usual", Band(1.5f, ("Strike", 1f)), Band(4f, ("Walk", 1f)));
+            Begin();
+            Play(0.5f);
+            Assert.That(run.Moves.Reacts, Is.False);
+            fighter.gap = 1.4f;
+            run.Tick(Frame);
+            reacts = run.Moves.Reacts;
+            Assert.That(reacts, Is.True, "so its attack goes before those of the others");
+            Results["Strike"] = TaskResult.Succeeded;
+            run.Tick(Frame);
+            Assert.That(run.Moves.Reacts, Is.False, "the next one is an attack like any other");
+        }
+
+        [Test] public void AWalkEndsWithItsSituation([Values(false, true)] bool breaksOff)   // M28
+        {
+            Add(set, "Wait"); Add(set, "Walk"); Add(set, "Strike", MoveKind.Attack);
+            var waits = When(set, "Waits", Band(8f, ("Wait", 1f)));
+            waits.conditions.Add(new Flag { flag = "waits" });
+            waits.breaksOff = breaksOff;
+            When(set, "Usual", Band(8f, ("Walk", 1f)));
+            Flags.Add("waits");
+            Begin();
+            Play(1f);
+            Assert.That(Now, Is.EqualTo("Wait"));
+            Flags.Clear();
+            run.Tick(Frame);
+            Assert.That(Now, Is.EqualTo(breaksOff ? "Walk" : "Wait"), "in the same frame");
+            if (!breaksOff) return;
+            Assert.That(run.Moves.LastEnd, Is.EqualTo(MoveEnd.SituationOver));
+            Flags.Add("waits");
+            Play(1f);
+            Assert.That(Now, Is.EqualTo("Walk"), "a situation that begins to hold cuts nothing short");
+        }
+
+        [Test] public void AnAttackDoesNotEndWithItsSituation()   // M28
+        {
+            Add(set, "Walk"); Add(set, "Strike", MoveKind.Attack);
+            var row = When(set, "Row", Band(8f, ("Strike", 1f)));
+            row.conditions.Add(new Flag { flag = "holds" });
+            row.breaksOff = true;
+            When(set, "Usual", Band(8f, ("Walk", 1f)));
+            Flags.Add("holds");
+            Begin();
+            Play(0.1f);
+            Flags.Clear();
+            Play(0.5f);
+            Assert.That(Now, Is.EqualTo("Strike"));
         }
 
         [Test] public void ATargetAtTheLimitDoesNotMakeItRestless()   // M7
@@ -801,6 +854,134 @@ namespace LazyDude.Tests
             Play(0.3f);
             Assert.That(Now, Is.EqualTo("Stand"));
         }
+        #endregion
+
+        [Test] public void AfterSomeAttacksOnly()   // M32
+        {
+            foreach (string attack in new[] { "Quick", "Heavy" }) Add(set, attack, MoveKind.Attack);
+            Add(set, "Back", MoveKind.Retreat); Add(set, "Walk");
+            var after = When(set, "Makes room", Band(4f, ("Back", 1f)));
+            (after.when, after.afterMoves) = (SituationTrigger.AfterAttack, new List<string> { "Heavy" });
+            When(set, "Usual", Band(1f, ("Quick", 1f), ("Heavy", 1f)));
+            Results["Quick"] = Results["Heavy"] = Results["Back"] = TaskResult.Succeeded;
+            Begin();
+            Play(10f);
+            var begun = Log.Where(l => l[0] == '+').ToList();
+            Assert.That(begun.Count(l => l == "+Quick"), Is.GreaterThan(20));
+            for (int i = 1; i < begun.Count; i++) Assert.That(begun[i] == "+Back", Is.EqualTo(begun[i - 1] == "+Heavy"), $"{begun[i - 1]} {begun[i]}");
+
+            var problems = new List<string>();
+            set.Validate(problems);
+            Assert.That(problems, Has.None.Contains("it comes after"));
+            after.afterMoves.Add("Lost");
+            set.Validate(problems);
+            Assert.That(problems, Has.Some.Contains("it comes after 'Lost'"));
+        }
+
+        [Test] public void AnswersSoonerEachTime()   // M33
+        {
+            Add(set, "Walk"); Add(set, "Counter", MoveKind.Attack);
+            var held = When(set, "Held", Band(4f, ("Counter", 1f)));
+            (held.when, held.eventTag, held.chance, held.moreEachTime) = (SituationTrigger.Event, Swings, 50f, 25f);
+            When(set, "Usual", Band(4f, ("Walk", 1f)));
+            Results["Counter"] = TaskResult.Succeeded;
+            Begin();
+            Step();
+            var asked = new int[4];
+            var answered = new int[4];
+            for (int i = 0, inARow = 0; i < 3000; i++)
+            {
+                Log.Clear();
+                run.SendEvent(Swings);
+                Step(); Step();
+                bool answers = Log.Contains("+Counter");
+                asked[inARow]++;
+                if (answers) answered[inARow]++;
+                inARow = answers ? 0 : inARow + 1;
+            }
+            Assert.That(answered[0] / (float)asked[0], Is.EqualTo(0.5f).Within(0.04f));
+            Assert.That(answered[1] / (float)asked[1], Is.EqualTo(0.75f).Within(0.04f));
+            Assert.That(answered[2], Is.EqualTo(asked[2]), "the third time for certain");
+            Assert.That(asked[3], Is.EqualTo(0));
+        }
+
+        [Test] public void ThePersonalSpaceChanges()   // M34
+        {
+            Add(set, "Walk");
+            When(set, "Usual", Band(4f, ("Walk", 1f)));
+            (set.ownSpace, set.personalSpace, set.widerSpace, set.spaceKeeps) = (true, 1.5f, 3f, new FloatRange(4f, 7f));
+            Begin();
+            Step(); Step();
+            var spaces = new List<float>();
+            float since = 0f, last = run.Moves.Space;
+            for (float t = 0f; t < 120f; t += Frame, since += Frame)
+            {
+                Step();
+                if (run.Moves.Space == last) continue;
+                if (spaces.Count > 0) Assert.That(since, Is.InRange(3.9f, 7.1f), "keeps each for a while");
+                spaces.Add(last = run.Moves.Space);
+                since = 0f;
+            }
+            Assert.That(spaces.Count, Is.InRange(16, 30));
+            Assert.That(spaces, Is.All.InRange(1.5f, 3f));
+            Assert.That(spaces.Max() - spaces.Min(), Is.GreaterThan(1f));
+
+            // The target stands still in between: that the space grows over it is not that it came close.
+            fighter.gap = 2f;
+            Play(60f);
+            Assert.That(run.Moves.Decisions.Count(d => d.End == MoveEnd.TargetCameClose), Is.Zero);
+            set.widerSpace = 0f;
+            set.Changed();
+            Results["Walk"] = TaskResult.Succeeded;
+            Play(1f);
+            Assert.That(run.Moves.Space, Is.EqualTo(1.5f));
+        }
+
+        #region Combos
+        class Branch : ComboBranch { public string to; }
+
+        [Test] public void ABranchIsOpenWhereItHolds()   // M29
+        {
+            Flags.Clear();
+            var branch = new Branch { chance = 50f, from = 1f, range = 3f, sides = TargetSides.Front | TargetSides.Left, conditions = { new Flag { flag = "reels" }, null } };
+            Assert.IsFalse(branch.IsOpen(2f, TargetSides.Front), "its condition does not hold");
+            Flags.Add("reels");
+            foreach (var (gap, side, open) in new[] { (2f, TargetSides.Front, true), (1f, TargetSides.Left, true), (3f, TargetSides.Front, true), (0.9f, TargetSides.Front, false), (3.1f, TargetSides.Front, false), (2f, TargetSides.Right, false), (2f, TargetSides.Behind, false) })
+                Assert.AreEqual(open, branch.IsOpen(gap, side), $"{gap} m, {side}");
+            branch.chance = 0f;
+            Assert.IsFalse(branch.IsOpen(2f, TargetSides.Front), "never taken");
+            Flags.Clear();
+        }
+
+        [TestCase(50f, 50f, 0f, TestName = "Two ways that always go on")]
+        [TestCase(50f, 20f, 0.3f, TestName = "The rest of the hundred is a stop")]
+        [TestCase(100f, 60f, 0f, TestName = "More than a hundred never stops")]
+        public void TheWaysOfAComboAreDrawnByTheirChance(float first, float second, float stops)   // M30
+        {
+            UnityEngine.Random.InitState(7);
+            var ways = new[] { new Branch { to = "fast", chance = first }, new Branch { to = "slow", chance = second } };
+            const int tries = 10000;
+            var drawn = Enumerable.Range(0, tries).Select(_ => ComboBranch.Draw(ways)?.to).ToList();
+            float all = Mathf.Max(100f, first + second);
+            Assert.AreEqual(first / all, drawn.Count(d => d == "fast") / (float)tries, 0.02f);
+            Assert.AreEqual(second / all, drawn.Count(d => d == "slow") / (float)tries, 0.02f);
+            Assert.AreEqual(stops, drawn.Count(d => d == null) / (float)tries, 0.02f);
+        }
+
+        [Test] public void AComboEndsWhenNoWayIsOpen()   // M30
+            => Assert.IsNull(ComboBranch.Draw(Array.Empty<Branch>()));
+
+        [Test] public void FindsMistakesOfABranch()   // M31
+        {
+            var problems = new List<string>();
+            new Branch().Validate(problems);
+            Assert.IsEmpty(problems);
+            new Branch { from = 3f, range = 2f, sides = 0 }.Validate(problems);
+            Assert.AreEqual(2, problems.Count, string.Join("\n", problems));
+        }
+
+        [Test] public void ABranchSaysWhatItIs()   // M31
+            => Assert.AreEqual("50 %, 0 to 2.5 m, front, left", new Branch { sides = TargetSides.Front | TargetSides.Left }.Describe());
         #endregion
     }
 }

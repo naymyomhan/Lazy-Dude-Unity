@@ -610,7 +610,28 @@ namespace LazyDude.Tests
             run.Dispose();
         }
 
-        [Test] public void StandsWhereThereIsNoRoomToCircle()   // W4
+        [Test] public void GoesToAndFroWhereThereIsNoRoomToCircle()   // W4
+        {
+            Floor(40f, (new Vector3(-10.8f, 0.5f, 0f), new Vector3(20f, 3f, 40f)), (new Vector3(10.8f, 0.5f, 0f), new Vector3(20f, 3f, 40f)));   // a passage
+            var run = Circle(Vector3.zero, out var circler, out _);
+            circler.target.position = Origin + Vector3.forward * 3.5f;
+            int turns = 0;
+            float last = 0f, way = 0f;
+            for (int i = 0; i < 1200; i++)
+            {
+                float before = circler.Feet.z;
+                run.Tick(1f / 60f);
+                float step = circler.Feet.z - before;
+                if (step * last < 0f) turns++;
+                (last, way) = (step, way + Mathf.Abs(step));
+                Assert.That(Origin.z + 3.5f - circler.Feet.z, Is.InRange(2.9f, 4.1f), "between its two distances");
+            }
+            Assert.That(way, Is.GreaterThan(8f), "it does not stand there");
+            Assert.That(turns, Is.InRange(5, 40), "and it does not tremble");
+            run.Dispose();
+        }
+
+        [Test] public void StandsWhereItCannotGoAnywhere()   // W4
         {
             Floor(1.5f);
             var run = Circle(Vector3.zero, out var circler, out _);

@@ -429,5 +429,24 @@ namespace LazyDude.Tests
             Assert.IsNull(player.Play(null));
             Assert.IsNull(player.Current);
         }
+
+        [Test] public void ADatabaseKnowsTheClipsOfOthers()
+        {
+            var own = ScriptableObject.CreateInstance<AnimationDatabase>();
+            var pack = ScriptableObject.CreateInstance<AnimationDatabase>();
+            AnimationClip here = new AnimationClip(), there = new AnimationClip(), nowhere = new AnimationClip();
+            try
+            {
+                own.clips = new[] { new ClipInfo { name = "Here", clip = here } };
+                pack.clips = new[] { new ClipInfo { name = "There", clip = there }, new ClipInfo { name = "Again", clip = here } };
+                Assert.IsNull(own.Find(there));
+                own.more = new[] { null, pack };   // null: a pack that is not in this project
+                Assert.AreEqual("Here", own.Find(here).name, "its own come first");
+                Assert.AreEqual("There", own.Find(there).name);
+                Assert.IsNull(own.Find(nowhere));
+                Assert.IsNull(own.Find(null));
+            }
+            finally { foreach (var o in new Object[] { own, pack, here, there, nowhere }) Object.DestroyImmediate(o); }
+        }
     }
 }

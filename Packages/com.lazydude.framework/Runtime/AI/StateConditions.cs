@@ -35,6 +35,22 @@ namespace LazyDude.AI
         public override string Describe() => "has a target";
     }
 
+    /// <summary>
+    /// What it does among those who fight its target: press it, surround it or watch. Without a <see cref="CrowdRing"/> on the
+    /// target, and for somebody who fights alone, it is always Front.
+    /// </summary>
+    [Serializable] public class CrowdRoleCondition : StateCondition
+    {
+        /// <summary>The role asked for.</summary>
+        [Tooltip("Front: it presses the target. Around: it surrounds it and holds back. Watch: it stays farther away. How many have which role is in the Crowd Settings of the target.")]
+        public CrowdRole role = CrowdRole.Around;
+
+        /// <inheritdoc/>
+        protected override bool Test() => CrowdRing.RoleAround(Agent?.Target, Owner) == role;
+        /// <inheritdoc/>
+        public override string Describe() => role switch { CrowdRole.Front => "in front", CrowdRole.Around => "around the target", _ => "watches" };
+    }
+
     /// <summary>The target is this far away; no without one.</summary>
     [Serializable] public class TargetDistanceCondition : StateCondition
     {

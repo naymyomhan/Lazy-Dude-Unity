@@ -27,6 +27,8 @@ namespace LazyDude.AI.EditorTools
         VisualElement content, empty, moves, heirs, without, withoutBox, problems, live, log;
         ScrollView details;
         Toggle ownSpace;
+        FloatField wider, keepsFrom, keepsTo;
+        VisualElement keeps;
         FloatField space;
         Button follow;
         StateTreeRunner runner;
@@ -76,17 +78,28 @@ namespace LazyDude.AI.EditorTools
             basedOn.RegisterValueChangedCallback(e => { MovesetEdit.Change(set, "Change Based On", () => set.basedOn = (Moveset)e.newValue); Rebuild(); });
             heirs = EditorUi.Box("chips");
             ownSpace = new Toggle { tooltip = "Its own one, instead of the inherited one." };
-            ownSpace.RegisterValueChangedCallback(e => { MovesetEdit.Change(set, "Change Personal Space", () => (set.personalSpace, set.ownSpace) = (set.Space, e.newValue)); Rebuild(); });
+            ownSpace.RegisterValueChangedCallback(e => { MovesetEdit.Change(set, "Change Personal Space", () => (set.personalSpace, set.widerSpace, set.spaceKeeps, set.ownSpace) = (set.Space, set.WithSpace.widerSpace, set.WithSpace.spaceKeeps, e.newValue)); Rebuild(); });
             space = EditorUi.Number("Personal Space", 0f, v => { MovesetEdit.Change(set, "Change Personal Space", () => set.personalSpace = Mathf.Max(0f, v)); Rebuild(); });
             space.tooltip = "Metres, the thin line on the ruler. When the target comes closer than this, whatever walking it does is over and it chooses anew at once.";
             space.AddToClassList("tool__grow");
+            wider = EditorUi.Number("up to", 0f, v => { MovesetEdit.Change(set, "Change Personal Space", () => set.widerSpace = Mathf.Max(0f, v)); Rebuild(); });
+            wider.tooltip = "When larger, the personal space changes between the two numbers while it fights, so nobody can learn where it begins. 0: it is always the same.";
+            FloatField Seconds(string label, Func<FloatRange, float, FloatRange> with)
+            {
+                var field = EditorUi.Number(label, 0f, v => { MovesetEdit.Change(set, "Change Personal Space", () => set.spaceKeeps = with(set.spaceKeeps, Mathf.Max(0f, v))); Rebuild(); });
+                field.tooltip = "Seconds until the personal space changes.";
+                return field;
+            }
+            keepsFrom = Seconds("Changes after (s)", (range, v) => new FloatRange(v, Mathf.Max(v, range.max)));
+            keepsTo = Seconds("to", (range, v) => new FloatRange(Mathf.Min(v, range.min), v));
+            keeps = EditorUi.Box("tool__toolbar", keepsFrom, keepsTo);
             moves = new ScrollView();
             moves.AddToClassList("tool__list");
             without = EditorUi.Box("chips");
             withoutBox = EditorUi.Box("", EditorUi.Hint("Does without:"), without);
             Button addMove = null;
             addMove = EditorUi.Button("+ Move", "Adds something that it can do.", () => AddMove(addMove));
-            var left = EditorUi.Box("tool__pane moveset__moves", basedOn, heirs, EditorUi.Box("tool__toolbar", ownSpace, space), EditorUi.Heading("Moves"), moves, withoutBox, EditorUi.Row(addMove));
+            var left = EditorUi.Box("tool__pane moveset__moves", basedOn, heirs, EditorUi.Box("tool__toolbar", ownSpace, space, wider), keeps, EditorUi.Heading("Moves"), moves, withoutBox, EditorUi.Row(addMove));
 
             ruler = new MovesetRuler((s, b) => Select("", s.name, b), SituationMenu, Rebuild);
             log = new VisualElement();
@@ -157,7 +170,12 @@ namespace LazyDude.AI.EditorTools
             EditorUi.Show(ownSpace, set.basedOn);
             ownSpace.SetValueWithoutNotify(set.ownSpace);
             space.SetValueWithoutNotify(set.Space);
-            space.SetEnabled(set.ownSpace || !set.basedOn);
+            var from = set.WithSpace;
+            wider.SetValueWithoutNotify(from.widerSpace);
+            keepsFrom.SetValueWithoutNotify(from.spaceKeeps.min);
+            keepsTo.SetValueWithoutNotify(from.spaceKeeps.max);
+            EditorUi.Show(keeps, from.widerSpace > from.personalSpace);
+            foreach (var field in new VisualElement[] { space, wider, keeps }) field.SetEnabled(set.ownSpace || !set.basedOn);
             heirs.Clear();
             foreach (var one in MovesetEdit.Descendants(set).Where(d => d.basedOn == set)) heirs.Add(EditorUi.Button(one.name, "It is based on this one. Click to open it.", () => Load(one)).Also(b => b.AddToClassList("chip__add")));
             if (heirs.childCount > 0) heirs.Insert(0, EditorUi.Hint("Based on this:"));

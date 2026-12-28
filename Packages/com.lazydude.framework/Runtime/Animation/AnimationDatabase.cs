@@ -173,6 +173,9 @@ namespace LazyDude.Animation
         public ClipInfo[] clips = Array.Empty<ClipInfo>();
         /// <summary>The blend trees of the project's Animator Controllers that use these clips.</summary>
         public TreeInfo[] trees = Array.Empty<TreeInfo>();
+        /// <summary>Other databases whose clips <see cref="Find"/> knows too; a place whose database is gone is skipped.</summary>
+        [Tooltip("Other databases whose clips montages may use too, for example one in the folder of a pack, or of clips that only fill in until your own are made. One that is gone is skipped.")]
+        public AnimationDatabase[] more = Array.Empty<AnimationDatabase>();
 
         Dictionary<string, ClipInfo> clipLookup;
         Dictionary<string, TreeInfo> treeLookup;
@@ -188,8 +191,20 @@ namespace LazyDude.Animation
             return clipLookup.TryGetValue(name, out var info) ? info : throw new KeyNotFoundException($"Clip '{name}' is not in {this.name}");
         }
 
-        /// <summary>Data of a clip, or null when it was never imported here.</summary>
-        public ClipInfo Find(AnimationClip clip) => clip ? Array.Find(clips, c => c.clip == clip) : null;
+        /// <summary>Data of a clip, from here or from one of the other databases (<see cref="more"/>); null when it was never imported.</summary>
+        public ClipInfo Find(AnimationClip clip)
+        {
+            if (!clip) return null;
+            var info = FindHere(clip);
+            for (int i = 0; info == null && i < more.Length; i++) if (more[i]) info = more[i].FindHere(clip);
+            return info;
+        }
+
+        ClipInfo FindHere(AnimationClip clip)
+        {
+            foreach (var info in clips) if (info.clip == clip) return info;
+            return null;
+        }
 
         /// <summary>Data of a blend tree by the name of its state; it has to exist.</summary>
         public TreeInfo Tree(string name)

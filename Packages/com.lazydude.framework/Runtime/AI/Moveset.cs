@@ -89,6 +89,12 @@ namespace LazyDude.AI
         /// <summary>Per cent of the times that it answers to an event or an attack of its own.</summary>
         [Tooltip("Per cent of the times. When it does not, an event passes: no other situation is asked instead. After an attack the next one is asked.")]
         [Range(0f, 100f)] public float chance = 100f;
+        /// <summary>So much is added to the chance every time it lets an event pass; when it has answered, it begins anew.</summary>
+        [Tooltip("Per cent that are added every time it lets the event pass, for example for a guard that is struck again and again: 50 and 25 more answer to the third blow at the latest. When it has answered, it begins anew.")]
+        [Range(0f, 100f)] public float moreEachTime;
+        /// <summary>Only after these attacks of its own; empty: after every one.</summary>
+        [Tooltip("Only after these attacks of its own. None: after every one.")]
+        public List<string> afterMoves = new List<string>();
         /// <summary>Seconds from the event until it acts.</summary>
         [Tooltip("Seconds from the event until it acts.")]
         [Min(0f)] public float delay;
@@ -103,6 +109,9 @@ namespace LazyDude.AI
         public TargetSides sides = TargetSides.Anywhere;
         /// <summary>It holds only while all of these do.</summary>
         [SerializeReference, SubclassPicker] public List<StateCondition> conditions = new List<StateCondition>();
+        /// <summary>A walk that was chosen here is over as soon as the conditions do not hold any more.</summary>
+        [Tooltip("A walk that was chosen here is over as soon as the conditions do not hold any more, for example when it is its turn. They are asked in every frame then. Off: the walk goes on to its end.")]
+        public bool breaksOff;
         /// <summary>The first band begins here: metres between the two bodies.</summary>
         [Min(0f)] public float from;
         /// <summary>The stretches of distance, from near to far.</summary>
@@ -147,6 +156,12 @@ namespace LazyDude.AI
         /// <summary>Metres: when the target comes closer than this, walking is over and it chooses anew.</summary>
         [Tooltip("Metres between the two bodies. When the target comes closer than this, whatever walking it does is over and it chooses anew at once.")]
         [Min(0f)] public float personalSpace = 1.5f;
+        /// <summary>When larger, the personal space changes between the two while it fights, so nobody can learn where it begins.</summary>
+        [Tooltip("When larger than the personal space, it changes between the two while the character fights, so nobody can learn where it begins. 0: it is always the same.")]
+        [Min(0f)] public float widerSpace;
+        /// <summary>Seconds until the personal space changes, with <see cref="widerSpace"/>.</summary>
+        [Tooltip("Seconds until it changes.")]
+        public FloatRange spaceKeeps = new FloatRange(4f, 7f);
         /// <summary>The moves it adds, or has in its own way.</summary>
         public List<Move> moves = new List<Move>();
         /// <summary>The situations it adds, or answers in its own way. The first one that fits is taken.</summary>
@@ -180,7 +195,9 @@ namespace LazyDude.AI
         /// <summary>All situations, with the inherited ones, in the order in which they are asked.</summary>
         public IReadOnlyList<Situation> AllSituations { get { Build(); return allSituations; } }
         /// <summary>Metres: the personal space that counts, its own or the inherited one.</summary>
-        public float Space { get { var set = this; for (int depth = 0; !set.ownSpace && set.basedOn && depth < MaxAncestors; depth++) set = set.basedOn; return set.personalSpace; } }
+        public float Space => WithSpace.personalSpace;
+        /// <summary>The one whose personal space counts: this one, or one that it is based on.</summary>
+        public Moveset WithSpace { get { var set = this; for (int depth = 0; !set.ownSpace && set.basedOn && depth < MaxAncestors; depth++) set = set.basedOn; return set; } }
 
         /// <summary>A move by name, also an inherited one; null when there is none.</summary>
         public Move FindMove(string move) { foreach (var known in AllMoves) if (known.name == move) return known; return null; }
@@ -262,6 +279,8 @@ namespace LazyDude.AI
         void Check(Situation situation, List<string> problems)
         {
             string at = $"Situation '{situation.name}': ";
+            if (situation.when == SituationTrigger.AfterAttack)
+                foreach (string move in situation.afterMoves) if (FindMove(move) == null) problems.Add(at + $"it comes after '{move}', which is not one of its moves.");
             if (situation.bands.Count == 0) problems.Add(at + "it has no moves for any distance.");
             for (int i = 0; i < situation.bands.Count; i++)
             {

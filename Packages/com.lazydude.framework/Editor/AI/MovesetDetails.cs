@@ -100,11 +100,13 @@ namespace LazyDude.AI.EditorTools
                 return field;
             }
 
-            PropertyField tag = Field("eventTag", "Event"), chance = Field("chance", "Chance (%)"), delay = Field("delay", "After Seconds"), tries = Field("triesFor", "Tries For"), cooldown = Field("cooldown", "Cooldown"), when = Field("when", "Asked");
+            PropertyField tag = Field("eventTag", "Event"), chance = Field("chance", "Chance (%)"), more = Field("moreEachTime", "More Each Time (%)"), delay = Field("delay", "After Seconds"), tries = Field("triesFor", "Tries For"), cooldown = Field("cooldown", "Cooldown"), when = Field("when", "Asked");
+            var after = AfterMoves(situation);
             void ShowAnswers()
             {
                 bool isEvent = situation.when == SituationTrigger.Event, answers = situation.when != SituationTrigger.NextMove;
-                foreach (var field in new[] { tag, delay, tries }) EditorUi.Show(field, isEvent);
+                foreach (var field in new[] { tag, more, delay, tries }) EditorUi.Show(field, isEvent);
+                EditorUi.Show(after, situation.when == SituationTrigger.AfterAttack);
                 foreach (var field in new[] { chance, cooldown }) EditorUi.Show(field, answers);
             }
             ShowAnswers();
@@ -112,12 +114,28 @@ namespace LazyDude.AI.EditorTools
             var conditions = new CardList(property.FindPropertyRelative("conditions"), "Condition", typeof(StateCondition));
             Fields(
                 EditorUi.Box("section", Name(situation.name, n => MovesetEdit.Rename(set, situation, n))),
-                EditorUi.Section("Holds When", when, tag, chance, delay, tries, cooldown, Field("sides", "Target Is"), conditions));
+                EditorUi.Section("Holds When", when, tag, after, chance, more, delay, tries, cooldown, Field("sides", "Target Is"), conditions, Field("breaksOff", "Walks End With It")));
             this.Bind(serialized);
 
             for (int i = 0; i < situation.bands.Count; i++) Fields(Band(situation, i, i == selected));
             Fields(new Toggle("Last One Has No End") { value = situation.endless, tooltip = "The last stretch of distance goes on without end." }.Also(t => t.RegisterValueChangedCallback(e => Change("Change Distance", () => situation.endless = e.newValue))));
             return this;
+        }
+
+        // The attacks it comes after, by name; none is every one.
+        VisualElement AfterMoves(Situation situation)
+        {
+            var box = new VisualElement { tooltip = "Only after these attacks of its own. None: after every one." };
+            box.Add(EditorUi.Hint(situation.afterMoves.Count == 0 ? "After every attack of its own" : "Only after"));
+            foreach (string move in situation.afterMoves)
+                box.Add(EditorUi.Box("moveset__line", EditorUi.Box("moveset__dot " + (set.FindMove(move) == null ? "move--lost" : MovesetText.ColourOf(MoveKind.Attack))), EditorUi.Text(move, "moveset__choice"),
+                    EditorUi.IconButton("Toolbar Minus", "Remove it from here", () => Change("Remove Attack", () => situation.afterMoves.Remove(move)))));
+            Button add = null;
+            add = EditorUi.Button("+ Attack", null, () => EditorUi.DropDown(add, set.AllMoves.Where(m => m.Kind == MoveKind.Attack && !situation.afterMoves.Contains(m.name))
+                .Select(m => (m.name, false, (Action)(() => Change("Add Attack", () => situation.afterMoves.Add(m.name))))).DefaultIfEmpty(("All attacks are here already", false, null)).ToArray()));
+            add.AddToClassList("cards__add");
+            box.Add(add);
+            return box;
         }
 
         VisualElement Band(Situation situation, int index, bool selected)

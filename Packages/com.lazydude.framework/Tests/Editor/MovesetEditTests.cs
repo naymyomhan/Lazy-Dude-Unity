@@ -125,10 +125,12 @@ namespace LazyDude.Tests
             MovesetEdit.GoWithout(grandchild, "Circle", true);
             Assert.That(MovesetEdit.Descendants(set), Is.EquivalentTo(new[] { child, grandchild }));
 
+            grandchild.situations[0].afterMoves.Add("Circle");
             Assert.That(MovesetEdit.Rename(set, set.FindMove("Circle"), "Back Off"), Is.False, "taken");
             Assert.That(MovesetEdit.Rename(set, set.FindMove("Circle"), "Prowl"));
             Assert.That(child.moves[0].name, Is.EqualTo("Prowl"));
             Assert.That(grandchild.without, Is.EqualTo(new[] { "Prowl" }));
+            Assert.That(grandchild.situations[0].afterMoves, Is.EqualTo(new[] { "Prowl" }));
             Assert.That(set.situations[0].bands[0].choices.Concat(grandchild.situations[0].bands[0].choices).Count(c => c.move == "Prowl"), Is.EqualTo(2));
             Assert.That(stranger.FindMove("Circle"), Is.Not.Null);
             Assert.That(Problems(child), Is.Empty);

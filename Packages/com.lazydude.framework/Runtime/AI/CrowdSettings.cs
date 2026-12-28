@@ -6,8 +6,8 @@ namespace LazyDude.AI
 {
     /// <summary>
     /// How several enemies fight one target: how many of them attack at once and who comes first (<see cref="AttackTokens"/>),
-    /// and how the others share out the places around it (<see cref="CrowdRing"/>). The values are read when they are used,
-    /// so they can be changed while the game runs.
+    /// who presses it and who holds back, and how they share out the places around it (<see cref="CrowdRing"/>). The values are
+    /// read when they are used, so they can be changed while the game runs.
     /// </summary>
     [CreateAssetMenu(menuName = "LazyDude/Crowd Settings")]
     public class CrowdSettings : ScriptableObject, IValidated
@@ -37,6 +37,17 @@ namespace LazyDude.AI
         [Tooltip("Somebody who has a token, does not attack yet and is farther away than this loses it to one who waits nearer.")]
         [Min(0f)] public float keepWithin = 6f;
 
+        /// <summary>How many press the target; see <see cref="CrowdRole"/>.</summary>
+        [Header("Roles")]
+        [Tooltip("So many press the target. The others hold back, until one in front gives way or the target comes to them. What each role does is up to the movesets: with a situation that asks for the Crowd Role.")]
+        [Min(1)] public int inFront = 2;
+        /// <summary>How many surround it behind those. Everybody else watches.</summary>
+        [Tooltip("So many surround it behind those, ready to step in. Everybody else watches from farther away.")]
+        [Min(0)] public int around = 2;
+        /// <summary>Seconds somebody stays in front while others hold back.</summary>
+        [Tooltip("Seconds somebody stays in front while others hold back, at random between the two. Then it trades places with the one who comes first. Both 0: it stays.")]
+        public FloatRange frontFor = new FloatRange(8f, 14f);
+
         /// <summary>Degrees between two of them, seen from the target.</summary>
         [Header("Places Around the Target")]
         [Tooltip("Degrees between two of them, seen from the target. When there are too many for that, they share the circle. Two who strike from 1.4 m away are 1.2 m apart at 50 degrees.")]
@@ -50,6 +61,7 @@ namespace LazyDude.AI
         {
             if (tokens < 1) problems.Add("Tokens has to be at least 1, or nobody ever attacks.");
             if (perSecondWaited <= 0f) problems.Add("Per Second Waited has to be more than 0, or somebody far away never gets a turn.");
+            if (!frontFor.IsSound) problems.Add("Front For: the first number must not be larger than the second.");
         }
     }
 }
