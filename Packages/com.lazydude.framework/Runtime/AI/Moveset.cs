@@ -92,6 +92,9 @@ namespace LazyDude.AI
         /// <summary>So much is added to the chance every time it lets an event pass; when it has answered, it begins anew.</summary>
         [Tooltip("Per cent that are added every time it lets the event pass, for example for a guard that is struck again and again: 50 and 25 more answer to the third blow at the latest. When it has answered, it begins anew.")]
         [Range(0f, 100f)] public float moreEachTime;
+        /// <summary>It hears the event also while it is busy, with an attack of its own or because it reels, and answers as soon as it is free, if that is within <see cref="triesFor"/>.</summary>
+        [Tooltip("It hears the event also while it is busy, with an attack of its own or because it reels, and answers as soon as it is free, if that is within Tries For. What it does at that moment goes on as it is. Off: an event that finds it busy passes.")]
+        public bool evenWhileBusy;
         /// <summary>Only after these attacks of its own; empty: after every one.</summary>
         [Tooltip("Only after these attacks of its own. None: after every one.")]
         public List<string> afterMoves = new List<string>();
@@ -295,6 +298,7 @@ namespace LazyDude.AI
             }
             if (situation.sides == 0) problems.Add(at + "it holds for no side. Choose at least one.");
             if (situation.when == SituationTrigger.Event && !situation.eventTag.IsValid) problems.Add(at + "it waits for an event without a tag.");
+            if (situation.when == SituationTrigger.Event && situation.evenWhileBusy && situation.triesFor <= 0f) problems.Add(at + "it hears the event even while busy, but Tries For is 0, so it never waits until it is free.");
             if (situation.when != SituationTrigger.NextMove && situation.chance <= 0f) problems.Add(at + "its Chance is 0, so it never does anything.");
             if (situation.conditions.Contains(null)) problems.Add(at + "a condition has lost its class. Remove it.");
             foreach (var condition in situation.conditions) if (condition != null) Tell(at, condition.Validate, problems);

@@ -100,12 +100,12 @@ namespace LazyDude.AI.EditorTools
                 return field;
             }
 
-            PropertyField tag = Field("eventTag", "Event"), chance = Field("chance", "Chance (%)"), more = Field("moreEachTime", "More Each Time (%)"), delay = Field("delay", "After Seconds"), tries = Field("triesFor", "Tries For"), cooldown = Field("cooldown", "Cooldown"), when = Field("when", "Asked");
+            PropertyField tag = Field("eventTag", "Event"), chance = Field("chance", "Chance (%)"), more = Field("moreEachTime", "More Each Time (%)"), busy = Field("evenWhileBusy", "Even While Busy"), delay = Field("delay", "After Seconds"), tries = Field("triesFor", "Tries For"), cooldown = Field("cooldown", "Cooldown"), when = Field("when", "Asked");
             var after = AfterMoves(situation);
             void ShowAnswers()
             {
                 bool isEvent = situation.when == SituationTrigger.Event, answers = situation.when != SituationTrigger.NextMove;
-                foreach (var field in new[] { tag, more, delay, tries }) EditorUi.Show(field, isEvent);
+                foreach (var field in new[] { tag, more, busy, delay, tries }) EditorUi.Show(field, isEvent);
                 EditorUi.Show(after, situation.when == SituationTrigger.AfterAttack);
                 foreach (var field in new[] { chance, cooldown }) EditorUi.Show(field, answers);
             }
@@ -114,7 +114,7 @@ namespace LazyDude.AI.EditorTools
             var conditions = new CardList(property.FindPropertyRelative("conditions"), "Condition", typeof(StateCondition));
             Fields(
                 EditorUi.Box("section", Name(situation.name, n => MovesetEdit.Rename(set, situation, n))),
-                EditorUi.Section("Holds When", when, tag, after, chance, more, delay, tries, cooldown, Field("sides", "Target Is"), conditions, Field("breaksOff", "Walks End With It")));
+                EditorUi.Section("Holds When", when, tag, after, chance, more, busy, delay, tries, cooldown, Field("sides", "Target Is"), conditions, Field("breaksOff", "Walks End With It")));
             this.Bind(serialized);
 
             for (int i = 0; i < situation.bands.Count; i++) Fields(Band(situation, i, i == selected));
@@ -216,6 +216,7 @@ namespace LazyDude.AI.EditorTools
             var from = new PropertyField(property.FindPropertyRelative("from"), "Runs From (m)");
             root.Add(new PropertyField(chance, "Runs Up (%)"));
             root.Add(from);
+            root.Add(new PropertyField(property.FindPropertyRelative("losesPatience"), "Loses Patience (s)"));
             root.Add(new PropertyField(property.FindPropertyRelative("speed"), "Runs At (m/s)"));
             void Show(SerializedProperty now) => from.SetEnabled(now.floatValue > 0f);
             Show(chance);

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.16.0] - 2026-12-28
+
+- New: **Even While Busy** of a row of a `Moveset` that answers an event: it hears the event also while the character is busy,
+  with an attack of its own or because it reels, and answers as soon as it is free, if that is within Tries For. An event that
+  makes the character reel, such as a hit, could not be answered before.
+- New: **Loses Patience** of a `RunUp`: somebody who walks up to a target and does not get nearer for so many seconds, because it
+  backs off or goes around, starts to run. 0, as before: it walks on.
+
 ## [0.15.0] - 2026-12-28
 
 - New: `CrowdRing` gives everybody who fights an object a **role**: `Front` presses it, `Around` surrounds it and holds back,

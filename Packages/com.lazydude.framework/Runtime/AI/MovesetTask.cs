@@ -102,7 +102,8 @@ namespace LazyDude.AI
     /// <summary>
     /// Whether somebody who goes up to its target walks there with care or runs. How fast it goes tells the player what it
     /// wants: let whatever only waits and watches walk, and give this to what strikes at the end. It is decided once, where
-    /// the way begins; one that walks starts to run when the target gets too far away, one that runs goes on running.
+    /// the way begins; one that walks starts to run when the target gets too far away or keeps away from it, one that runs goes on
+    /// running.
     /// <para>Call <see cref="Begin"/>, <see cref="Tick"/> and <see cref="End"/> instead of those of the <see cref="WalkPace"/>.</para>
     /// </summary>
     [Serializable] public class RunUp
@@ -116,6 +117,12 @@ namespace LazyDude.AI
         /// <summary>Metres per second; both 0 for its usual speed.</summary>
         [Tooltip("Metres per second, at random between the two. Both 0: its usual speed.")]
         public FloatRange speed;
+        /// <summary>Seconds that it walks without getting nearer until it runs; 0: it walks on.</summary>
+        [Tooltip("Seconds that it walks without getting nearer, because the target backs off or goes around it, until it runs. This counts whatever the chance is. 0: it walks on.")]
+        [Min(0f)] public float losesPatience;
+
+        const float Nearer = 0.25f;   // metres that count as getting nearer
+        float nearest, waited;
 
         /// <summary>It never runs by itself.</summary>
         public RunUp() { }
@@ -139,14 +146,22 @@ namespace LazyDude.AI
             IsRunning = answers || RunsFrom(fighter.TargetGap, Random.value);
             if (IsRunning) Run(fighter);
             else pace.Begin(fighter);
+            (nearest, waited) = (fighter.TargetGap, 0f);
         }
 
         /// <summary>Call it in every tick of the way.</summary>
         public void Tick(IFighter fighter, WalkPace pace, float dt)
         {
             if (IsRunning) return;
-            if (chance > 0f && fighter.TargetGap > from.max) Run(fighter);
+            if (chance > 0f && fighter.TargetGap > from.max || KeepsAway(fighter.TargetGap, dt)) Run(fighter);
             else pace.Tick(fighter, dt);
+        }
+
+        bool KeepsAway(float gap, float dt)
+        {
+            if (gap <= nearest - Nearer) (nearest, waited) = (gap, 0f);
+            else waited += dt;
+            return losesPatience > 0f && waited >= losesPatience;
         }
 
         /// <summary>The way is over: back to its usual speed.</summary>

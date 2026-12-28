@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.15.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.16.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -61,13 +61,15 @@ A `Moveset` is a table of what a character does in a fight: at which distance it
 3. Create a moveset (**Create > LazyDude > Moveset**) and double-click it. **Moves** are what it knows: tasks of a state tree,
    such as Approach Target, Walk Around, Back Off or Activate Ability. **Situations** are asked from top to bottom, and the
    first one that fits draws a move by its weights. A situation is a ruler: drag its edges, and drag between two moves to
-   shift the per cent. It can also wait for an event, such as a target that drinks, or follow an attack.
+   shift the per cent. It can also wait for an event, such as a target that drinks, or follow an attack. With **Even While
+   Busy** it also hears what happens while the character is busy, such as a hit that makes it reel, and answers afterwards.
 4. For the next kind of character create another one and set **Based On**: it only holds what is different. In Play Mode the
    window shows for the selected AI what it chose, from what, and what spoke against the rest.
 
 An attack of your own implements `IMoveTask`: whether anything speaks against it now, and from when on nothing cuts it short.
 Give it a `RunUp` and a `WalkPace` for the way up to the target: the first says how often it runs there, from how far away and
-how fast, the second how it walks when it does not. Let only what strikes run, and the player can read it from the speed.
+how fast, the second how it walks when it does not. Let only what strikes run, and the player can read it from the speed. With
+**Loses Patience** a walk becomes a run when the target keeps away, so that nobody is safe by just backing off.
 
 ## Several against one
 

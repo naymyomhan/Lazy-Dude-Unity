@@ -439,12 +439,13 @@ namespace LazyDude.AI
                 current.does.OnEvent(tag);
                 foreach (var task in current.beside) if (task is { Result: TaskResult.Running }) task.OnEvent(tag);
             }
-            if (!fighter.Target || fighter.IsBusy || current is { IsCommitted: true }) return;
+            if (!fighter.Target) return;
+            bool busy = fighter.IsBusy || current is { IsCommitted: true };
             TakeOver();
             float gap = fighter.TargetGap;
             foreach (var situation in copy.AllSituations)
             {
-                if (situation.when != SituationTrigger.Event || !tag.Matches(situation.eventTag) || !memory.IsReady(situation, tree.Time) || !Holds(situation, gap)) continue;
+                if (situation.when != SituationTrigger.Event || busy && !situation.evenWhileBusy || !tag.Matches(situation.eventTag) || !memory.IsReady(situation, tree.Time) || !Holds(situation, gap)) continue;
                 if (!memory.Answers(situation)) return;
                 memory.Use(situation, tree.Time);
                 (pending, pendingAt) = (situation, tree.Time + situation.delay);

@@ -767,6 +767,26 @@ namespace LazyDude.Tests
             Assert.That(how.IsRunning && fighter.WalkSpeed == 3.5f, "it runs until it is there");
         }
 
+        [Test] public void LosesPatienceWithOneWhoKeepsAway()   // M36
+        {
+            var pace = new WalkPace(1f, 1f);
+            float RunsAfter(RunUp how, float gapPerSecond, float most = 5f)
+            {
+                fighter.gap = 5f;
+                how.Begin(fighter, pace);
+                float took = 0f;
+                for (; took < most && !how.IsRunning; took += Frame) { fighter.gap += gapPerSecond * Frame; how.Tick(fighter, pace, Frame); }
+                how.End(fighter);
+                return took;
+            }
+            var how = Runs(0f);
+            Assert.That(RunsAfter(how, 0.2f), Is.GreaterThanOrEqualTo(5f), "it walks on when nothing is set");
+            how.losesPatience = 1f;
+            Assert.That(RunsAfter(how, 0.2f), Is.EqualTo(1f).Within(0.05f), "he backs off");
+            Assert.That(RunsAfter(how, 0f), Is.EqualTo(1f).Within(0.05f), "he goes around it");
+            Assert.That(RunsAfter(how, -1f, 4.5f), Is.GreaterThanOrEqualTo(4.5f), "it gets nearer");
+        }
+
         [Test] public void GoesUpAtARun([Values(true, false)] bool answers)   // M26
         {
             Walks(new ApproachTargetTask { until = 1.2f, seconds = default, pace = new WalkPace(1f, 1f), runUp = Runs(answers ? 0f : 100f) }, 5f);
@@ -903,6 +923,41 @@ namespace LazyDude.Tests
             Assert.That(answered[1] / (float)asked[1], Is.EqualTo(0.75f).Within(0.04f));
             Assert.That(answered[2], Is.EqualTo(asked[2]), "the third time for certain");
             Assert.That(asked[3], Is.EqualTo(0));
+        }
+
+        [Test] public void HearsAnEventEvenWhileBusy()   // M35
+        {
+            Add(set, "Walk"); Add(set, "Hop");
+            var hit = When(set, "It was hit", Band(4f, ("Hop", 1f)));
+            (hit.when, hit.eventTag, hit.triesFor) = (SituationTrigger.Event, Swings, 1f);
+            When(set, "Usual", Band(4f, ("Walk", 1f)));
+            Begin();
+            Step();
+            void Hit(float busyFor)
+            {
+                Log.Clear();
+                fighter.IsBusy = true;
+                run.SendEvent(Swings);
+                Play(busyFor);
+                Assert.That(Log, Has.None.EqualTo("+Hop"), "not while it is busy");
+                fighter.IsBusy = false;
+                Step(); Step();
+            }
+            Hit(0.5f);
+            Assert.That(Log, Has.None.EqualTo("+Hop"), "an event that finds it busy passes");
+            hit.evenWhileBusy = true;
+            set.Changed();
+            Hit(0.5f);
+            Assert.That(Log, Has.Some.EqualTo("+Hop"), "as soon as it is free");
+            Hit(1.5f);
+            Assert.That(Log, Has.None.EqualTo("+Hop"), "that was too long ago");
+
+            var problems = new List<string>();
+            set.Validate(problems);
+            Assert.That(problems, Has.None.Contains("Tries For"));
+            hit.triesFor = 0f;
+            set.Validate(problems);
+            Assert.That(problems, Has.Some.Contains("Tries For is 0"));
         }
 
         [Test] public void ThePersonalSpaceChanges()   // M34
