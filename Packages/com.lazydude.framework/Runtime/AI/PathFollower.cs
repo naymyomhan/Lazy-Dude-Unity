@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -28,20 +29,24 @@ namespace LazyDude.AI
         const float RepathInterval = 0.25f;
         const float RepathDistance = 0.5f;
         const float BlockedTime = 1.5f;
+        const float Progress = 0.1f;
         const float StrayedRadius = 3f;
         const float EdgeStep = 0.1f;
         const float EdgeWidth = 0.075f;
         const float FloorHeight = 0.5f;
+        const float BesideHim = 0.1f;   // so near to the room of somebody it is as near as it gets
 
         readonly IPathMover body;
         readonly ILinkCrosser crosser;
         readonly ActorClock clock;
         readonly NavMeshPath path = new NavMeshPath();
+        readonly List<Bystander> others = new List<Bystander>();
         Vector3[] corners;
         int corner;
         Vector3 goal, pathGoal, lastProgressPosition;
         float acceptance, nextRepathTime, lastProgressTime;
-        bool needsPath;
+        float shortestWay, lastNearerTime;   // since somebody is in the way
+        bool needsPath, leftPath;
 
         /// <summary>A follower for a body.</summary>
         /// <param name="clock">The character's own time; null for the time of the world.</param>
@@ -61,6 +66,16 @@ namespace LazyDude.AI
         /// <summary>Changes the direction of every step on a path, for example to walk past others: <see cref="CrowdRing.WayPast"/>. Zero lets it stand. None: straight along the path.</summary>
         public Func<Vector3, Vector3> Detour { get; set; }
 
+        /// <summary>
+        /// Tells whom it has to leave room to on a path, asked in every frame: add them to the list. It walks around them. When one of
+        /// them stands on the goal, beside him is near enough. When it does not get nearer to its goal for a while, because
+        /// there is no way past, the walk fails and <see cref="HeldUpBy"/> says who it was. None: it does not care for anybody.
+        /// </summary>
+        public Action<List<Bystander>> Bystanders { get; set; }
+
+        /// <summary>Whom it has to get past before it comes nearer to its goal again; null when it is nobody. After a walk that failed: who blocked it.</summary>
+        public GameObject HeldUpBy { get; private set; }
+
         float Now => clock ? clock.Now : Time.time;
 
         /// <summary>Starts to walk.</summary>
@@ -73,6 +88,7 @@ namespace LazyDude.AI
             acceptance = acceptanceRadius + body.Radius + targetRadius;
             lastProgressTime = Now;
             lastProgressPosition = body.Feet;
+            HeldUpBy = null;
             needsPath = IsCrossing;   // in the middle of a link there is no ground to start a path from
             Status = needsPath ? MoveStatus.Moving : HasReachedGoal() ? MoveStatus.Reached : FindPath() ? MoveStatus.Moving : MoveStatus.Failed;
         }
@@ -101,8 +117,10 @@ namespace LazyDude.AI
                 lastProgressTime = Now;
                 return;
             }
-            if (HasReachedGoal()) { Status = MoveStatus.Reached; return; }
-            bool repath = needsPath || Now >= nextRepathTime && (goal - pathGoal).magnitude > RepathDistance;
+            FindBystanders();
+            if (HasReachedGoal() || StandsBesideWhoIsAtGoal()) { Status = MoveStatus.Reached; return; }
+            // Beside the path the next corner may be behind it, or somebody stands there: only a new path knows.
+            bool repath = needsPath || Now >= nextRepathTime && (leftPath || (goal - pathGoal).magnitude > RepathDistance);
             if (repath && !FindPath()) { Status = MoveStatus.Failed; return; }
 
             Vector3 position = body.Feet;
@@ -124,7 +142,50 @@ namespace LazyDude.AI
             if (IsBlocked(position)) { Status = MoveStatus.Failed; return; }
             Vector3 direction = LazyMath.Flat(corners[corner] - position).normalized;
             if (Detour != null) direction = Detour(direction);
+            if (others.Count > 0) direction = WayPastOthers(direction);
+            else HeldUpBy = null;
             if (direction != Vector3.zero) body.Walk(direction);
+        }
+
+        void FindBystanders()
+        {
+            others.Clear();
+            Bystanders?.Invoke(others);
+            // Those on another floor are not in the way.
+            for (int i = others.Count - 1; i >= 0; i--) if (Mathf.Abs(others[i].Place.y - body.Feet.y) > body.Height) others.RemoveAt(i);
+        }
+
+        // Straight up to whoever is at the goal, or it would go around him for ever.
+        bool StandsBesideWhoIsAtGoal()
+        {
+            for (int i = others.Count - 1; i >= 0; i--)
+            {
+                if (LazyMath.Flat(others[i].Place - goal).magnitude >= others[i].room) continue;
+                if (LazyMath.Flat(others[i].Place - body.Feet).magnitude <= others[i].room + BesideHim) return true;
+                others.RemoveAt(i);
+            }
+            return false;
+        }
+
+        Vector3 WayPastOthers(Vector3 direction)
+        {
+            Vector3 way = Bystander.WayPast(others, body.Feet, direction, out var blocker);
+            leftPath |= blocker;
+            // To and fro in front of somebody is no progress: only a shorter way is.
+            float left = blocker || HeldUpBy ? WayLeft() : 0f;
+            if (HeldUpBy ? left < shortestWay - Progress : blocker) (HeldUpBy, shortestWay, lastNearerTime) = (blocker, left, Now);
+            else if (blocker) HeldUpBy = blocker;
+            if (!HeldUpBy || Now - lastNearerTime <= BlockedTime) return way;
+            Status = MoveStatus.Failed;
+            return Vector3.zero;
+        }
+
+        float WayLeft()
+        {
+            float length = 0f;
+            Vector3 from = body.Feet;
+            for (int i = corner; i < corners.Length; from = corners[i++]) length += LazyMath.Flat(corners[i] - from).magnitude;
+            return length;
         }
 
         bool HasReachedGoal()
@@ -135,7 +196,7 @@ namespace LazyDude.AI
 
         bool IsBlocked(Vector3 position)
         {
-            if ((position - lastProgressPosition).magnitude > 0.1f)
+            if ((position - lastProgressPosition).magnitude > Progress)
             {
                 lastProgressPosition = position;
                 lastProgressTime = Now;
@@ -147,7 +208,7 @@ namespace LazyDude.AI
         {
             nextRepathTime = Now + RepathInterval;
             pathGoal = goal;
-            needsPath = false;
+            needsPath = leftPath = false;
             if (!NavMesh.SamplePosition(goal, out var end, StrayedRadius, NavMesh.AllAreas)) return false;
             if (!CalculatePath(body.Feet, end.position, path)) return false;
             corners = path.corners;

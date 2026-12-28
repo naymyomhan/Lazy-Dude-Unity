@@ -60,11 +60,7 @@ namespace LazyDude.Animation
             if (!animator.isHuman) { Debug.LogError($"{name}: Limb IK needs a Humanoid.", this); enabled = false; return; }
             hips = animator.GetBoneTransform(HumanBodyBones.Hips);
 
-            // The T-pose of the avatar tells how the bones of this model are turned, whatever pose it is in now.
-            var rest = new Dictionary<string, SkeletonBone>();
-            foreach (var bone in animator.avatar.humanDescription.skeleton) rest[bone.name] = bone;
-            Vector3 Place(HumanBodyBones bone) => RestPose(animator.GetBoneTransform(bone)).position;
-            Quaternion upright = Quaternion.Inverse(Upright(Place(HumanBodyBones.RightUpperArm) - Place(HumanBodyBones.LeftUpperArm), Place(HumanBodyBones.Head) - Place(HumanBodyBones.Hips)));
+            var rest = new RestPose(animator);
             chains[(int)Limb.LeftHand] = Make(Limb.LeftHand, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
             chains[(int)Limb.RightHand] = Make(Limb.RightHand, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
             chains[(int)Limb.LeftFoot] = Make(Limb.LeftFoot, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot);
@@ -73,40 +69,12 @@ namespace LazyDude.Animation
             Chain Make(Limb limb, HumanBodyBones upper, HumanBodyBones lower, HumanBodyBones end)
             {
                 var chain = new Chain { limb = limb, upper = animator.GetBoneTransform(upper), lower = animator.GetBoneTransform(lower), end = animator.GetBoneTransform(end) };
-                Pose joint = Stand(RestPose(chain.end)), middle = Stand(RestPose(chain.lower));
+                Pose joint = rest.Of(chain.end), middle = rest.Of(chain.lower);
                 bool hand = limb == Limb.LeftHand || limb == Limb.RightHand;
                 Vector3 forward = hand ? Vector3.ProjectOnPlane(joint.position - middle.position, Vector3.up) : Vector3.forward;
                 chain.toBone = Quaternion.Inverse(Quaternion.LookRotation(forward, Vector3.up)) * joint.rotation;
                 chain.contact = hand ? palm : new Vector3(0f, -joint.position.y, ballOfFoot);
                 return chain;
-            }
-
-            Pose Stand(Pose pose) => new Pose(upright * pose.position, upright * pose.rotation);
-
-            Pose RestPose(Transform bone)
-            {
-                var pose = Pose.identity;
-                for (var t = bone; t && t != transform; t = t.parent)
-                {
-                    bool known = rest.TryGetValue(t.name, out var own);
-                    Quaternion turn = known ? own.rotation : t.localRotation;
-                    pose = new Pose((known ? own.position : t.localPosition) + turn * Vector3.Scale(known ? own.scale : t.localScale, pose.position), turn * pose.rotation);
-                }
-                return pose;
-            }
-        }
-
-        // The avatar of an imported model may lie on its back: files with another up axis keep that turn in another object
-        // than the model does. So the body itself says where up is, and the turn is always a multiple of 90 degrees.
-        internal static Quaternion Upright(Vector3 right, Vector3 up)
-        {
-            up = Snap(up);
-            return Quaternion.LookRotation(Vector3.Cross(Snap(Vector3.ProjectOnPlane(right, up)), up), up);
-
-            static Vector3 Snap(Vector3 v)
-            {
-                Vector3 a = new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
-                return a.x >= a.y && a.x >= a.z ? new Vector3(Mathf.Sign(v.x), 0f, 0f) : a.y >= a.z ? new Vector3(0f, Mathf.Sign(v.y), 0f) : new Vector3(0f, 0f, Mathf.Sign(v.z));
             }
         }
 
@@ -239,14 +207,13 @@ namespace LazyDude.Animation
         {
             Vector3 way = goal - upper.position;
             if (way.sqrMagnitude < 1e-8f) return;   // on the joint itself there is no direction
-            float a = (lower.position - upper.position).magnitude, b = (end.position - lower.position).magnitude;
-            float length = Mathf.Clamp(way.magnitude, Mathf.Abs(a - b) + 1e-3f, (a + b) * Straightest);
+            float length = LengthOf(upper, lower, end, way.magnitude);
             Vector3 direction = way.normalized;
 
             // First the limb as a whole, with the bend that it has; then the bend around the new direction.
             Turn(upper, end.position - upper.position, direction);
             Vector3 side = Vector3.ProjectOnPlane(lower.position - upper.position, direction);
-            if (side.magnitude < a * 0.01f) side = Vector3.ProjectOnPlane(fallback, direction);
+            if (side.magnitude < (lower.position - upper.position).magnitude * 0.01f) side = Vector3.ProjectOnPlane(fallback, direction);
             if (side.sqrMagnitude < 1e-8f) side = Vector3.Cross(direction, Mathf.Abs(direction.y) < 0.9f ? Vector3.up : Vector3.right);
             if (bend is { } hint && Vector3.ProjectOnPlane(hint, direction) is var wanted && wanted.sqrMagnitude > 1e-6f)
             {
@@ -255,13 +222,34 @@ namespace LazyDude.Animation
                 side = turn * side;
             }
 
+            Bend(upper, lower, end, direction, length, side.normalized);
+        }
+
+        // What a limb can be long, from its first joint to its end.
+        internal static float LengthOf(Transform upper, Transform lower, Transform end, float wanted)
+        {
+            float a = (lower.position - upper.position).magnitude, b = (end.position - lower.position).magnitude;
+            return Mathf.Clamp(wanted, Mathf.Abs(a - b) + 1e-3f, (a + b) * Straightest);
+        }
+
+        // How far the second joint is from the straight line for that length; 1 is the length of the first bone.
+        internal static float BendOf(Transform upper, Transform lower, Transform end, float length)
+        {
+            float a = (lower.position - upper.position).magnitude, b = (end.position - lower.position).magnitude;
             float cos = Mathf.Clamp((a * a + length * length - b * b) / (2f * a * length), -1f, 1f);
-            Vector3 joint = upper.position + (direction * cos + side.normalized * Mathf.Sqrt(1f - cos * cos)) * a;
-            Turn(upper, lower.position - upper.position, joint - upper.position);
+            return Mathf.Sqrt(1f - cos * cos);
+        }
+
+        // Makes a limb so long, with the second joint on that side of the line.
+        internal static void Bend(Transform upper, Transform lower, Transform end, Vector3 direction, float length, Vector3 side)
+        {
+            float a = (lower.position - upper.position).magnitude, b = (end.position - lower.position).magnitude;
+            float along = (a * a + length * length - b * b) / (2f * length);
+            Turn(upper, lower.position - upper.position, direction * along + side * (a * BendOf(upper, lower, end, length)));
             Turn(lower, end.position - lower.position, upper.position + direction * length - lower.position);
         }
 
-        static void Turn(Transform bone, Vector3 from, Vector3 to) => bone.rotation = Quaternion.FromToRotation(from, to) * bone.rotation;
+        internal static void Turn(Transform bone, Vector3 from, Vector3 to) => bone.rotation = Quaternion.FromToRotation(from, to) * bone.rotation;
 
         string IDebugInfo.DebugTitle => "Limb IK";
         int IDebugInfo.DebugOrder => 47;

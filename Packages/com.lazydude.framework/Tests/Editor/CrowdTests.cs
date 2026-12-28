@@ -25,7 +25,7 @@ namespace LazyDude.Tests
             public float Radius => 0.4f;
             public float Height => 1.8f;
             public void Walk(Vector3 direction) => transform.position += lastStep = direction * speed;
-            public void Prepare() => Mover = new PathFollower(this);
+            public void Prepare(ActorClock clock = null) => Mover = new PathFollower(this, clock);
         }
 
         // Far away from everything that the open scene may contain.
@@ -401,6 +401,97 @@ namespace LazyDude.Tests
             walker.Mover.MoveTo(ring.transform.position, 0f);
             for (int i = 0; i < 60 * 4; i++) walker.Mover.Tick();
             Assert.That(Vector3.Distance(walker.Feet, other.transform.position), Is.InRange(1.1f, 2.7f));
+        }
+
+        Fighter Walker(string name, Vector3 at, params GameObject[] others)
+        {
+            var walker = Make(name, at).AddComponent<Fighter>();
+            walker.Prepare(walker.gameObject.AddComponent<ActorClock>());
+            walker.Mover.Bystanders = list => { foreach (var other in others) list.Add(new Bystander(other, 1.2f)); };
+            return walker;
+        }
+
+        static float Apart(Fighter walker, GameObject other) => LazyMath.Flat(walker.Feet - other.transform.position).magnitude;
+
+        static void Step(Fighter walker)
+        {
+            var clock = walker.GetComponent<ActorClock>();
+            typeof(ActorClock).GetProperty("Now").SetValue(clock, clock.Now + 1f / 60f);
+            walker.Mover.Tick();
+        }
+
+        static (float nearest, float seconds) Walk(Fighter walker, GameObject other, float most = 12f, System.Action<float> each = null)
+        {
+            float nearest = 99f;
+            int i = 0;
+            for (; i < 60 * most && walker.Mover.Status == MoveStatus.Moving; i++) { each?.Invoke(i / 60f); Step(walker); nearest = Mathf.Min(nearest, Apart(walker, other)); }
+            return (nearest, i / 60f);
+        }
+
+        [Test] public void WalksAroundWhoeverStandsInTheWay([Values(0f, 0.3f, -0.8f)] float beside)   // R10
+        {
+            Floor(30f);
+            var other = Make("other", new Vector3(beside, 0f, 5f));
+            var walker = Walker("walker", new Vector3(0f, 0f, 9f), other);
+            walker.Mover.MoveTo(Origin, 0f);
+            var (nearest, seconds) = Walk(walker, other);
+            Assert.That(walker.Mover.Status, Is.EqualTo(MoveStatus.Reached));
+            Assert.That(nearest, Is.GreaterThan(1.1f));
+            Assert.That(seconds, Is.LessThan(9f / 1.85f + 1.5f), "without a long way round");
+        }
+
+        [Test] public void BesideWhoeverStandsOnTheGoalIsNearEnough([Values(0f, 0.6f)] float beside)   // R10
+        {
+            Floor(30f);
+            var other = Make("other", new Vector3(beside, 0f, 0f));
+            var walker = Walker("walker", new Vector3(0f, 0f, 6f), other);
+            walker.Mover.MoveTo(Origin, 0f);
+            var (nearest, _) = Walk(walker, other);
+            Assert.That(walker.Mover.Status, Is.EqualTo(MoveStatus.Reached), "it does not go around it for ever");
+            Assert.That(nearest, Is.InRange(1.1f, 1.35f));
+        }
+
+        [Test] public void SaysWhoHoldsItUp([Values(1.5f, 3f)] float width, [Values(false, true)] bool sways)   // R10
+        {
+            Floor(width, 30f);
+            var other = Make("other", new Vector3(0f, 0f, 5f));
+            var walker = Walker("walker", new Vector3(0f, 0f, 9f), other);
+            walker.Mover.MoveTo(Origin, 0f);
+            Assert.That(walker.Mover.HeldUpBy, Is.Null);
+            var (nearest, seconds) = Walk(walker, other, 9f, t => { if (sways) other.transform.position = Origin + new Vector3(Mathf.Sin(t * 5f) * 0.4f, 0f, 5f); });
+            Assert.That(walker.Mover.Status, Is.EqualTo(MoveStatus.Failed), "to and fro in front of somebody is no progress");
+            Assert.That(seconds, Is.LessThan(5f));
+            Assert.That(nearest, Is.GreaterThan(0.8f), "it does not push");
+            Assert.That(walker.Mover.HeldUpBy, Is.EqualTo(other));
+
+            other.transform.position += Vector3.right * 9f;
+            walker.Mover.MoveTo(Origin, 0f);
+            Assert.That(walker.Mover.HeldUpBy, Is.Null);
+            Walk(walker, other);
+            Assert.That(walker.Mover.Status, Is.EqualTo(MoveStatus.Reached));
+            Assert.That(walker.Mover.HeldUpBy, Is.Null);
+        }
+
+        [Test] public void TwoPassEachOther()   // R10
+        {
+            Floor(30f);
+            Fighter one = Walker("one", new Vector3(0f, 0f, 5f)), two = Walker("two", new Vector3(0.1f, 0f, -5f), one.gameObject);
+            one.Mover.Bystanders = list => list.Add(new Bystander(two.gameObject, 1.2f));
+            one.Mover.MoveTo(Origin + Vector3.back * 5f, 0f);
+            two.Mover.MoveTo(Origin + Vector3.forward * 5f, 0f);
+            float nearest = 99f;
+            for (int i = 0; i < 60 * 9; i++) { Step(one); Step(two); nearest = Mathf.Min(nearest, Apart(one, two.gameObject)); }
+            Assert.That((one.Mover.Status, two.Mover.Status), Is.EqualTo((MoveStatus.Reached, MoveStatus.Reached)));
+            Assert.That(nearest, Is.GreaterThan(1f));
+        }
+
+        [Test] public void SomebodyOnAnotherFloorIsNotInTheWay()   // R10
+        {
+            Floor(30f);
+            var other = Make("other", new Vector3(0f, 3f, 5f));
+            var walker = Walker("walker", new Vector3(0f, 0f, 9f), other);
+            walker.Mover.MoveTo(Origin, 0f);
+            Assert.That(Walk(walker, other).nearest, Is.LessThan(0.1f), "straight on below");
         }
 
         void Floor(float size, float depth = 0f)

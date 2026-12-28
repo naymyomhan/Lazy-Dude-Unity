@@ -17,8 +17,6 @@ namespace LazyDude.AI
     {
         const int Rounds = 100;
         const float Exact = 0.05f;   // degrees
-        const float LookAhead = 1.5f, DetourStep = 15f, MaxDetour = 105f;
-        const float Closer = 0.1f;   // about 6 degrees: going past somebody is not going towards it
 
         class Member
         {
@@ -30,6 +28,7 @@ namespace LazyDude.AI
 
         static readonly Comparison<Member> ByAngle = (a, b) => a.angle.CompareTo(b.angle);
         readonly List<Member> members = new List<Member>();
+        readonly List<Bystander> others = new List<Bystander>();
 
         /// <summary>The values.</summary>
         public CrowdSettings Settings { get => settings; set => settings = value; }
@@ -124,15 +123,13 @@ namespace LazyDude.AI
         /// <param name="distance">Looks so far ahead.</param>
         /// <param name="room">From middle to middle.</param>
         public bool IsBlocked(GameObject user, Vector3 direction, float distance, float room)
+            => Bystander.AnyBlocks(OthersThan(user, room), user.transform.position, direction, distance);
+
+        List<Bystander> OthersThan(GameObject user, float room)
         {
-            foreach (var other in members)
-            {
-                if (other.user == user || !other.user) continue;
-                Vector3 way = LazyMath.Flat(other.user.transform.position - user.transform.position);
-                float ahead = Vector3.Dot(way, direction);
-                if (way.sqrMagnitude < room * room ? ahead > Closer * way.magnitude : (way - direction * Mathf.Clamp(ahead, 0f, distance)).sqrMagnitude < room * room) return true;
-            }
-            return false;
+            others.Clear();
+            foreach (var member in members) if (member.user != user && member.user) others.Add(new Bystander(member.user, room));
+            return others;
         }
 
         /// <summary>
@@ -141,33 +138,7 @@ namespace LazyDude.AI
         /// </summary>
         /// <param name="direction">Level and one unit long.</param>
         public Vector3 WayPast(GameObject user, Vector3 direction)
-        {
-            if (members.Count < 2 || !IsBlocked(user, direction, LookAhead)) return direction;
-            int side = FreerSide(user, direction);
-            for (float angle = DetourStep; angle <= MaxDetour; angle += DetourStep)
-                for (int i = 0; i < 2; i++)
-                {
-                    Vector3 way = Quaternion.Euler(0f, angle * (i == 0 ? side : -side), 0f) * direction;
-                    if (!IsBlocked(user, way, LookAhead) && PathFollower.IsFree(user.transform.position, way, LookAhead)) return way;
-                }
-            return Vector3.zero;
-        }
-
-        // Away from the nearest one ahead: 1 with the clock, -1 against it.
-        int FreerSide(GameObject user, Vector3 direction)
-        {
-            float nearest = float.PositiveInfinity;
-            int side = 1;
-            foreach (var other in members)
-            {
-                if (other.user == user || !other.user) continue;
-                Vector3 way = LazyMath.Flat(other.user.transform.position - user.transform.position);
-                if (way.sqrMagnitude >= nearest || Vector3.Dot(way, direction) <= 0f) continue;
-                nearest = way.sqrMagnitude;
-                side = Vector3.Cross(direction, way).y > 0f ? -1 : 1;
-            }
-            return side;
-        }
+            => members.Count < 2 ? direction : Bystander.WayPast(OthersThan(user, settings.elbowRoom), user.transform.position, direction);
 
         /// <summary>A point in the direction of its place, on the ground that goes on from this object: nearer when a wall or an edge is in between.</summary>
         /// <param name="distance">From middle to middle.</param>

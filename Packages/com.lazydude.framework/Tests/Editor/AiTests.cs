@@ -454,6 +454,58 @@ namespace LazyDude.Tests
             Assert.That(PathFollower.IsLink(down.position, up.position));
         }
 
+        // Turns the body to where the task looks, as fast as a character does, and returns the turns it stopped at.
+        List<float> LookAround(LookAroundTask task, float turnRate, out float took, out float farthest)
+        {
+            var circler = Make("looker", Vector3.zero).AddComponent<Circler>();
+            circler.transform.rotation = Quaternion.Euler(0f, 30f, 0f);
+            var tree = ScriptableObject.CreateInstance<StateTree>();
+            var state = tree.Add("Look");
+            state.tasks.Add(task);
+            var run = new StateTreeInstance(tree, circler.gameObject);
+            Object.DestroyImmediate(tree);
+            run.Start();
+            var stops = new List<float>();
+            float before = 30f, still = 0f, total = 0f;
+            (took, farthest) = (0f, 0f);
+            while (run.Current != null && run.Current.tasks[0] is LookAroundTask && took < 30f && (circler.LookAt != null || took == 0f))
+            {
+                run.Tick(1f / 60f);
+                took += 1f / 60f;
+                if (circler.LookAt is not { } point) break;
+                float yaw = Mathf.MoveTowardsAngle(before, LazyMath.Yaw(point - circler.transform.position), turnRate / 60f);
+                total += Mathf.DeltaAngle(before, yaw);
+                farthest = Mathf.Max(farthest, Mathf.Abs(total));
+                still = Mathf.Abs(Mathf.DeltaAngle(before, yaw)) < 0.01f ? still + 1f / 60f : 0f;
+                if (still > 0.3f && (stops.Count == 0 || Mathf.Abs(Mathf.DeltaAngle(stops[^1], yaw)) > 1f)) stops.Add(yaw);
+                circler.transform.rotation = Quaternion.Euler(0f, before = yaw, 0f);
+            }
+            run.Dispose();
+            Assert.That(circler.LookAt, Is.Null, "looks where it walks again");
+            return stops;
+        }
+
+        [Test] public void LooksToBothSides([Values(1, 2, 3, 4)] int seed, [Values(2f, 3f)] float looks)   // W7
+        {
+            Random.InitState(seed);
+            var stops = LookAround(new LookAroundTask { looks = new FloatRange(looks, looks), seconds = new FloatRange(0.8f, 1.2f) }, 180f, out float took, out _);
+            var sides = stops.Select(s => Mathf.DeltaAngle(30f, s)).ToArray();
+            Assert.That(sides.Length, Is.EqualTo((int)looks), string.Join(" ", sides));
+            for (int i = 0; i < sides.Length; i++)
+            {
+                Assert.That(Mathf.Abs(sides[i]), Is.InRange(79f, 121f));
+                if (i > 0) Assert.That(sides[i] * sides[i - 1], Is.LessThan(0f), "from one side to the other");
+            }
+            Assert.That(took, Is.InRange(looks * 1.1f, looks * 2.8f));
+        }
+
+        [Test] public void OneThatCannotTurnIsDoneAsWell()   // W7
+        {
+            LookAround(new LookAroundTask(), 0f, out float took, out float farthest);
+            Assert.That(farthest, Is.EqualTo(0f));
+            Assert.That(took, Is.InRange(5f, 11f));
+        }
+
         class Circler : MonoBehaviour, IAgent, IPathMover
         {
             public Transform target;

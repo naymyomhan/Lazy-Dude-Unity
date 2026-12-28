@@ -27,7 +27,9 @@
 | `CircleTask` | Target ကို ကြည့်ရင်း အကွာတစ်ခုမှာ ပတ်။ Target မှာ [CrowdRing](UE_28_Attack_Tokens_And_Crowd_Ring.md) ရှိရင် ကိုယ့်နေရာကို ထိန်းပြီး ဘေးကလူနား မရောက်ခင် ပြန်လှည့်။ အကွာ လွတ်သွားရင် အလယ်အကွာကို ပြန်သွား (အစွန်းမှာ ကပ်မနေ)။ ဘက်တစ်ဖက်ကိုပဲ ဆက်သွား၊ အစွန်းက စက်ဝိုင်းကို ဖြတ်ရင် အစွန်းအတိုင်း ဆက်သွား (45° အထိ)၊ ရှေ့မှာ ပိတ်ပြီး တစ်ဖက်မှာ 2 m လွတ်မှ ပြောင်း။ Query နဲ့ မလုပ်တာက target ရွေ့တိုင်း အကောင်းဆုံးနေရာ ပြောင်းပြီး ဘယ်ညာ ခုန်မှာမို့ |
 
 Condition: Has Target, Target Distance, Tags, Attribute, Cooldown, Active Time, Chance, Any Of။
-Task: Wait, Move, Face Target, Circle Target, Play Montage, Activate Ability, Give Tags, Use Smart Object။
+Task: Wait, Look Around, Move, Face Target, Circle Target, Play Montage, Activate Ability, Give Tags, Use Smart Object။
+
+**Look Around (v0.14.0):** ရပ်ပြီး ဘေးတစ်ဖက်စီကို လှည့်ကြည့်တယ်။ `Looks` က ဘယ်နှစ်ခါ၊ `Angle` က ဘယ်လောက်လှည့်၊ `Seconds` က တစ်ခါမှာ ဘယ်လောက်ကြာ။ ဘာမြင်လဲက character ရဲ့ အာရုံ (`Senses`) အလုပ်။ မလှည့်နိုင်ရင် 2 s အကြာမှာ ဆက်သွားတယ်။
 
 **စည်းမျဉ်း:** တစ် tick မှာ (၁) ဖြတ်တဲ့ transition၊ အတွင်းကနေ အပြင် (၂) task (၃) ပြီးသွားတဲ့ transition။ Transition မကိုက်ရင် အပေါ် state ကို မေး၊ အဲ့ဒါမှမရှိရင် အစကပြန်။ ဝင်ပြီးသား အပေါ် state က ဆက် run တယ်။
 
@@ -52,4 +54,5 @@ Task: Wait, Move, Face Target, Circle Target, Play Montage, Activate Ability, Gi
 | W4 | နေရာမရှိရင် ရပ်ကြည့် | အောင် |
 | W5 | Link: အစမှာ ရပ်ပြီး ကိုယ်လုံးကို လွှဲပေး၊ မအားသေးရင် စောင့်မေး၊ ဖြတ်နေတုန်း မလျှောက်၊ ပြီးရင် လမ်းပြန်ရှာ (ဖြတ်နေတုန်း ပန်းတိုင် ပြောင်းလည်း ရ) | အောင် |
 | W6 | Link နဲ့ မြေပြင် ခွဲ: ကျပန်းမြေပုံ ၁၂ ခုက လမ်းတွေမှာ မြေပြင်ကို link လို့ မမှား၊ ခေါင်မိုးကနေ အောက်ထပ်ကို မှန် | အောင် |
+| W7 | Look Around: ဘယ်ညာ တစ်လှည့်စီ၊ အကြိမ်နဲ့ အချိန် မှန်၊ မလှည့်နိုင်လည်း ပြီး | အောင် |
 | Game | Playtest ၁၄ မျိုး | အရင်အတိုင်း |

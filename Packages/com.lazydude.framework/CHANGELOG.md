@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.14.0] - 2026-12-28
+
+- New: `FootClearance`, next to the Animator of a Humanoid. A foot that a clip or a blend puts below the ground is lifted onto it
+  after everything else has changed the pose, and the knee bends. It knows the shape of the shoe, so it is right for a foot that
+  is turned any way, as in a roll. A foot on or above the ground is left alone.
+- New: `PathFollower.Bystanders` lets a character walk around others anywhere, also when they do not fight the same target. When
+  somebody leaves no way past, the walk fails after 1.5 seconds and `PathFollower.HeldUpBy` tells who. Somebody who stands on
+  the goal counts as the goal.
+- New: `Bystander`, the way past others, taken out of `CrowdRing`; and `CircleWalk`, the steps around a target, taken out of
+  `CircleTask`, for moves of your own that wait for their moment.
+- New: the task **Look Around**: stands and looks to one side and the other, as often, as far and as long as you say.
+- Changed: `PoseInertializer` also lets the height of the feet of a Humanoid go from the old pose to the new one. Between a step to
+  the front and one to the back a foot no longer swings through the ground, and a knee does not bend to the back.
+- Changed: `FootPlacement` turns the soles with the ground, by 35 degrees at most.
+- Fixed: `FootPlacement` came too late on slopes. Somebody who ran down 25 degrees had the standing foot 13 cm in the ground.
+
 ## [0.13.2] - 2026-12-28
 
 - Fixed: the import of a clip whose root bone stands turned from the first to the last frame, as in side steps that are made with

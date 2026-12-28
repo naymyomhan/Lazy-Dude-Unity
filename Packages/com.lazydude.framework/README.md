@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.13.2
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.14.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -76,6 +76,9 @@ When several fight one target, put `AttackTokens` and `CrowdRing` on that target
 when an attack begins, `Release` when it is over. After `CrowdRing.Join` its circling tasks keep to their own place, and
 `PathFollower.Detour` with `CrowdRing.WayPast` lets it walk past the others.
 
+Outside of a fight, on patrol or on the way home, `PathFollower.Bystanders` does the same with anybody: add a `Bystander` for
+everyone who may stand in the way. When there is no way past, the walk fails and `HeldUpBy` says who it was.
+
 ## Save games in four steps
 
 1. Add `SavedObject` to everything in a scene that has to be remembered. It knows whether the object is there and active.
@@ -129,6 +132,7 @@ For more, next to the Animator of a Humanoid:
 - `HitReaction`: `AddHit(point, impulse)` lets the body give way to a blow, on top of any animation.
 - `LimbIK`: `Hold(Limb.LeftHand, new LimbTarget(place, rotation))` keeps the palm or the ball of a foot exactly there, for ledges,
   handles and rungs; `Release()` gives it back to the animation. In a montage, add a **Limb IK** window and call `SetTarget`.
+- `FootClearance`: lifts a foot that a pose or a blend puts below the ground, and bends the knee. Set `Ground` to its layers.
 - `LimbStepper`: moves hands and feet from rung to rung of a ladder by the height that was climbed.
 - `Ragdoll`: press **Build** in its Inspector, then call `Fall` and `GetUp`. Switch off what moves the character meanwhile.
 - **Create > LazyDude > Paired Animation**: a backstab or a grab. Set the places of both characters in its Inspector,

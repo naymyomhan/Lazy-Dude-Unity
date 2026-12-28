@@ -5,7 +5,8 @@ namespace LazyDude.Animation
     /// <summary>
     /// Smooths pose changes without cross-fading. The Animator switches to a new state at once; this component remembers how the
     /// character was posed and moving, and lets the difference to the new pose die out. Unlike a cross-fade it keeps
-    /// the speed of every bone, and it can be interrupted at any moment without a jump.
+    /// the speed of every bone, and it can be interrupted at any moment without a jump. The feet of a Humanoid go from their old
+    /// height to the new one and not below, as they would when only the angles of the hips and the knees changed.
     /// </summary>
     [DefaultExecutionOrder(-40)]   // after the other pose corrections, before weapons read the hand position
     [RequireComponent(typeof(Animator))]
@@ -15,6 +16,11 @@ namespace LazyDude.Animation
         [SerializeField] float maxCarriedSpeed = 2000f;
         [Tooltip("First bone of the body. Empty: the hips of a Humanoid.")]
         [SerializeField] Transform hips;
+
+        // Between two steps a leg that only turns takes its foot along an arc, through the ground. So the height of the foot
+        // fades by itself as well, and where the arc is lower, the knee bends.
+        Leg[] legs = System.Array.Empty<Leg>();
+        CarriedPosition[] heights = System.Array.Empty<CarriedPosition>();
 
         Transform[] bones;
         CarriedRotation[] rotations;
@@ -27,9 +33,18 @@ namespace LazyDude.Animation
         void Awake()
         {
             clock = ActorClock.Of(this);
-            if (!hips) hips = GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Hips);
+            var animator = GetComponent<Animator>();
+            if (!hips) hips = animator.GetBoneTransform(HumanBodyBones.Hips);
             bones = hips.GetComponentsInChildren<Transform>();
             rotations = new CarriedRotation[bones.Length];
+            if (!animator.isHuman) return;
+            var rest = new RestPose(animator);
+            legs = new[]
+            {
+                new Leg(animator, rest, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot),
+                new Leg(animator, rest, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot),
+            };
+            heights = new CarriedPosition[legs.Length];
         }
 
         void OnDisable() => hasHistory = active = false;
@@ -58,17 +73,32 @@ namespace LazyDude.Animation
             if (!hasHistory) return;
             for (int i = 0; i < bones.Length; i++) rotations[i].Draw(bones[i]);
             hips.localPosition = hipsPosition.Output;
+            if (active) LiftFeet();
+        }
+
+        Vector3 HeightOf(Leg leg) => new Vector3(0f, transform.InverseTransformPoint(leg.Ankle.position).y, 0f);
+
+        void LiftFeet()
+        {
+            for (int i = 0; i < legs.Length; i++)
+            {
+                // A knee that was stretching when the pose changed goes on past the straight leg, and does not bend there.
+                float missing = Mathf.Max(0f, heights[i].Output.y - HeightOf(legs[i]).y);
+                if (missing > 1e-4f || legs[i].IsOverstretched) legs[i].MoveAnkle(legs[i].Ankle.position + transform.TransformVector(0f, missing, 0f));
+            }
         }
 
         void Begin()
         {
             for (int i = 0; i < bones.Length; i++) rotations[i].Begin(bones[i].localRotation);
             hipsPosition.Begin(hips.localPosition);
+            for (int i = 0; i < legs.Length; i++) heights[i].Begin(HeightOf(legs[i]));
             hasHistory = true;
         }
 
         void Change(float dt)
         {
+            for (int i = 0; i < legs.Length; i++) heights[i].Change(HeightOf(legs[i]), decay, dt);
             for (int i = 0; i < bones.Length; i++)
             {
                 rotations[i].Change(rotations[i].Raw(bones[i].localRotation), decay, dt);
@@ -76,12 +106,14 @@ namespace LazyDude.Animation
             }
             hipsPosition.Change(hips.localPosition, decay, dt);
             hips.localPosition = hipsPosition.Output;
+            LiftFeet();
             decay = 4.74f / requested;   // critically damped: 5% is left after the duration
             active = true;
         }
 
         void Step(float dt)
         {
+            for (int i = 0; i < legs.Length; i++) heights[i].Step(HeightOf(legs[i]), decay, dt);
             float largest = 0f;
             for (int i = 0; i < bones.Length; i++)
             {
@@ -96,9 +128,11 @@ namespace LazyDude.Animation
                 active = false;
                 for (int i = 0; i < bones.Length; i++) rotations[i].Settle();
                 hipsPosition.Settle();
+                for (int i = 0; i < legs.Length; i++) heights[i].Settle();
             }
             for (int i = 0; i < bones.Length; i++) rotations[i].Draw(bones[i]);
             hips.localPosition = hipsPosition.Output;
+            LiftFeet();
         }
     }
 }

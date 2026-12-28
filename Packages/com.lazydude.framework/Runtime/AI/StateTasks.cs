@@ -152,32 +152,15 @@ namespace LazyDude.AI
     }
 
     /// <summary>
-    /// Goes around the target at a distance and keeps looking at it. It chooses a side when the state begins and stays on it
-    /// until a wall or an edge is in the way. Along an edge that leaves its circle it goes on as near to the circle as the
-    /// ground allows. It turns back only when there is room to go on the other side, and stands and
-    /// looks when there is none. Too near or too far, it goes back to the middle between its two distances, so
-    /// it does not cling to the limit it has just crossed. Around a target with a <see cref="CrowdRing"/> it keeps to its place: it
-    /// goes there when the others are too close, and turns back before it comes too close to one of them. It never ends the state: put a
+    /// Goes around the target at a distance and keeps looking at it, with the steps of a <see cref="CircleWalk"/>. It never ends the state: put a
     /// <see cref="WaitTask"/> beside it or leave by a transition. Derive from it when the distances come from elsewhere.
     /// </summary>
     [Serializable] public abstract class CircleTask : StateTask
     {
-        // So much of the way ahead has to be free, and so much on the other side before it turns back: more, or it would tremble in a narrow place. From so far beside the middle it goes straight to it, and with this share of its speed at least.
-        const float LookAhead = 0.75f, TurnRoom = 2f, Correction = 1.5f, LeastCorrection = 0.3f;
-
-        // To keep to the ground it may leave its circle by so many degrees, inwards or outwards, and in such steps it looks for a free way.
-        const float MaxDetour = 45f, DetourStep = 15f;
-
-        // So many degrees beside its place in a crowd it goes back there, until it is this near. To turn back, the other side has to be freer by the margin.
-        const float LeavesPlace = 8f, ReachesPlace = 1f, TurnMargin = 25f;
-
-        int correcting;   // 1 outwards, -1 inwards, 0 not at all
-        bool toPlace;
-        Transform known;
-        CrowdRing ring;
+        CircleWalk walk;
 
         /// <summary>1 when it goes to its own right, -1 to its left.</summary>
-        public int Side { get; private set; }
+        public int Side => walk?.Side ?? 0;
 
         /// <summary>The nearest and the farthest it wants to be, from middle to middle.</summary>
         protected abstract (float min, float max) Distance { get; }
@@ -185,9 +168,8 @@ namespace LazyDude.AI
         /// <inheritdoc/>
         protected internal override TaskResult OnEnter()
         {
-            Side = UnityEngine.Random.value < 0.5f ? 1 : -1;
-            (correcting, toPlace, known) = (0, false, null);
             if (Agent == null) return TaskResult.Failed;
+            walk = new CircleWalk(Owner, Agent);
             if (Agent.Target) Agent.LookAt = Agent.Target.position;
             return TaskResult.Running;
         }
@@ -195,55 +177,11 @@ namespace LazyDude.AI
         /// <inheritdoc/>
         protected internal override TaskResult OnTick(float dt)
         {
-            var target = Agent.Target;
-            if (!target) return TaskResult.Failed;
-            if (target != known) (known, ring) = (target, target.GetComponentInParent<CrowdRing>());
-            Agent.LookAt = target.position;
-            Vector3 position = Owner.transform.position, away = LazyMath.Flat(position - target.position);
+            if (!Agent.Target) return TaskResult.Failed;
             var (min, max) = Distance;
-            float distance = away.magnitude;
-            Vector3 outwards = distance > 0.01f ? away / distance : -Owner.transform.forward;
-            float toMiddle = (min + max) * 0.5f - distance;
-            if (distance < min) correcting = 1;
-            else if (distance > max) correcting = -1;
-            else if (toMiddle * correcting <= 0f) correcting = 0;
-            float correction = correcting * Mathf.Clamp(Mathf.Abs(toMiddle) / Correction, LeastCorrection, 1f);
-            if (FindWay(position, outwards, correction, out var way)) Agent.Mover.Steer(way);
+            walk.Step(min, max);
             return TaskResult.Running;
         }
-
-        // The free way on its side that is nearest to the one it wants, and then the same on the other side.
-        bool FindWay(Vector3 position, Vector3 outwards, float correction, out Vector3 way)
-        {
-            float offset = ring ? ring.Offset(Owner) : 0f;
-            toPlace = Mathf.Abs(offset) > (toPlace ? ReachesPlace : LeavesPlace);
-            if (toPlace) Side = offset > 0f ? -1 : 1;   // its own right is against the clock
-            float wanted = Mathf.Atan2(correction, 1f - Mathf.Abs(correction)) * Mathf.Rad2Deg;   // degrees outwards from the circle
-            for (int i = 0; i < 2; i++, Side = -Side)
-            {
-                if (toPlace ? i > 0 : ring && ring.Room(Owner, -Side) < ring.Spacing + (i == 0 ? 0f : TurnMargin)) continue;
-                float room = i == 0 ? LookAhead : TurnRoom;
-                Vector3 around = Vector3.Cross(outwards, Vector3.up) * Side;
-                if (IsFree(wanted, out way)) return true;
-                for (float detour = DetourStep; detour <= MaxDetour + Mathf.Abs(wanted); detour += DetourStep)
-                {
-                    if (wanted - detour >= -MaxDetour && IsFree(wanted - detour, out way)) return true;
-                    if (wanted + detour <= MaxDetour && IsFree(wanted + detour, out way)) return true;
-                }
-
-                bool IsFree(float degrees, out Vector3 direction)
-                {
-                    direction = around * Mathf.Cos(degrees * Mathf.Deg2Rad) + outwards * Mathf.Sin(degrees * Mathf.Deg2Rad);
-                    return IsOpen(position, direction, room);
-                }
-            }
-            // No side is left to go to, but it can still keep its distance.
-            way = outwards * Mathf.Sign(correction);
-            return ring && correction != 0f && IsOpen(position, way, LookAhead);
-        }
-
-        bool IsOpen(Vector3 position, Vector3 direction, float room)
-            => PathFollower.IsFree(position, direction, room) && !(ring && ring.IsBlocked(Owner, direction, LookAhead));
 
         /// <inheritdoc/>
         protected internal override void OnExit() { if (Agent != null) Agent.LookAt = null; }
@@ -265,6 +203,72 @@ namespace LazyDude.AI
         public override string Describe() => $"circle target at {minDistance:0.#} to {maxDistance:0.#} m";
         /// <inheritdoc/>
         public override void Validate(List<string> problems) { if (minDistance > maxDistance) problems.Add("Circle Target: Min Distance must not be larger than Max Distance."); }
+    }
+
+    /// <summary>
+    /// Stands and looks around: turns to one side, looks there for a while, then to the other side, and so on. What it sees
+    /// there is up to its senses. Done after the last look.
+    /// </summary>
+    [Serializable] public class LookAroundTask : StateTask
+    {
+        // It has turned when so few degrees are left. When it cannot turn, for example in a corner, it goes on after so many seconds.
+        const float TurnedWithin = 15f, TurnTime = 2f, Ahead = 5f;
+
+        /// <summary>How often it looks somewhere.</summary>
+        [Tooltip("How many times it looks somewhere, at random between the two whole numbers.")]
+        public FloatRange looks = new FloatRange(2f, 3f);
+        /// <summary>How far it turns.</summary>
+        [Tooltip("Degrees away from where it looked at first, at random between the two: once to one side, then to the other.")]
+        public FloatRange angle = new FloatRange(80f, 120f);
+        /// <summary>How long it looks there.</summary>
+        [Tooltip("Seconds it looks there before it turns again, at random between the two.")]
+        public FloatRange seconds = new FloatRange(0.8f, 1.5f);
+
+        float start, yaw, left, turning;
+        int side, more;
+
+        /// <inheritdoc/>
+        protected internal override TaskResult OnEnter()
+        {
+            if (Agent == null) return TaskResult.Failed;
+            start = Owner.transform.eulerAngles.y;
+            side = UnityEngine.Random.value < 0.5f ? 1 : -1;
+            more = Mathf.Max(1, Mathf.RoundToInt(looks.Random()));
+            Turn();
+            return TaskResult.Running;
+        }
+
+        void Turn()
+        {
+            (yaw, left, turning) = (start + side * angle.Random(), seconds.Random(), TurnTime);
+            (side, more) = (-side, more - 1);
+        }
+
+        /// <inheritdoc/>
+        protected internal override TaskResult OnTick(float dt)
+        {
+            var body = Owner.transform;
+            Agent.LookAt = body.position + LazyMath.YawToDirection(yaw) * Ahead;
+            if (turning > 0f && Mathf.Abs(Mathf.DeltaAngle(body.eulerAngles.y, yaw)) > TurnedWithin) { turning -= dt; return TaskResult.Running; }
+            turning = 0f;
+            if ((left -= dt) > 0f) return TaskResult.Running;
+            if (more <= 0) return TaskResult.Succeeded;
+            Turn();
+            return TaskResult.Running;
+        }
+
+        /// <inheritdoc/>
+        protected internal override void OnExit() { if (Agent != null) Agent.LookAt = null; }
+        /// <inheritdoc/>
+        public override string Describe() => $"look around {looks} times, {angle} deg to the sides";
+
+        /// <inheritdoc/>
+        public override void Validate(List<string> problems)
+        {
+            if (!looks.IsSound || looks.min < 1f) problems.Add("Look Around: Looks has to be at least 1, and the first number not larger than the second.");
+            if (!angle.IsSound || angle.min < 0f || angle.max > 180f) problems.Add("Look Around: Angle has to be between 0 and 180, and the first number not larger than the second.");
+            if (!seconds.IsSound || seconds.min < 0f) problems.Add("Look Around: the first number of Seconds must not be larger than the second, and not below 0.");
+        }
     }
 
     /// <summary>Plays a montage and is done when it ends.</summary>

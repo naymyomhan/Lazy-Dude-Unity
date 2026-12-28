@@ -168,6 +168,32 @@ namespace LazyDude.Tests
             Assert.AreEqual(clip, head.localEulerAngles.y, 0.005f, "no steps on the way");
             Assert.Greater(Quaternion.Dot(still, finger.localRotation), 0.999999f, "a bone without a curve stays where it is");
         }
+
+        [Test] public void Between_two_steps_a_foot_does_not_go_through_the_ground([Values(30f, 60f, 144f)] float fps, [Values(0f, 300f)] float speed)
+        {
+            var smoother = human.gameObject.AddComponent<PoseInertializer>().Wake();
+            Transform thigh = Bone(HumanBodyBones.LeftUpperLeg), calf = Bone(HumanBodyBones.LeftLowerLeg), foot = Bone(HumanBodyBones.LeftFoot);
+            // Halfway between a step to the front and one to the back the same leg is too long. At first it stands, or it swings up.
+            void Pose(float angle) { Straighten(); thigh.localRotation = Quaternion.Euler(angle - 12f, 0f, 0f); calf.localRotation = Quaternion.Euler(24f, 0f, 0f); smoother.Call("Smooth", 1f / fps); }
+            float Knee() => Vector3.Angle(calf.position - thigh.position, foot.position - calf.position);
+            for (int i = 5; i >= 0; i--) Pose(-30f + speed * i / fps);
+            float ground = foot.position.y, lowest = 0f, knee = Knee(), bend = 0f, push = 0f, most = 0f, forward = 1f;
+            smoother.Request(0.3f);
+            for (int i = 0; i < fps; i++)
+            {
+                Pose(30f);
+                float now = Knee();
+                lowest = Mathf.Min(lowest, foot.position.y - ground);
+                forward = Mathf.Min(forward, Vector3.Dot(calf.position - Vector3.Lerp(thigh.position, foot.position, 0.5f), thigh.forward));
+                push = Mathf.Max(push, Mathf.Abs(now - knee - bend) * fps);
+                (bend, knee, most) = (now - knee, now, Mathf.Max(most, now));
+            }
+            Debug.Log($"{fps} fps, {speed} deg/s: lowest {lowest * 100f:0.0} cm, knee {most:0} deg, at most {push:0} deg/s from one frame to the next");
+            Assert.Greater(lowest, -0.005f);
+            Assert.Greater(most, 45f, "the knee makes room");
+            Assert.Greater(forward, 0f, "and never bends to the back");
+            Assert.AreEqual(0f, Quaternion.Angle(thigh.localRotation, Quaternion.Euler(18f, 0f, 0f)), 0.1f, "in the end it is the new pose");
+        }
         #endregion
 
         #region Ragdoll
