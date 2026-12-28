@@ -108,7 +108,7 @@ namespace LazyDude.AI.EditorTools
             {
                 bool isEvent = situation.when == SituationTrigger.Event, answers = situation.when != SituationTrigger.NextMove;
                 foreach (var field in new[] { tag, more, busy, delay, tries }) EditorUi.Show(field, isEvent);
-                EditorUi.Show(after, situation.when == SituationTrigger.AfterAttack);
+                EditorUi.Show(after, situation.when == SituationTrigger.AfterMove);
                 foreach (var field in new[] { chance, cooldown }) EditorUi.Show(field, answers);
             }
             ShowAnswers();
@@ -124,17 +124,17 @@ namespace LazyDude.AI.EditorTools
             return this;
         }
 
-        // The attacks it comes after, by name; none is every one.
+        // The moves it comes after, by name; none is every attack.
         VisualElement AfterMoves(Situation situation)
         {
-            var box = new VisualElement { tooltip = "Only after these attacks of its own. None: after every one." };
+            var box = new VisualElement { tooltip = "Only after these moves of its own. None: after every attack. A move that is no attack has to be done to its end: nothing follows one that was cut short." };
             box.Add(EditorUi.Hint(situation.afterMoves.Count == 0 ? "After every attack of its own" : "Only after"));
             foreach (string move in situation.afterMoves)
-                box.Add(EditorUi.Box("moveset__line", EditorUi.Box("moveset__dot " + (set.FindMove(move) == null ? "move--lost" : MovesetText.ColourOf(MoveKind.Attack))), EditorUi.Text(move, "moveset__choice"),
-                    EditorUi.IconButton("Toolbar Minus", "Remove it from here", () => Change("Remove Attack", () => situation.afterMoves.Remove(move)))));
+                box.Add(EditorUi.Box("moveset__line", EditorUi.Box("moveset__dot " + (set.FindMove(move) is { } known ? MovesetText.ColourOf(known.Kind) : "move--lost")), EditorUi.Text(move, "moveset__choice"),
+                    EditorUi.IconButton("Toolbar Minus", "Remove it from here", () => Change("Remove Move", () => situation.afterMoves.Remove(move)))));
             Button add = null;
-            add = EditorUi.Button("+ Attack", null, () => EditorUi.DropDown(add, set.AllMoves.Where(m => m.Kind == MoveKind.Attack && !situation.afterMoves.Contains(m.name))
-                .Select(m => (m.name, false, (Action)(() => Change("Add Attack", () => situation.afterMoves.Add(m.name))))).DefaultIfEmpty(("All attacks are here already", false, null)).ToArray()));
+            add = EditorUi.Button("+ Move", null, () => EditorUi.DropDown(add, set.AllMoves.Where(m => !situation.afterMoves.Contains(m.name)).OrderBy(m => m.Kind != MoveKind.Attack)
+                .Select(m => (m.name, false, (Action)(() => Change("Add Move", () => situation.afterMoves.Add(m.name))))).DefaultIfEmpty(("All moves are here already", false, null)).ToArray()));
             add.AddToClassList("cards__add");
             box.Add(add);
             return box;

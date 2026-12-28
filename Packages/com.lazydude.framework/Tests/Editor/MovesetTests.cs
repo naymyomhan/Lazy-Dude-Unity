@@ -342,7 +342,7 @@ namespace LazyDude.Tests
         {
             Add(set, "Strike", MoveKind.Attack); Add(set, "Back", MoveKind.Retreat); Add(set, "Walk");
             var after = When(set, "Makes room", Band(4f, ("Back", 1f)));
-            after.when = SituationTrigger.AfterAttack;
+            after.when = SituationTrigger.AfterMove;
             When(set, "Usual", Band(1f, ("Strike", 1f)));
             Results["Strike"] = Results["Back"] = TaskResult.Succeeded;
             Begin();
@@ -372,7 +372,7 @@ namespace LazyDude.Tests
         [Test] public void OneAfterTheOtherAfterAnAttack()   // M21
         {
             Add(set, "Strike", MoveKind.Attack); Add(set, "Hop", MoveKind.Retreat); Add(set, "Back", MoveKind.Retreat); Add(set, "Walk");
-            Situation After(string name, string move) { var after = When(set, name, Band(4f, (move, 1f))); after.when = SituationTrigger.AfterAttack; return after; }
+            Situation After(string name, string move) { var after = When(set, name, Band(4f, (move, 1f))); after.when = SituationTrigger.AfterMove; return after; }
             var hops = After("Hops away", "Hop");
             After("Makes room", "Back");
             When(set, "Usual", Band(1f, ("Strike", 1f)));
@@ -954,7 +954,7 @@ namespace LazyDude.Tests
             foreach (string attack in new[] { "Quick", "Heavy" }) Add(set, attack, MoveKind.Attack);
             Add(set, "Back", MoveKind.Retreat); Add(set, "Walk");
             var after = When(set, "Makes room", Band(4f, ("Back", 1f)));
-            (after.when, after.afterMoves) = (SituationTrigger.AfterAttack, new List<string> { "Heavy" });
+            (after.when, after.afterMoves) = (SituationTrigger.AfterMove, new List<string> { "Heavy" });
             When(set, "Usual", Band(1f, ("Quick", 1f), ("Heavy", 1f)));
             Results["Quick"] = Results["Heavy"] = Results["Back"] = TaskResult.Succeeded;
             Begin();
@@ -969,6 +969,160 @@ namespace LazyDude.Tests
             after.afterMoves.Add("Lost");
             set.Validate(problems);
             Assert.That(problems, Has.Some.Contains("it comes after 'Lost'"));
+        }
+
+        static Situation After(Situation situation, float chance, params string[] moves)
+        {
+            (situation.when, situation.chance, situation.afterMoves) = (SituationTrigger.AfterMove, chance, moves.ToList());
+            return situation;
+        }
+
+        [Test] public void AfterAMoveThatIsNoAttack([Values(1f, 5f)] float gap)   // M41
+        {
+            Add(set, "Hop", MoveKind.Retreat); Add(set, "Strike", MoveKind.Attack); Add(set, "Circle");
+            After(When(set, "Comes back", Band(2.5f, ("Strike", 1f)), Band(8f, ("Strike", 60f), ("Circle", 40f))), 70f, "Hop");
+            When(set, "Usual", Band(1f, ("Hop", 1f)));
+            Results["Hop"] = Results["Strike"] = Results["Circle"] = TaskResult.Succeeded;
+            fighter.gap = gap;
+            Begin();
+            Play(60f);
+            var begun = Log.Where(l => l[0] == '+').ToList();
+            float hops = begun.Count(l => l == "+Hop");
+            Assert.That(hops, Is.GreaterThan(1500f));
+            Assert.That(begun.Count(l => l == "+Strike") / hops, Is.EqualTo(gap < 2.5f ? 0.7f : 0.42f).Within(0.04f));
+            Assert.That(begun.Count(l => l == "+Circle") / hops, Is.EqualTo(gap < 2.5f ? 0f : 0.28f).Within(0.04f));
+            for (int i = 1; i < begun.Count; i++) Assert.That(begun[i] == "+Hop" || begun[i - 1] == "+Hop", $"{begun[i - 1]} {begun[i]}: only after that one");
+        }
+
+        [Test] public void NothingFollowsAMoveThatWasCutShort([Values("struck", "close", "event", "failed")] string by)   // M42
+        {
+            Add(set, "Hop", MoveKind.Retreat); Add(set, "Strike", MoveKind.Attack); Add(set, "Shout", MoveKind.Other);
+            After(When(set, "Comes back", Band(4f, ("Strike", 1f))), 100f, "Hop");
+            var drinks = When(set, "Drinks", Band(4f, ("Shout", 1f)));
+            (drinks.when, drinks.eventTag) = (SituationTrigger.Event, Drinks);
+            When(set, "Usual", Band(4f, ("Hop", 1f)));
+            (set.ownSpace, set.personalSpace) = (true, 1.5f);
+            set.Changed();
+            Results["Shout"] = TaskResult.Succeeded;
+            Begin();
+            Play(0.1f);
+            if (by == "struck") { fighter.IsBusy = true; Play(0.1f); fighter.IsBusy = false; }
+            else if (by == "close") fighter.gap = 1f;
+            else if (by == "event") run.SendEvent(Drinks);
+            else Results["Hop"] = TaskResult.Failed;
+            Play(0.1f);
+            Assert.That(Log.Count(l => l == "+Hop"), Is.GreaterThan(1), "it was cut short and began anew");
+            Assert.That(Log, Has.No.Member("+Strike"));
+            Results["Hop"] = TaskResult.Succeeded;
+            Play(0.1f);
+            Assert.That(Log, Has.Member("+Strike"), "but it does follow when the hop is done");
+        }
+
+        // What happens while nothing can cut it short takes nothing away from it.
+        [Test] public void AMoveThatIsDoneIsFollowedWhereverTheTargetIs([Values(1f, 3f, 20f)] float gap, [Values(true, false)] bool holds)   // M47
+        {
+            Add(set, "Hop", MoveKind.Retreat); Add(set, "Strike", MoveKind.Attack); Add(set, "Walk");
+            After(When(set, "Comes back", Band(4f, ("Strike", 1f))), 100f, "Hop");
+            var hops = When(set, "Hops", Band(4f, ("Hop", 1f)));
+            hops.conditions.Add(new Flag { flag = "holds" });
+            hops.breaksOff = true;
+            When(set, "Usual", Band(4f, ("Walk", 1f)));
+            (set.ownSpace, set.personalSpace) = (true, 1.5f);
+            set.Changed();
+            Flags.Add("holds");
+            Committed.Add("Hop");
+            Begin();
+            Play(0.1f);
+            fighter.gap = gap;
+            if (!holds) Flags.Clear();
+            Play(0.1f);
+            Assert.That(Now, Is.EqualTo("Hop"), "nothing cuts it short");
+            Committed.Clear();
+            Results["Hop"] = TaskResult.Succeeded;
+            run.Tick(Frame);
+            Assert.That(run.Moves.LastEnd, Is.EqualTo(MoveEnd.Done));
+            Assert.That(Now, Is.EqualTo("Strike"));
+            Assert.That(run.Moves.Reacts, Is.EqualTo(gap < 1.5f && holds), "a target that came close is still answered to");
+        }
+
+        [Test] public void AlsoAfterAMoveThatAnswered()   // M43
+        {
+            Add(set, "Hop", MoveKind.Retreat); Add(set, "Strike", MoveKind.Attack); Add(set, "Walk");
+            After(When(set, "Comes back", Band(4f, ("Strike", 1f))), 100f, "Hop");
+            var swings = When(set, "It strikes", Band(4f, ("Hop", 1f)));
+            (swings.when, swings.eventTag) = (SituationTrigger.Event, Swings);
+            When(set, "Usual", Band(4f, ("Walk", 1f)));
+            Results["Hop"] = Results["Strike"] = TaskResult.Succeeded;
+            Begin();
+            Play(0.1f);
+            run.SendEvent(Swings);
+            Play(0.1f);
+            Assert.That(string.Join(" ", Log.Where(l => l[0] == '+')), Is.EqualTo("+Walk +Hop +Strike +Walk"));
+        }
+
+        [Test] public void WhatFollowsTheLastMoveComesFirst()   // M44
+        {
+            Add(set, "Strike", MoveKind.Attack); Add(set, "Hop", MoveKind.Retreat); Add(set, "Back", MoveKind.Retreat); Add(set, "Dash", MoveKind.Approach);
+            After(When(set, "Hops away", Band(4f, ("Hop", 1f))), 100f);
+            After(When(set, "Comes back", Band(4f, ("Dash", 1f))), 100f, "Hop");
+            After(When(set, "Makes room", Band(4f, ("Back", 1f))), 100f);
+            When(set, "Usual", Band(4f, ("Strike", 1f)));
+            foreach (var move in set.moves) Results[move.name] = TaskResult.Succeeded;
+            Begin();
+            Play(1f);
+            Assert.That(string.Join(" ", Log.Where(l => l[0] == '+')), Does.StartWith("+Strike +Hop +Dash +Back +Strike +Hop +Dash"), "then the rest of what follows the attack");
+            Objections["Dash"] = "no room";
+            Play(Frame * 8f);
+            Log.Clear();
+            Play(1f);
+            Assert.That(string.Join(" ", Log.Where(l => l[0] == '+')), Does.Contain("+Strike +Hop +Back +Strike +Hop +Back"));
+        }
+
+        [Test] public void AnAttackThatFollowsCanBeImpossible()   // M45
+        {
+            Add(set, "Hop", MoveKind.Retreat); Add(set, "Strike", MoveKind.Attack); Add(set, "Circle"); Add(set, "Walk");
+            After(When(set, "Comes back", Band(2.5f, ("Strike", 1f)), Band(8f, ("Strike", 60f), ("Circle", 40f))), 100f, "Hop");
+            When(set, "Usual", Band(4f, ("Hop", 1f), ("Walk", 0.0001f)));
+            Results["Hop"] = Results["Circle"] = TaskResult.Succeeded;
+            Objections["Strike"] = "not its turn";
+            Begin();
+            Play(1f);
+            Assert.That(string.Join(" ", Log.Where(l => l[0] == '+')), Does.StartWith("+Hop +Circle +Hop +Circle"));
+            fighter.gap = 1f;
+            Play(Frame * 2f);
+            Log.Clear();
+            Play(1f);
+            Assert.That(Log.Where(l => l[0] == '+').Distinct(), Is.EqualTo(new[] { "+Hop" }), "the usual situations decide");
+        }
+
+        [Test] public void MovesThatOnlyFollowEachOther()   // M46
+        {
+            Add(set, "Walk"); Add(set, "Hop", MoveKind.Retreat); var circle = Add(set, "Circle"); Add(set, "Strike", MoveKind.Attack);
+            var one = After(When(set, "One", Band(4f, ("Circle", 1f))), 100f, "Hop");
+            var two = After(When(set, "Two", Band(4f, ("Hop", 1f), ("Strike", 0f))), 100f, "Circle");
+            When(set, "Usual", Band(4f, ("Walk", 1f)));
+            string Rings()
+            {
+                var problems = new List<string>();
+                set.Changed();
+                set.Validate(problems);
+                return problems.SingleOrDefault(p => p.Contains("never do anything else")) ?? "";
+            }
+            Assert.That(Rings(), Does.Contain("always 'Hop', then 'Circle', then 'Hop'"));
+            two.chance = 90f;
+            Assert.That(Rings(), Is.Empty);
+            (two.chance, two.bands[0].choices[1].weight) = (100f, 1f);
+            Assert.That(Rings(), Is.Empty, "it attacks some time");
+            (two.bands[0].choices[1].weight, circle.cooldown) = (0f, 5f);
+            Assert.That(Rings(), Is.Empty, "one that cools down is not there every time");
+            circle.cooldown = 0f;
+            two.conditions.Add(new Flag { flag = "angry" });
+            Assert.That(Rings(), Is.Empty);
+            two.conditions.Clear();
+            one.bands[0].choices[0].move = "Hop";
+            Assert.That(Rings(), Does.Contain("always 'Hop', then 'Hop'"));
+            set.off.Add("One");
+            Assert.That(Rings(), Is.Empty);
         }
 
         [Test] public void AnswersSoonerEachTime()   // M33

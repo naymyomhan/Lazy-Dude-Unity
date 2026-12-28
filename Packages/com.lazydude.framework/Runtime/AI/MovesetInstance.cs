@@ -145,9 +145,8 @@ namespace LazyDude.AI
         Move current;
         MoveDecision decision;
         float endOfBand, begunAt, lookAgainAt, wideness, changesSpaceAt;
-        bool spaceArmed, interrupted, accompanied;
-        string lastAttack;
-        int nextAfter = -1;   // of the situations that follow an attack; -1: none is left
+        bool spaceArmed, interrupted, accompanied, wasCommitted;
+        Sequel afterAttack, afterMove;   // what follows a move that is no attack comes first, then the rest of what follows the attack before it
         Situation pending;
         float pendingAt, pendingUntil;
 
@@ -185,7 +184,7 @@ namespace LazyDude.AI
             Asset = asset;
             changesSpaceAt = 0f;
             (current, decision, pending) = (null, null, null);
-            (nextAfter, Reacts, interrupted) = (-1, false, false);
+            (afterAttack, afterMove, Reacts, interrupted) = (default, default, false, false);
             lookAgainAt = 0f;
         }
 
@@ -211,20 +210,23 @@ namespace LazyDude.AI
             if (!fighter.Target) return TaskResult.Failed;
             barred.Clear();
             ChangeSpace();
-            bool cameClose = false;
-            if (current != null && WhyOver() is var why && why != MoveEnd.None)
-            {
-                End(why);
-                cameClose = why == MoveEnd.TargetCameClose;
-            }
-            if (pending != null) TryToReact();
+            var why = current == null ? MoveEnd.None : WhyOver();
+            bool cameClose = why == MoveEnd.TargetCameClose;
+            // Something that could not be cut short until now is perhaps done, whatever happened meanwhile: it is asked first.
+            if (why != MoveEnd.None && !wasCommitted) End(why);
+            if (pending != null && TryToReact()) (why, cameClose) = (MoveEnd.None, false);
             if (current != null)
             {
                 if (fighter.IsBusy && !current.IsCommitted) { interrupted = true; return TaskResult.Running; }
                 var result = current.does.OnTick(dt);
                 current.does.Result = result;
-                if (result == TaskResult.Running) { Accompany(dt); return TaskResult.Running; }
-                End(result == TaskResult.Succeeded ? MoveEnd.Done : MoveEnd.Failed);
+                if (result == TaskResult.Running && why == MoveEnd.None)
+                {
+                    wasCommitted = current.IsCommitted;
+                    Accompany(dt);
+                    return TaskResult.Running;
+                }
+                End(result == TaskResult.Running ? why : result == TaskResult.Succeeded ? MoveEnd.Done : MoveEnd.Failed, cameClose);
                 if (oneAttack) return result;
             }
             if (fighter.IsBusy || tree.Time < lookAgainAt) return TaskResult.Running;
@@ -268,7 +270,7 @@ namespace LazyDude.AI
         bool Begin()
         {
             float gap = fighter.TargetGap;
-            (begunAt, interrupted, spaceArmed) = (tree.Time, false, gap >= Space);
+            (begunAt, interrupted, wasCommitted, spaceArmed) = (tree.Time, false, false, gap >= Space);
             if (current.Kind != MoveKind.Attack) Use();
             fighter.LookAt = null;
             current.does.Result = TaskResult.Running;
@@ -290,13 +292,18 @@ namespace LazyDude.AI
             foreach (var task in current.beside) if (task is { Result: TaskResult.Running }) task.Result = task.OnTick(dt);
         }
 
-        void End(MoveEnd why)
+        void End(MoveEnd why, bool cameClose = false)
         {
             if (current == null) return;
             var over = current;
-            // An attack that never swung is none, and nothing follows it. What follows is off as soon as something comes in between.
-            if (over.Kind == MoveKind.Attack) (nextAfter, lastAttack) = (over.IsCommitted || why == MoveEnd.Done ? 0 : -1, over.name);
-            else if (why is not (MoveEnd.Done or MoveEnd.Failed or MoveEnd.TargetWentAway)) nextAfter = -1;
+            // Nothing follows an attack that never swung, or another move that was not done to its end. What still was to follow
+            // is off as soon as something comes in between.
+            if (over.Kind == MoveKind.Attack) (afterAttack, afterMove) = (over.IsCommitted || why == MoveEnd.Done ? new Sequel(over) : default, default);
+            else
+            {
+                if (cameClose || why is not (MoveEnd.Done or MoveEnd.Failed or MoveEnd.TargetWentAway)) (afterAttack, afterMove) = (default, default);
+                if (why == MoveEnd.Done && IsNamed(over)) afterMove = new Sequel(over);
+            }
             if (accompanied) foreach (var task in over.beside) task?.OnExit();
             accompanied = false;
             over.does.OnExit();
@@ -334,20 +341,47 @@ namespace LazyDude.AI
         {
             TakeOver();
             float gap = fighter.TargetGap;
-            for (; nextAfter >= 0 && nextAfter < copy.AllSituations.Count;)
-            {
-                var situation = copy.AllSituations[nextAfter++];
-                if (situation.when != SituationTrigger.AfterAttack || !ComesAfter(situation) || !memory.IsReady(situation, tree.Time) || !Holds(situation, gap) || !Luck(situation.chance) || !Draw(situation, gap)) continue;
-                memory.Use(situation, tree.Time);
-                return true;
-            }
-            nextAfter = -1;
+            if (Follow(ref afterMove, gap) || Follow(ref afterAttack, gap)) return true;
             foreach (var situation in copy.AllSituations)
                 if (situation.when == SituationTrigger.NextMove && Holds(situation, gap) && Draw(situation, gap)) return true;
             return false;
         }
 
-        bool ComesAfter(Situation situation) => situation.afterMoves.Count == 0 || situation.afterMoves.Contains(lastAttack);
+        // The situations that follow a move, one after the other.
+        struct Sequel
+        {
+            readonly Move over;   // null: nothing follows any more
+            int next;
+
+            public Sequel(Move over) => (this.over, next) = (over, 0);
+
+            public Situation Next(IReadOnlyList<Situation> all)
+            {
+                while (over != null && next < all.Count) if (all[next++] is var situation && Follows(situation, over)) return situation;
+                this = default;
+                return null;
+            }
+        }
+
+        static bool Follows(Situation situation, Move over)
+            => situation.when == SituationTrigger.AfterMove && (situation.afterMoves.Count == 0 ? over.Kind == MoveKind.Attack : situation.afterMoves.Contains(over.name));
+
+        bool IsNamed(Move over)
+        {
+            foreach (var situation in copy.AllSituations) if (Follows(situation, over)) return true;
+            return false;
+        }
+
+        bool Follow(ref Sequel sequel, float gap)
+        {
+            while (sequel.Next(copy.AllSituations) is { } situation)
+            {
+                if (!memory.IsReady(situation, tree.Time) || !Holds(situation, gap) || !Luck(situation.chance) || !Draw(situation, gap)) continue;
+                memory.Use(situation, tree.Time);
+                return true;
+            }
+            return false;
+        }
 
         // From a place where it cannot walk to the target, the distances of the table say nothing: every attack counts with its
         // largest weight, and one that cools down is waited for.
@@ -454,9 +488,10 @@ namespace LazyDude.AI
             }
         }
 
-        void TryToReact()
+        // True: it does, with the move that has begun now.
+        bool TryToReact()
         {
-            if (tree.Time < pendingAt) return;
+            if (tree.Time < pendingAt) return false;
             bool free = !fighter.IsBusy && !(current is { IsCommitted: true });
             var (running, choice, end) = (current, decision, endOfBand);
             Reacts = true;
@@ -467,10 +502,11 @@ namespace LazyDude.AI
                 End(MoveEnd.Event);
                 (current, decision, endOfBand, Reacts, pending) = (next, why, nextEnd, true, null);
                 Begin();
-                return;
+                return true;
             }
             Reacts = false;
             if (tree.Time >= pendingUntil) pending = null;
+            return false;
         }
         #endregion
     }

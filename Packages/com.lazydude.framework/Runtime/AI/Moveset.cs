@@ -54,8 +54,8 @@ namespace LazyDude.AI
     {
         /// <summary>Whenever the next move is chosen.</summary>
         NextMove,
-        /// <summary>After an attack of its own: each of these once, one after the other, before the usual ones.</summary>
-        AfterAttack,
+        /// <summary>After a move of its own, by itself after every attack: each of these once, one after the other, before the usual ones.</summary>
+        AfterMove,
         /// <summary>As soon as an event is sent to the State Tree. It cuts the move short that runs now, unless that one is past the point.</summary>
         Event,
     }
@@ -86,8 +86,8 @@ namespace LazyDude.AI
         public SituationTrigger when;
         /// <summary>The event that it answers; one with a tag below it counts too.</summary>
         public GameplayTag eventTag;
-        /// <summary>Per cent of the times that it answers to an event or an attack of its own.</summary>
-        [Tooltip("Per cent of the times. When it does not, an event passes: no other situation is asked instead. After an attack the next one is asked.")]
+        /// <summary>Per cent of the times that it answers to an event or follows a move of its own.</summary>
+        [Tooltip("Per cent of the times. When it does not, an event passes: no other situation is asked instead. After a move the next one is asked.")]
         [Range(0f, 100f)] public float chance = 100f;
         /// <summary>So much is added to the chance every time it lets an event pass; when it has answered, it begins anew.</summary>
         [Tooltip("Per cent that are added every time it lets the event pass, for example for a guard that is struck again and again: 50 and 25 more answer to the third blow at the latest. When it has answered, it begins anew.")]
@@ -95,8 +95,8 @@ namespace LazyDude.AI
         /// <summary>It hears the event also while it is busy, with an attack of its own or because it reels, and answers as soon as it is free, if that is within <see cref="triesFor"/>.</summary>
         [Tooltip("It hears the event also while it is busy, with an attack of its own or because it reels, and answers as soon as it is free, if that is within Tries For. What it does at that moment goes on as it is. Off: an event that finds it busy passes.")]
         public bool evenWhileBusy;
-        /// <summary>Only after these attacks of its own; empty: after every one.</summary>
-        [Tooltip("Only after these attacks of its own. None: after every one.")]
+        /// <summary>Only after these moves of its own; empty: after every attack. A move that is no attack has to be done to its end: nothing follows one that was cut short.</summary>
+        [Tooltip("Only after these moves of its own. None: after every attack. A move that is no attack has to be done to its end: nothing follows one that was cut short.")]
         public List<string> afterMoves = new List<string>();
         /// <summary>Seconds from the event until it acts.</summary>
         [Tooltip("Seconds from the event until it acts.")]
@@ -104,7 +104,7 @@ namespace LazyDude.AI
         /// <summary>Goes on trying for so many seconds when nothing can be chosen yet.</summary>
         [Tooltip("When none of its moves can be done yet, for example because it is not its turn, it tries for so many seconds.")]
         [Min(0f)] public float triesFor;
-        /// <summary>Seconds until it answers again to an event or an attack of its own.</summary>
+        /// <summary>Seconds until it answers again to an event or follows a move of its own.</summary>
         [Tooltip("Seconds until it does so again.")]
         [Min(0f)] public float cooldown;
         /// <summary>Where the target is.</summary>
@@ -288,6 +288,7 @@ namespace LazyDude.AI
             foreach (var situation in AllSituations) Check(situation, problems);
             if (AllMoves.Count == 0) problems.Add("It has no moves. Add one.");
             else CheckCover(problems);
+            CheckRings(problems);
         }
 
         static void Tell(string at, Action<List<string>> validate, List<string> problems)
@@ -300,7 +301,7 @@ namespace LazyDude.AI
         void Check(Situation situation, List<string> problems)
         {
             string at = $"Situation '{situation.name}': ";
-            if (situation.when == SituationTrigger.AfterAttack)
+            if (situation.when == SituationTrigger.AfterMove)
                 foreach (string move in situation.afterMoves) if (FindMove(move) == null) problems.Add(at + $"it comes after '{move}', which is not one of its moves.");
             if (situation.bands.Count == 0) problems.Add(at + "it has no moves for any distance.");
             for (int i = 0; i < situation.bands.Count; i++)
@@ -347,6 +348,48 @@ namespace LazyDude.AI
             if (situation.when != SituationTrigger.NextMove || situation.sides != TargetSides.Anywhere || situation.conditions.Count > 0) return gap;
             int band = situation.BandAt(gap);
             return band >= 0 && situation.bands[band].choices.Exists(c => c.weight > 0f && FindMove(c.move) is { } move && move.Kind != MoveKind.Attack) ? situation.EndOf(band) : gap;
+        }
+
+        // Moves that always follow each other and among which is no attack: once begun, it does nothing else as long as the target
+        // is at a distance for which they are.
+        void CheckRings(List<string> problems)
+        {
+            var always = new Dictionary<string, List<string>>();
+            foreach (var move in AllMoves) if (move.Kind != MoveKind.Attack && !CoolsDown(move) && AlwaysAfter(move) is { } next) always[move.name] = next;
+            // Whatever leads out of the ring, perhaps, is none of it.
+            while (true)
+            {
+                string leadsOut = null;
+                foreach (var (move, next) in always) if (next.Exists(n => !always.ContainsKey(n))) { leadsOut = move; break; }
+                if (leadsOut == null) break;
+                always.Remove(leadsOut);
+            }
+            foreach (var move in AllMoves)
+            {
+                if (!always.ContainsKey(move.name)) continue;
+                var ring = new List<string>();
+                string at = move.name;
+                for (; !ring.Contains(at); at = always[at][0]) ring.Add(at);
+                ring.RemoveRange(0, ring.IndexOf(at));
+                ring.Add(at);
+                problems.Add($"After '{at}' it may never do anything else: always {string.Join(", then ", ring.ConvertAll(m => $"'{m}'"))}. Give one of the situations that follow them a Chance below 100, or an attack.");
+                return;
+            }
+        }
+
+        static bool CoolsDown(Move move) => move.cooldown > 0f && move.whileCooling <= 0f;
+
+        // What can follow a move that is no attack, when something always does; null when it may go back to the usual situations.
+        List<string> AlwaysAfter(Move move)
+        {
+            var next = new List<string>();
+            foreach (var situation in AllSituations)
+            {
+                if (situation.when != SituationTrigger.AfterMove || !situation.afterMoves.Contains(move.name)) continue;
+                foreach (var band in situation.bands) foreach (var choice in band.choices) if (choice.weight > 0f) next.Add(choice.move);
+                if (situation.chance >= 100f && situation.cooldown <= 0f && situation.sides == TargetSides.Anywhere && situation.conditions.Count == 0) return next.Count > 0 ? next : null;
+            }
+            return null;
         }
         #endregion
     }

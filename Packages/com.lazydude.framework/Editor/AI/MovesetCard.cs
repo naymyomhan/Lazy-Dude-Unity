@@ -87,7 +87,7 @@ namespace LazyDude.AI.EditorTools
             order = now;
             rows.Clear();
             built.Clear();
-            foreach (var group in new[] { SituationTrigger.Event, SituationTrigger.AfterAttack, SituationTrigger.NextMove })
+            foreach (var group in new[] { SituationTrigger.Event, SituationTrigger.AfterMove, SituationTrigger.NextMove })
             {
                 var some = set.KnownSituations.Where(s => s.when == group).ToList();
                 if (some.Count == 0) continue;

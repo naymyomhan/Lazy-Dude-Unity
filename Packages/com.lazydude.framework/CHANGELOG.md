@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.21.0] - 2026-12-29
+
+- New: a situation of a `Moveset` can follow every kind of move, not only an attack: name the moves in **After Moves**, for
+  example a hop back, and say by distance what comes then and how often. It does not matter why the character made the move.
+  Nothing follows a move that was cut short. Without a name it follows every attack, as before.
+- New: Data Validation finds moves that always follow each other without an attack among them.
+- Fixed: a move that nothing can cut short, such as a hop, counted as not done when it led out of its stretch of distance, when
+  the target came close meanwhile, or when its situation was over. It is done now, and what follows it follows.
+- Changed: `SituationTrigger.AfterAttack` is now called `AfterMove`. Assets stay as they are; in scripts change the name.
+
 ## [0.20.0] - 2026-12-29
 
 - New: the moveset card of the **Data Catalog** unfolds a situation, to change on the page how often it is answered, at which

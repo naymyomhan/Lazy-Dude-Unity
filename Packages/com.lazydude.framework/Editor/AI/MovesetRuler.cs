@@ -66,7 +66,7 @@ namespace LazyDude.AI.EditorTools
             // The start of an endless stretch behind everything else has to be on it as well.
             length = Mathf.Max(length, set.KnownSituations.Where(s => s.bands.Count > 0).Select(s => s.StartOf(s.bands.Count - 1)).DefaultIfEmpty(0f).Max() * Behind);
             Ticks();
-            foreach (var group in new[] { SituationTrigger.Event, SituationTrigger.AfterAttack, SituationTrigger.NextMove })
+            foreach (var group in new[] { SituationTrigger.Event, SituationTrigger.AfterMove, SituationTrigger.NextMove })
             {
                 var some = set.KnownSituations.Where(s => s.when == group).ToList();
                 if (some.Count == 0) continue;
@@ -269,7 +269,7 @@ namespace LazyDude.AI.EditorTools
             => float.IsPositiveInfinity(situation.EndOf(band)) ? $"from {situation.StartOf(band):0.##} m on" : $"{situation.StartOf(band):0.##} to {situation.EndOf(band):0.##} m";
 
         /// <summary>Heading of the situations that are asked at the same time.</summary>
-        public static string Group(SituationTrigger when) => when switch { SituationTrigger.Event => "When something happens", SituationTrigger.AfterAttack => "Right after its own attack", _ => "Otherwise: the first one that fits, from above" };
+        public static string Group(SituationTrigger when) => when switch { SituationTrigger.Event => "When something happens", SituationTrigger.AfterMove => "Right after a move of its own", _ => "Otherwise: the first one that fits, from above" };
 
         /// <summary>What is chosen in a stretch, and how often.</summary>
         public static string Shares(MoveBand band)
@@ -292,6 +292,7 @@ namespace LazyDude.AI.EditorTools
         {
             var parts = new List<string>();
             if (situation.when == SituationTrigger.Event) parts.Add(situation.eventTag.IsValid ? situation.eventTag.ShortName : "event ?");
+            if (situation.when == SituationTrigger.AfterMove) parts.Add("after " + (situation.afterMoves.Count == 0 ? "every attack" : string.Join(" or ", situation.afterMoves)));
             if (situation.when != SituationTrigger.NextMove && situation.chance < 100f) parts.Add($"{situation.chance:0.#} %");
             if (situation.sides != TargetSides.Anywhere) parts.Add(situation.sides switch
             {
