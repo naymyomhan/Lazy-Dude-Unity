@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.16.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.17.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -118,7 +118,8 @@ everyone who may stand in the way. When there is no way past, the walk fails and
 2. Create an Animation Database (**Create > LazyDude > Animation Database**) and bring in clips with
    **Tools > LazyDude > Animation Import**. For clips made for another human skeleton, such as those of Mixamo, add one
    character with that skeleton (T-pose, Humanoid rig) to **Other Skeletons** in the window's **Settings**. Their clips
-   need neither a skin nor a root bone, and can be a Pose or an Action.
+   need neither a skin nor a root bone, and can be a Pose or an Action. Add every character that clips were made for,
+   even when their bones have the same names: a clip read with a body of another size floats above the ground.
 3. Create a montage (**Create > LazyDude > Montage**) and double-click it to add sections and events.
 4. Call `montages.Play(montage, "Section")` and `montages.Tick(Time.deltaTime)` once per frame.
 5. For your own events derive from `AnimNotify` or `AnimNotifyState`; they show up in the Montage Editor.

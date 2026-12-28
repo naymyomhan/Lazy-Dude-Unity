@@ -243,8 +243,7 @@ namespace LazyDude.Animation
         {
             playback.Section = section;
             playback.Time = section.start;
-            playback.playable = AnimationClipPlayable.Create(graph.Graph, section.clip);
-            playback.playable.SetApplyFootIK(false);
+            playback.playable = ClipPose.Create(graph.Graph, section.clip);
             playback.playable.SetSpeed(0);   // Show sets the time
             if (playback.layer == null) playback.layer = graph.AddLayer(playback.playable, playback.Montage.mask, playback.weight);
             else playback.layer.Source = playback.playable;

@@ -169,6 +169,37 @@ namespace LazyDude.Tests
             Assert.Greater(Quaternion.Dot(still, finger.localRotation), 0.999999f, "a bone without a curve stays where it is");
         }
 
+        [Test] public void A_stretched_leg_waits_too_and_changes_without_a_jump()
+        {
+            var smoother = human.gameObject.AddComponent<PoseInertializer>().Wake();
+            Transform calf = Bone(HumanBodyBones.RightLowerLeg), foot = Bone(HumanBodyBones.RightFoot);
+            Vector3 knee = calf.localPosition, ankle = foot.localPosition;
+            // What a clip with Foot IK does: it writes the places of knee and ankle anew in every frame, a little farther apart.
+            float Length(float stretch, float dt)
+            {
+                (calf.localPosition, foot.localPosition) = (knee * stretch, ankle * stretch);
+                smoother.Call("Smooth", dt);
+                return (calf.localPosition.magnitude + foot.localPosition.magnitude) / (knee.magnitude + ankle.magnitude);
+            }
+            for (int i = 0; i < 3; i++) Assert.AreEqual(1.04f, Length(1.04f, 0.02f), 1e-5f, "without a change it is the clip");
+
+            Vector3 stood = foot.position;
+            for (int i = 0; i < 3; i++) Length(1f, 0f);
+            Assert.Less((foot.position - stood).magnitude, 1e-5f, "nothing may move while time stands still");
+            smoother.Request(0.2f);
+            Assert.AreEqual(1.04f, Length(1f, 0f), 1e-5f, "and the change waits");
+
+            float last = 1.04f, largest = 0f;
+            for (int i = 0; i < 40; i++)
+            {
+                float now = Length(1f, 0.02f);
+                largest = Mathf.Max(largest, Mathf.Abs(now - last));
+                last = now;
+            }
+            Assert.Less(largest, 0.012f, "no jump: of 4 % at most a third in one frame");
+            Assert.AreEqual(1f, last, 1e-4f, "in the end it is the new pose");
+        }
+
         [Test] public void Between_two_steps_a_foot_does_not_go_through_the_ground([Values(30f, 60f, 144f)] float fps, [Values(0f, 300f)] float speed)
         {
             var smoother = human.gameObject.AddComponent<PoseInertializer>().Wake();

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -18,13 +19,15 @@ namespace LazyDude.Animation.EditorTools
     /// <summary>
     /// The bone movement exactly as it is stored in an FBX: root bone and feet in metres, before Humanoid retargeting.
     /// A clip that was made for another skeleton is read by that one's bones: the bone above the hips carries the movement when
-    /// the clip moves it. Mixamo has none: the way is then worked out from the body (<see cref="BodyPath"/>).
+    /// the clip moves it. Mixamo has none: the way is then worked out from the body (<see cref="BodyPath"/>). Among characters
+    /// with the same names of bones it is the one whose arms and legs are as long as those in the file.
     /// </summary>
     public class RawClip
     {
         /// <summary>Feet are sampled densely: a footfall is found from the foot's speed.</summary>
         public const float FootRate = 120f;
         const float StillAngle = 1f;   // degrees
+        const float SameLength = 0.02f;   // share of a bone's length
         const string TempFolder = "Assets" + "/_ClipAnalysis";
 
         /// <summary>Seconds, and samples per second of the root.</summary>
@@ -63,7 +66,7 @@ namespace LazyDude.Animation.EditorTools
                 importer.SaveAndReimport();
                 var model = AssetDatabase.LoadAssetAtPath<GameObject>(copy);
                 if (Find(model, settings.rootBone)) return Sample(copy, settings.character, null, settings.rootBone, settings.heels, settings.balls);
-                var skeleton = settings.otherSkeletons.FirstOrDefault(other => other && Fits(model, other));
+                var skeleton = SkeletonOf(model, settings.otherSkeletons);
                 if (skeleton && CarrierOf(copy, skeleton) is { } carrier) return SampleCarried(copy, skeleton, carrier);
                 return skeleton ? SampleBody(copy, skeleton) : throw new InvalidDataException(
                     $"{Path.GetFileName(fbxPath)} has no bone '{settings.rootBone}', and its bones are not those of one of the Other Skeletons. Add the character it was made for, in T-pose and with the Humanoid rig, in Settings.");
@@ -143,6 +146,38 @@ namespace LazyDude.Animation.EditorTools
         static bool Fits(GameObject model, GameObject skeleton)
             => skeleton.GetComponent<Animator>() is { isHuman: true } animator
                && FootBones.Append(HumanBodyBones.Hips).Select(animator.GetBoneTransform).All(bone => bone && Find(model, bone.name));
+
+        /// <summary>
+        /// The character that a clip was made for, null when none has bones of these names. Characters of one maker often
+        /// share the names and still differ in size and in the length of their legs. With the avatar of the wrong one the
+        /// body hangs above the ground or sinks into it, so the lengths of the limbs decide.
+        /// </summary>
+        internal static GameObject SkeletonOf(GameObject model, IEnumerable<GameObject> others)
+        {
+            var named = others.Where(other => other && Fits(model, other)).Select(other => (other, off: Difference(model, other))).OrderBy(o => o.off).ToArray();
+            if (named.Length == 0) return null;
+            var (closest, difference) = named[0];
+            return difference <= SameLength ? closest : throw new InvalidDataException(
+                $"{model.name} was made for a character whose bones are called like those of {string.Join(", ", named.Select(o => o.other.name))}, but its arms or legs are {difference:P0} longer or shorter. Add the character it was made for, in T-pose and with the Humanoid rig, in Settings > Other Skeletons.");
+        }
+
+        static readonly (HumanBodyBones upper, HumanBodyBones lower)[] Limbs =
+        {
+            (HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg), (HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot),
+            (HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm), (HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand),
+        };
+
+        // The limb that differs most, as a share of its length. How the model is posed does not matter.
+        static float Difference(GameObject model, GameObject skeleton)
+        {
+            var animator = skeleton.GetComponent<Animator>();
+            return Limbs.Max(limb =>
+            {
+                Transform upper = animator.GetBoneTransform(limb.upper), lower = animator.GetBoneTransform(limb.lower);
+                float own = Vector3.Distance(upper.position, lower.position);
+                return Mathf.Abs(Vector3.Distance(Bone(model, upper.name).position, Bone(model, lower.name).position) / own - 1f);
+            });
+        }
 
         static RawClip SampleBody(string path, GameObject skeleton)
         {

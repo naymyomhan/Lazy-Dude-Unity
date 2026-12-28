@@ -111,8 +111,7 @@ namespace LazyDude.Animation.EditorTools
             if (!actor.playable.IsValid() || actor.playable.GetAnimationClip() != clip)
             {
                 if (actor.playable.IsValid()) actor.playable.Destroy();
-                actor.playable = AnimationClipPlayable.Create(actor.graph, clip);
-                actor.playable.SetApplyFootIK(false);
+                actor.playable = ClipPose.Create(actor.graph, clip);
                 actor.output.SetSourcePlayable(actor.playable);
             }
             // Setting the time twice leaves no time step, so nothing is extracted as movement.

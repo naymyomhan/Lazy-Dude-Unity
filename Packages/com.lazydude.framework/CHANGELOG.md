@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.17.0] - 2026-12-28
+
+- Fixed: a clip of another skeleton could be read with the avatar of a character whose bones have the same names but another
+  size. The body then hung above the ground or sank into it. The import now takes the one of the **Other Skeletons** whose arms
+  and legs are as long as those in the clip, and refuses a clip that fits none of them, with the reason.
+- Changed: montages, the previews and the recorded paths of bones put the feet where the clip had them (Foot IK of the clip).
+  A clip that was made for legs of other proportions lifted the feet by some centimetres. Clips of the character's own
+  skeleton look as before. **Import the clips of other skeletons again**, so that their recorded paths follow.
+- Fixed: `PoseInertializer` also carries over how far a clip stretches the legs (Leg Stretch of the avatar, used by Foot IK).
+  Only the angles waited before: the legs changed their length in one frame, and also while the character's time stood still.
+- New: `ClipPose.Create`, a playable of a clip that is posed like that, for tools of your own.
+
 ## [0.16.0] - 2026-12-28
 
 - New: **Even While Busy** of a row of a `Moveset` that answers an event: it hears the event also while the character is busy,

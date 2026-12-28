@@ -119,8 +119,7 @@ namespace LazyDude.Animation.EditorTools
             if (!graph.IsValid()) return;
             if (playable.IsValid()) playable.Destroy();
             if (clip == null || !clip.clip) return;
-            playable = AnimationClipPlayable.Create(graph, clip.clip);
-            playable.SetApplyFootIK(false);
+            playable = ClipPose.Create(graph, clip.clip);
             output.SetSourcePlayable(playable);
         }
 

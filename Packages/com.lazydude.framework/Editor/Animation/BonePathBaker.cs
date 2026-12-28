@@ -24,8 +24,7 @@ namespace LazyDude.Animation.EditorTools
                 var bones = settings.recordedBones.Where(b => animator.GetBoneTransform(b)).ToArray();
                 var paths = bones.Select(b => new BonePath { bone = b, poses = new Pose[info.rootPositions.Length] }).ToArray();
                 graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
-                var playable = AnimationClipPlayable.Create(graph, info.clip);
-                playable.SetApplyFootIK(false);
+                var playable = ClipPose.Create(graph, info.clip);
                 AnimationPlayableOutput.Create(graph, "Pose", animator).SetSourcePlayable(playable);
 
                 for (int i = 0; i < info.rootPositions.Length; i++)

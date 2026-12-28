@@ -145,8 +145,8 @@ namespace LazyDude.Animation
     {
         /// <summary>The model whose avatar and bind pose the clips use.</summary>
         [Tooltip("The model whose avatar and bind pose the clips use.")] public GameObject character;
-        /// <summary>Characters whose clips are used too although their skeleton is another one.</summary>
-        [Tooltip("Characters whose clips are used too although their skeleton is another one, for example one from Mixamo. In T-pose and with the Humanoid rig. Their clips need no root bone.")]
+        /// <summary>Characters whose clips are used too although their skeleton is another one. Among those whose bones have the same names the length of arms and legs decides.</summary>
+        [Tooltip("Characters whose clips are used too although their skeleton is another one, for example one from Mixamo. In T-pose and with the Humanoid rig. Their clips need no root bone. Add every character that clips were made for, also when the bones of several have the same names: the import tells them apart by the length of arms and legs.")]
         public GameObject[] otherSkeletons = Array.Empty<GameObject>();
         /// <summary>Folder with one FBX per clip.</summary>
         [Tooltip("Folder with one FBX per clip.")] public string clipFolder = "";
