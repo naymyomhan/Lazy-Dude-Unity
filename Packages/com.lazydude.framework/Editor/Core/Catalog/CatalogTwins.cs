@@ -41,6 +41,8 @@ namespace LazyDude.EditorTools
 
         /// <summary>The new ones.</summary>
         public IReadOnlyList<Object> Made => made;
+        /// <summary>What stands for an object; null when it was not copied.</summary>
+        public Object Of(Object old) => twins.TryGetValue(old, out var twin) ? twin : null;
 
         #region Making files
         /// <summary>Copies a file.</summary>

@@ -17,7 +17,7 @@ namespace LazyDude.Animation.EditorTools
     public class ClipPreview : PreviewStage, IDisposable
     {
         const float SamplesPerSecond = 240f;   // a fast swing turns a lot in one frame
-        const float WarpStep = 1f / 60f, TargetRadius = 0.35f;
+        const float WarpStep = 1f / 60f, TargetRadius = 0.35f, FastestRate = 60f;
         static readonly Color WayColor = new Color(0.75f, 0.75f, 0.8f, 0.8f), WarpColor = new Color(0.66f, 0.5f, 1f, 1f), TraceColor = new Color(0.95f, 0.3f, 0.25f, 0.9f), CapsuleColor = new Color(1f, 0.85f, 0.35f, 0.8f);
 
         PlayableGraph graph;
@@ -45,6 +45,9 @@ namespace LazyDude.Animation.EditorTools
 
         /// <summary>The character that is shown.</summary>
         public GameObject Prefab { get; private set; }
+
+        /// <summary>Where the character stands at a moment of the clip, when that is not a matter of this clip alone. None: it begins at its place and goes as the clip does.</summary>
+        internal Func<float, Pose> Stands { get; set; }
 
         /// <summary>An empty picture.</summary>
         public ClipPreview()
@@ -225,6 +228,7 @@ namespace LazyDude.Animation.EditorTools
 
         Pose RootAt(float moment)
         {
+            if (Stands != null) return Stands(moment);
             if (warpedWay == null)
             {
                 info.RootDelta(Start, moment, out var position, out float yaw);
@@ -233,6 +237,58 @@ namespace LazyDude.Animation.EditorTools
             float index = Mathf.Clamp((moment - Start) / WarpStep, 0f, warpedWay.Length - 1);
             int from = Mathf.Min((int)index, warpedWay.Length - 2);
             return new Pose(Vector3.Lerp(warpedWay[from].position, warpedWay[from + 1].position, index - from), Quaternion.Slerp(warpedWay[from].rotation, warpedWay[from + 1].rotation, index - from));
+        }
+
+        /// <summary>When something of the character or of what it holds moves fastest in a clip: the moment at which it strikes.</summary>
+        /// <param name="clip">The clip, all of it.</param>
+        /// <param name="name">Name of the object or of the bone, as <see cref="ISweepNotify.Edge"/> has it.</param>
+        /// <returns>Seconds of the clip; null when there is nothing with that name, or when it does not move.</returns>
+        internal float? Fastest(ClipInfo clip, string name)
+        {
+            float best = 0f;
+            int at = 0;
+            Along(clip, name, 0f, clip.length, places =>
+            {
+                var speeds = new float[places.Length - 1];
+                for (int i = 0; i < speeds.Length; i++) speeds[i] = (places[i + 1].position - places[i].position).magnitude;
+                for (int i = 0; i < speeds.Length; i++)
+                {
+                    float around = speeds[Mathf.Max(0, i - 1)] + speeds[i] + speeds[Mathf.Min(speeds.Length - 1, i + 1)];   // one frame alone may be a fault of the clip
+                    if (around > best) (best, at) = (around, i);
+                }
+            });
+            return best > 1e-3f ? at / FastestRate : null;
+        }
+
+        /// <summary>Metres that something of the character reaches ahead of the place where it stands then, at most within a stretch of a clip; 0 when there is no such thing.</summary>
+        internal float Ahead(ClipInfo clip, string name, float from, float to)
+        {
+            float most = 0f;
+            Along(clip, name, from, to, places => most = Mathf.Max(0f, places.Max(p => p.position.z)), true);
+            return most;
+        }
+
+        // Goes through a clip without a trace in the picture.
+        void Along(ClipInfo clip, string name, float from, float to, Action<Pose[]> places, bool fromItsPlace = false)
+        {
+            if (Find(name) is not { } thing || !thing) return;
+            var (shownClip, shownSection, shownSweeps, shownTime, stands) = (info, section, sweeps, time, Stands);
+            Stands = null;
+            SetClip(clip);
+            section = null;
+            int count = Mathf.Max(2, Mathf.CeilToInt((to - from) * FastestRate) + 1);
+            var found = new Pose[count];
+            for (int i = 0; i < count; i++)
+            {
+                Pose(Mathf.Min(from + i / FastestRate, to));
+                found[i] = fromItsPlace ? thing.WorldPose().RelativeTo(animator.transform.WorldPose()) : thing.WorldPose();
+            }
+            Stands = stands;
+            SetClip(shownClip);
+            SetSection(shownSection);
+            ShowSweeps(shownSweeps);
+            Pose(shownTime);
+            places(found);
         }
 
         Transform Find(string name)

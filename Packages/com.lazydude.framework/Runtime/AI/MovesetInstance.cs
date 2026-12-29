@@ -178,6 +178,50 @@ namespace LazyDude.AI
         /// <summary>The move that runs now is used from this moment on: its cooldown begins. An attack says so when it swings; everything else is used from its start.</summary>
         public void Use() { if (current != null) memory.Use(current, tree.Time); }
 
+        #region Ordering
+        string ordered;
+        float orderFor;
+        float? orderUntil;   // from the first moment on at which it was free to begin
+
+        /// <summary>
+        /// The next thing that it does is this move, whatever its share, its cooldown and the situation say: to try something
+        /// out while the game runs. It cuts a walk short, but no attack. What the move itself has against it, such as a target
+        /// that is too near, is waited for; meanwhile it goes on as usual.
+        /// </summary>
+        /// <param name="move">Name of the move.</param>
+        /// <param name="seconds">When it was free to begin for so long and something still speaks against it, it gives up.</param>
+        public void Order(string move, float seconds = 5f)
+        {
+            (ordered, OrderWaitsFor, orderFor, orderUntil) = (move, null, seconds, null);
+            lookAgainAt = 0f;
+        }
+
+        /// <summary>The move that was ordered and has not begun yet; null for none.</summary>
+        public string Ordered => ordered;
+        /// <summary>Why the move that was ordered last did not begin yet, or was given up; null when nothing was against it.</summary>
+        public string OrderWaitsFor { get; private set; }
+
+        // Whether what was ordered has begun now.
+        bool Obey()
+        {
+            if (ordered == null || fighter.IsBusy || current is { Kind: MoveKind.Attack } or { IsCommitted: true }) return false;
+            TakeOver();
+            if (copy.FindMove(ordered) is not { does: { } } move) { (ordered, OrderWaitsFor) = (null, "it has no such move"); return false; }
+            OrderWaitsFor = (move.does as IMoveTask)?.WhyNot();
+            if (OrderWaitsFor != null)
+            {
+                if (tree.Time >= (orderUntil ??= tree.Time + orderFor)) ordered = null;
+                return false;
+            }
+            float gap = fighter.TargetGap;
+            End(MoveEnd.Event);
+            (current, endOfBand, ordered) = (move, float.PositiveInfinity, null);
+            decision = new MoveDecision { Time = tree.Time, Gap = gap, Situation = "Ordered", Move = move.name, Kind = move.Kind, Options = new[] { new MoveOption(move.name, move.Kind, 1f, null) } };
+            Remember(decision);
+            return Begin();
+        }
+        #endregion
+
         #region Running
         internal void Start(Moveset asset)
         {
@@ -186,10 +230,12 @@ namespace LazyDude.AI
             (current, decision, pending) = (null, null, null);
             (afterAttack, afterMove, Reacts, interrupted) = (default, default, false, false);
             lookAgainAt = 0f;
+            (ordered, OrderWaitsFor) = (null, null);
         }
 
         internal void Stop()
         {
+            if (ordered != null) (ordered, OrderWaitsFor) = (null, "the fight was over");
             End(MoveEnd.Stopped);
             (pending, Reacts, fighter.LookAt) = (null, false, null);
         }
@@ -215,6 +261,7 @@ namespace LazyDude.AI
             // Something that could not be cut short until now is perhaps done, whatever happened meanwhile: it is asked first.
             if (why != MoveEnd.None && !wasCommitted) End(why);
             if (pending != null && TryToReact()) (why, cameClose) = (MoveEnd.None, false);
+            if (!oneAttack && Obey()) return TaskResult.Running;
             if (current != null)
             {
                 if (fighter.IsBusy && !current.IsCommitted) { interrupted = true; return TaskResult.Running; }
@@ -456,9 +503,14 @@ namespace LazyDude.AI
             foreach (var (move, weight) in hat) if ((roll -= weight) < 0f) { chosen = move; break; }
             (current, endOfBand) = (chosen, end);
             decision = new MoveDecision { Time = tree.Time, Gap = gap, From = from, Situation = situation, Band = band, Move = chosen.name, Kind = chosen.Kind, Options = options.ToArray() };
-            if (decisions.Count == Remembered) decisions.RemoveAt(0);
-            decisions.Add(decision);
+            Remember(decision);
             return true;
+        }
+
+        void Remember(MoveDecision choice)
+        {
+            if (decisions.Count == Remembered) decisions.RemoveAt(0);
+            decisions.Add(choice);
         }
 
         static bool Luck(float chance) => chance > 0f && Random.value * 100f <= chance;

@@ -56,6 +56,10 @@ namespace LazyDude.EditorTools
         /// <summary>Shows the page of another entry of the same list, for a card that leads to it.</summary>
         public void Show(Object entry) => Shown?.Invoke(entry);
         internal Action<Object> Shown { get; set; }
+        /// <summary>All lists, when the page is shown in the window.</summary>
+        internal IReadOnlyList<DataCatalog> Catalogs { get; set; } = Array.Empty<DataCatalog>();
+        /// <summary>Tells the window of files that were made for the entry.</summary>
+        internal Action<CatalogMade> Made { get; set; }
 
         /// <summary>A card with fields of the entry itself, by the path of the property, such as "speed" or "guard.angle".</summary>
         public void Card(string title, params string[] fields) => Add(new FieldsCard(title, Entry, fields));
@@ -66,7 +70,7 @@ namespace LazyDude.EditorTools
         /// <summary>A table with a row for each asset, however often it is named; say with its methods which columns it has.</summary>
         public CatalogTable<T> Table<T>(string title, IEnumerable<T> assets) where T : Object
         {
-            var table = new CatalogTable<T>(title, assets);
+            var table = new CatalogTable<T>(title, assets, this);
             Add(table);
             return table;
         }

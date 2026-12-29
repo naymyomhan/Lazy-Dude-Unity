@@ -14,6 +14,7 @@ namespace LazyDude.EditorTools
     {
         readonly List<CatalogFile> files = new List<CatalogFile>();
         readonly List<Object> changed = new List<Object>();
+        readonly List<CatalogParts.Work> with = new List<CatalogParts.Work>();
 
         /// <param name="graph">What the entries are made of.</param>
         /// <param name="entry">The asset, or the root of the prefab.</param>
@@ -42,14 +43,13 @@ namespace LazyDude.EditorTools
             foreach (var one in holders.Where(copied.Contains))
             {
                 var others = graph.UsersOf(one, entry).Select(u => CatalogGraph.Main(u.entry).name).Distinct().ToList();
-                // Named after one of the others it gets the name of this one instead.
-                var names = others.Select(o => new CatalogNames(o, entry.name)).ToList();
-                var fitting = names.FirstOrDefault(n => n.IsIn(one.name)) ?? names[0];
+                var fitting = CatalogNames.For(one.name, others, entry.name);
                 var file = new CatalogFile { Asset = one, Users = others, Folder = fitting.Folder(CatalogFile.FolderOf(one)) };
                 string name = file.Name = fitting.File(one.name);
                 for (int i = 2; ProblemOf(file) != null && i < 100; i++) file.Name = name + (name.Contains(' ') && !name.Contains('_') ? " " : "_") + i;
                 files.Add(file);
             }
+            foreach (var parts in CatalogParts.All) if (parts.Plan(graph, this) is { } work) with.Add(work);
         }
 
         public Object Entry { get; }
@@ -61,6 +61,11 @@ namespace LazyDude.EditorTools
         public IReadOnlyList<CatalogFile> Files => files;
         /// <summary>The files of the entry that refer to the new ones afterwards.</summary>
         public IReadOnlyList<Object> Changed => changed;
+
+        /// <summary>Those, and the files that get something for the copies.</summary>
+        public IEnumerable<Object> Touched => changed.Concat(with.SelectMany(w => w.Changes)).Distinct();
+        /// <summary>What else is made for the copies, one sentence each.</summary>
+        public IEnumerable<string> With => with.Select(w => w.Says);
 
         /// <summary>Why a copy cannot have its name; null when it can.</summary>
         public string ProblemOf(CatalogFile file) => file.ProblemBeside(files.Where(f => f != file).Select(f => f.NewPath));
@@ -85,6 +90,7 @@ namespace LazyDude.EditorTools
                 Undo.IncrementCurrentGroup();
                 step = Undo.GetCurrentGroup();
                 foreach (var one in changed) twins.Point(one);
+                foreach (var work in with) work.Make(twins);
                 Undo.SetCurrentGroupName($"Make {Asset.name} Its Own");
                 Undo.CollapseUndoOperations(step);
                 Undo.IncrementCurrentGroup();
@@ -95,7 +101,7 @@ namespace LazyDude.EditorTools
                 if (step >= 0)
                 {
                     Undo.RevertAllDownToGroup(step);
-                    foreach (var one in changed) CatalogTwins.Save(one);   // some of the files name the copies already
+                    foreach (var one in Touched) CatalogTwins.Save(one);   // some of the files name the copies already
                 }
                 twins.TakeBack();
                 throw;

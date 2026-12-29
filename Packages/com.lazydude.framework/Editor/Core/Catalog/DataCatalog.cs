@@ -7,6 +7,7 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 [assembly: InternalsVisibleTo("LazyDude.Tests")]
+[assembly: InternalsVisibleTo("LazyDude.AI.Editor")]
 
 namespace LazyDude.EditorTools
 {

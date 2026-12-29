@@ -18,11 +18,14 @@ namespace LazyDude.EditorTools
         public List<Object> holders = new List<Object>();
 
         /// <summary>Remembers what was made.</summary>
-        public static CatalogMade Of(CatalogOwn plan, IEnumerable<Object> files)
+        /// <param name="entry">For whom.</param>
+        /// <param name="holders">The files that refer to the new ones, or that were changed with them.</param>
+        /// <param name="files">The new files.</param>
+        public static CatalogMade Of(Object entry, IEnumerable<Object> holders, IEnumerable<Object> files)
         {
             var made = CreateInstance<CatalogMade>();
             made.hideFlags = HideFlags.HideAndDontSave;
-            (made.entry, made.files, made.holders) = (plan.Entry, files.ToList(), plan.Changed.ToList());
+            (made.entry, made.files, made.holders) = (entry, files.ToList(), holders.ToList());
             return made;
         }
 

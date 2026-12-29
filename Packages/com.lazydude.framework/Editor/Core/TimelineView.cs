@@ -24,6 +24,8 @@ namespace LazyDude.EditorTools
         public float from, to;
         /// <summary>Only to look at, on a timeline whose other items can be changed.</summary>
         public bool locked;
+        /// <summary>Can be selected, but not dragged.</summary>
+        public bool still;
     }
 
     /// <summary>
@@ -144,6 +146,21 @@ namespace LazyDude.EditorTools
             Build();
         }
 
+        /// <summary>Puts the items elsewhere, for example those that follow the one that is dragged, which stays under the mouse.</summary>
+        /// <param name="times">Start and length of every item, in seconds.</param>
+        /// <param name="dragged">The one that is dragged; -1 for none.</param>
+        public void Place(IReadOnlyList<(float start, float duration)> times, int dragged)
+        {
+            for (int i = 0; i < items.Count && i < times.Count; i++)
+            {
+                if (i == dragged) continue;
+                var item = items[i];
+                (item.start, item.duration) = times[i];
+                items[i] = item;
+                Place(i);
+            }
+        }
+
         #region Building
         void Build()
         {
@@ -215,7 +232,7 @@ namespace LazyDude.EditorTools
             bar.Add(label);
             if (readOnly) bar.style.top = 2f;
             if (readOnly || item.locked) return bar;   // presses go on to the track and move the playhead
-            if (item.window) { bar.Add(Edge("left")); bar.Add(Edge("right")); }
+            if (item.window && !item.still) { bar.Add(Edge("left")); bar.Add(Edge("right")); }
             bar.AddManipulator(new DragManipulator((x, grabbed, finished, shift) => Drag(index, x, grabbed, finished, shift)));
             bar.AddManipulator(new ContextualMenuManipulator(e => { Select(index); ItemMenu?.Invoke(e.menu, index); e.StopPropagation(); }));
             return bar;
@@ -262,6 +279,7 @@ namespace LazyDude.EditorTools
                 Select(index);
                 return;
             }
+            if (original.still) return;
             float delta = x / Width * viewLength;
             float start = original.start, end = original.start + original.duration, frame = 1f / FrameRate;
             float first = Mathf.Max(Start, original.from), last = original.to > original.from ? Mathf.Min(duration, original.to) : duration;

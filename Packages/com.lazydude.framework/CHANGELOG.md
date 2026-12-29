@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.26.0] - 2026-12-29
+
+- New: **New Attack…** in the Data Catalog, below a table of attacks: makes one from clips, like one that is there. The clip is
+  exchanged, dropped from the Project window, cut, played faster or slower, or followed by others; the blow is proposed where
+  the blade, the fist or the foot is fastest, and everything else keeps its distance to it. The character plays it while it is
+  made. It gets its asset, its own sections in a montage and a copy of the move, which is chosen where the other one is chosen.
+  Clips that were not imported yet are, and the way of a hand or a foot that strikes is recorded. All of it is one step of Undo.
+- New: **Do It Now** in the row of an attack while the game runs: the nearest one of this kind does it as soon as it can, and
+  the table says what it waits for. In code: `Moves.Order(move)` of a running State Tree.
+- New: `AttackKind<T>`: says how an attack asset of your game plays its montage. A table gets both buttons with
+  `CatalogTable<T>.New(kind, moveset)`.
+- Changed: **Make Its Own…** on an attack also copies the sections that it plays, so that dragging its blow does not change the
+  attack of the others. `AttackKind.Sharing` tells in an Inspector who plays the same sections.
+
 ## [0.25.0] - 2026-12-29
 
 - New: **Make Its Own…** in the Data Catalog, on a card and in the row of a table: the entry gets its own copy of an asset

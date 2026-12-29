@@ -5,6 +5,7 @@ using UnityEditor;
 using UnityEngine;
 
 [assembly: InternalsVisibleTo("LazyDude.Tests")]
+[assembly: InternalsVisibleTo("LazyDude.AI.Editor")]
 
 namespace LazyDude.Animation.EditorTools
 {

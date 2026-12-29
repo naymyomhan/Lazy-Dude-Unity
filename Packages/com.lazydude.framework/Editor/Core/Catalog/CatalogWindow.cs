@@ -183,7 +183,7 @@ namespace LazyDude.EditorTools
         CatalogPage Describe()
         {
             var made = all ? CatalogPage.OfAll(catalog, shown) : CatalogPage.Of(catalog, entry);
-            made.Shown = one => Select(catalog, one);
+            (made.Shown, made.Catalogs, made.Made) = (one => Select(catalog, one), catalogs, Take);
             return made;
         }
 
@@ -277,15 +277,15 @@ namespace LazyDude.EditorTools
         #region Its own
         void MakeOwn(Object asset)
         {
-            if (!EditorApplication.isPlayingOrWillChangePlaymode) CatalogOwnWindow.Open(catalogs, entry, asset, Take);
+            if (!EditorApplication.isPlayingOrWillChangePlaymode) CatalogOwnWindow.Open(catalogs, entry, asset, (plan, files) => Take(CatalogMade.Of(plan.Entry, plan.Touched, files)));
         }
 
         /// <summary>The entry has files of its own now.</summary>
-        internal void Take(CatalogOwn plan, IReadOnlyList<Object> files)
+        internal void Take(CatalogMade files)
         {
-            made.Add(CatalogMade.Of(plan, files));
+            made.Add(files);
             Read();
-            EditorGUIUtility.PingObject(files[0]);
+            EditorGUIUtility.PingObject(files.files[0]);
         }
 
         // After Undo the files that were made for the entry are left over; Undo knows nothing of them.

@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.25.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.26.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -98,7 +98,8 @@ class EnemyCatalog : DataCatalog<Enemy>          // a component on the root of a
         var attacks = MovesetEdit.Uses<Attack>(enemy.moveset);           // each attack, with the moves that use it
         page.Table("Attacks", attacks.Keys).Fields("power", "stagger")   // edited side by side
             .Text("Damage", a => $"{enemy.strength * a.power:0}")        // worked out, only read
-            .Button("Montage", "", a => MontageWindow.Open(a.montage));
+            .Button("Montage", "", a => MontageWindow.Open(a.montage))
+            .New(new Attacks(), enemy.moveset);                      // makes new ones from clips, see below
         page.Moveset("Behaviour", enemy.moveset)                         // what it does when, to switch on and off and to change
             .With("Its guard held", enemy.guard, "chance");              // a field that belongs to one of its answers
     }
@@ -120,6 +121,28 @@ something that there is only one of says `public override bool Grows => false;`.
 **Make Its Own…** beside something that others use as well copies it for this enemy alone: every place that referred to it
 refers to the copy, also one that is only inherited from a base prefab or a base moveset, and nobody else notices. One step of
 Undo takes it back. In a situation on its page, **+ Move** also offers the moves of the other enemies.
+
+**New Attack…** below a table of attacks makes one from a clip. It begins as a finished attack that the enemy has; then you
+exchange the clip, and the blow goes by itself to the moment at which the blade, the fist or the foot is fastest. Sounds,
+armor and everything else keep their distance to the blow. Cut the clip to give a part another speed, add clips behind it, and
+drag what does not fit. **Create** makes the asset, the sections in a montage and a move, and chooses it where the other one is
+chosen, in one step of Undo. While the game runs, **Do It Now** in the row of an attack lets the nearest enemy do it at once.
+The package does not know what an attack of your game is, so say which montage it plays:
+
+```csharp
+class Attacks : AttackKind<Attack>
+{
+    protected override MontageAsset MontageOf(Attack attack) => attack.montage;
+    protected override string SectionOf(Attack attack) => attack.section;
+    protected override void Play(Attack attack, MontageAsset montage, string section) => (attack.montage, attack.section) = (montage, section);
+
+    // Not needed: begins a move from farther away when the new attack reaches farther than the one that it was made like.
+    protected override void Fit(Attack attack, StateTask move, float farther) { if (move is Slash slash) slash.range += farther; }
+}
+```
+
+With that, **Make Its Own…** also gives an attack its own sections, so that dragging its blow changes nobody else, and
+`AttackKind.Sharing(attack)` in the Inspector of an attack says who plays the same ones.
 
 Not everybody can do every move. A task that says what it needs is only offered to those who have it, and Data Validation
 tells of an enemy that may choose what it cannot do:
@@ -160,7 +183,8 @@ those that the search leaves, when the catalog has a `DescribeAll`. For a card o
   broken data. Add checks with `IValidated` or a `ValidationRule`. For a build server:
   `-executeMethod LazyDude.EditorTools.DataValidation.RunFromCommandLine`, which exits with 1 when something is wrong.
 - **Data Catalog** (**Tools > LazyDude > Data Catalog**): your enemies, weapons or items as lists, and for each of them one
-  page with everything that belongs to it, however many assets that is. Make new ones there, delete old ones, and let one have its own of what it shares. See below.
+  page with everything that belongs to it, however many assets that is. Make new ones there, delete old ones, let one have its own of
+  what it shares, and make new attacks from clips. See below.
 - **Compare in a Table**: right-click an asset to edit all assets of its kind side by side.
 - **Chooser** (**Create > LazyDude > Chooser**): the first row whose conditions fit gives the result. Try values in its
   Inspector; while the game runs, the row it chose lights up.

@@ -1265,5 +1265,68 @@ namespace LazyDude.Tests
         [Test] public void ABranchSaysWhatItIs()   // M31
             => Assert.AreEqual("50 %, 0 to 2.5 m, front, left", new Branch { sides = TargetSides.Front | TargetSides.Left }.Describe());
         #endregion
+
+        #region Doing one at once
+        [Test] public void DC55_WhatIsOrdered_IsDoneNext_WhateverElseSpeaksAgainstIt()
+        {
+            Add(set, "Walk");
+            Add(set, "Slam", MoveKind.Attack, cooldown: 60f);
+            When(set, "Always", Band(9f, ("Walk", 1f)));
+            Begin();
+            Step();
+            Assert.AreEqual("Walk", run.Moves.Current);
+            run.Moves.Order("Slam");
+            Assert.AreEqual("Slam", run.Moves.Ordered);
+            Step();
+            Assert.AreEqual(("Slam", (string)null, (string)null), (run.Moves.Current, run.Moves.Ordered, run.Moves.OrderWaitsFor));
+            Assert.AreEqual("+Walk -Walk +Slam", string.Join(" ", Log));
+            Assert.AreEqual("Ordered", run.Moves.Decision.Situation);
+            Results["Slam"] = TaskResult.Succeeded;
+            Step();
+            Results.Clear();
+            Step();
+            Assert.AreEqual("Walk", run.Moves.Current, "then it chooses as before");
+        }
+
+        [Test] public void DC55_WhatCannotBeDone_SaysWhy_AndIsGivenUp()
+        {
+            Add(set, "Walk");
+            Add(set, "Slam", MoveKind.Attack);
+            When(set, "Always", Band(9f, ("Walk", 1f)));
+            Objections["Slam"] = "too near";
+            Begin();
+            Step();
+            run.Moves.Order("Slam", 1f);
+            for (int i = 0; i < 30; i++) Step();
+            Assert.AreEqual(("Walk", "Slam", "too near"), (run.Moves.Current, run.Moves.Ordered, run.Moves.OrderWaitsFor));
+            for (int i = 0; i < 40; i++) Step();
+            Assert.AreEqual(((string)null, "too near"), (run.Moves.Ordered, run.Moves.OrderWaitsFor));
+            Objections.Clear();
+            Step();
+            Assert.AreEqual("Walk", run.Moves.Current);
+            run.Moves.Order("Nothing");
+            Step();
+            Assert.AreEqual(((string)null, "it has no such move"), (run.Moves.Ordered, run.Moves.OrderWaitsFor));
+        }
+
+        [Test] public void DC55_AnAttackIsNotCutShort_AndTheTimeCountsFromItsEnd()
+        {
+            Add(set, "Slash", MoveKind.Attack);
+            Add(set, "Slam", MoveKind.Attack);
+            When(set, "Always", Band(9f, ("Slash", 1f)));
+            Begin();
+            Step();
+            run.Moves.Order("Slam", 1f);
+            for (int i = 0; i < 90; i++) Step();
+            Assert.AreEqual(("Slash", "Slam"), (run.Moves.Current, run.Moves.Ordered));
+            fighter.IsBusy = true;
+            Results["Slash"] = TaskResult.Succeeded;
+            Step(); Step();
+            Assert.AreEqual("Slam", run.Moves.Ordered, "it still reels");
+            fighter.IsBusy = false;
+            Step(); Step();
+            Assert.AreEqual("Slam", run.Moves.Current);
+        }
+        #endregion
     }
 }

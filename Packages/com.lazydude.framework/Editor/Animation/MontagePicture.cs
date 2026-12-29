@@ -141,13 +141,18 @@ namespace LazyDude.Animation.EditorTools
         }
 
         /// <summary>Where a character is while it plays these sections towards a target straight ahead that stands still: seconds after the start, and metres from there.</summary>
-        internal static List<(float time, Vector3 place)> Way(List<PlayedSection> played, AnimationDatabase database, float ahead)
+        /// <param name="ahead">Metres to the target; null: there is none, and it goes as its clips do.</param>
+        internal static List<(float time, Vector3 place)> Way(List<PlayedSection> played, AnimationDatabase database, float? ahead) => Walk(played, database, ahead).ConvertAll(w => (w.time, w.stands.position));
+
+        /// <inheritdoc cref="Way"/>
+        /// <returns>With the way that it faces.</returns>
+        internal static List<(float time, Pose stands)> Walk(List<PlayedSection> played, AnimationDatabase database, float? ahead)
         {
             var targets = new Dictionary<string, WarpTarget>();
             foreach (var window in played.SelectMany(p => p.Section.notifies).OfType<MotionWarpWindow>())
-                if (!string.IsNullOrEmpty(window.target)) targets[window.target] = new WarpTarget { position = Vector3.forward * ahead, rotation = Quaternion.identity };
+                if (ahead is { } metres && !string.IsNullOrEmpty(window.target)) targets[window.target] = new WarpTarget { position = Vector3.forward * metres, rotation = Quaternion.identity };
             var actor = Pose.identity;
-            var places = new List<(float, Vector3)> { (0f, Vector3.zero) };
+            var places = new List<(float, Pose)> { (0f, actor) };
             foreach (var part in played)
             {
                 var clip = database ? database.Find(part.Section.clip) : null;
@@ -161,7 +166,7 @@ namespace LazyDude.Animation.EditorTools
                         if (window == null || !window.height) delta.y = 0f;   // the ground decides
                         actor = new Pose(actor.position + delta, Quaternion.Euler(0f, turn, 0f) * actor.rotation);
                     }
-                    places.Add((to, actor.position));
+                    places.Add((to, actor));
                 }
             }
             return places;

@@ -54,6 +54,7 @@ namespace LazyDude.EditorTools
             root.Add(list);
             var follow = plan.Changed.Where(c => c != plan.Entry).Select(c => c.name).ToList();
             root.Add(EditorUi.Hint($"{(follow.Count == 0 ? plan.Entry.name : string.Join(", ", follow))} {(follow.Count > 1 ? "refer" : "refers")} to {(plan.Files.Count == 1 ? "it" : "them")} from then on. All others keep what they have. Undo takes it back, but leaves the files."));
+            foreach (string text in plan.With) root.Add(EditorUi.Hint(text));
             root.Add(problem = EditorUi.Text("", "catalog-form__problem"));
             root.Add(EditorUi.Box("catalog-form__foot", EditorUi.Button("Cancel", "", Close), create));
             Show();

@@ -28,7 +28,19 @@ namespace LazyDude.EditorTools
         IReadOnlyCollection<Object> shared = Array.Empty<Object>();
         Action<Object> own;
 
-        internal CatalogTable(string title, IEnumerable<T> assets) : base(title) => this.assets = assets.Where(a => a).Distinct().ToList();
+        internal CatalogTable(string title, IEnumerable<T> assets, CatalogPage page) : base(title) => (this.assets, Page) = (assets.Where(a => a).Distinct().ToList(), page);
+
+        /// <summary>The page that it is on.</summary>
+        internal CatalogPage Page { get; private set; }
+        /// <summary>Its rows.</summary>
+        internal IReadOnlyList<T> Rows => assets;
+        /// <summary>What stands below the rows. It gets the table as it is described at that moment.</summary>
+        internal Func<Func<CatalogTable<T>>, VisualElement> Foot { get; set; }
+        /// <summary>A button in every row that is only there while the game runs.</summary>
+        internal (string text, string tooltip, Action<CatalogTable<T>, T, VisualElement> click) Live { get; set; }
+        /// <summary>What the buttons need to know.</summary>
+        internal Object With { get; set; }
+        CatalogTable<T> now;   // as it was described last
 
         #region Columns
         /// <summary>Columns to edit fields, by the path of the property.</summary>
@@ -70,6 +82,7 @@ namespace LazyDude.EditorTools
         {
             texts.Clear();
             owns.Clear();
+            now = this;
             if (assets.Count == 0) return EditorUi.Hint("There are none here.");
             var data = assets.ToDictionary(a => a, a => new SerializedObject(a));
             var content = new VisualElement();
@@ -81,13 +94,15 @@ namespace LazyDude.EditorTools
                 else (field.width, field.tooltip) = (WidthOf(example), example.tooltip);
             }
             table = EditorUi.Box("catalog__table");
-            var head = EditorUi.Box("catalog__row catalog__row--head", EditorUi.Text("", "catalog__fold"), EditorUi.Text("Name", "catalog__name"), EditorUi.Box("catalog__own"));
+            var head = EditorUi.Box("catalog__row catalog__row--head", EditorUi.Text("", "catalog__fold"), EditorUi.Text("Name", "catalog__name"), EditorUi.Box("catalog__own"), EditorUi.Box("catalog__live"));
             foreach (var column in columns.Where(c => c.width > 0f)) head.Add(Cell(column, new Label(column is ButtonColumn ? "" : column.title) { tooltip = column.tooltip }));
             table.Add(head);
             foreach (var asset in assets) table.Add(Row(asset, data[asset]));
             var scroll = new ScrollView(ScrollViewMode.Horizontal);
             scroll.Add(table);
             content.Add(scroll);
+            if (Foot != null) content.Add(Foot(() => now));
+            if (Live.click != null) table.schedule.Execute(() => table.EnableInClassList("catalog__table--playing", EditorApplication.isPlaying)).Every(200);
             ShowOwn();
             return content;
         }
@@ -112,6 +127,8 @@ namespace LazyDude.EditorTools
             owns[asset] = EditorUi.Button(OwnText, OwnTip, () => own?.Invoke(asset));
             // Beside the name, where it is seen however wide the table is.
             var row = EditorUi.Box("catalog__row", fold, name, EditorUi.Box("catalog__own", owns[asset]));
+            Button live = null;
+            if (Live.click != null) row.Add(EditorUi.Box("catalog__live", live = EditorUi.Button(Live.text, Live.tooltip, () => now.Live.click(now, asset, live))));
             for (int i = 0; i < columns.Count; i++)
             {
                 var column = columns[i];
@@ -181,7 +198,7 @@ namespace LazyDude.EditorTools
         public override void Refresh(CatalogCard now)
         {
             // The new one has the same columns and rows, but may have taken other values along in its functions.
-            var table = (CatalogTable<T>)now;
+            var table = this.now = (CatalogTable<T>)now;
             foreach (var (label, asset, column) in texts) if (asset) Write(label, asset, (TextColumn)table.columns[column]);
             for (int i = 0; i < columns.Count; i++) if (columns[i] is ButtonColumn button) button.click = ((ButtonColumn)table.columns[i]).click;
         }

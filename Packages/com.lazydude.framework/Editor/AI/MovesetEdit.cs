@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using LazyDude.EditorTools;
 using UnityEditor;
 using UnityEngine;
 
@@ -204,6 +205,46 @@ namespace LazyDude.AI.EditorTools
             own.name = Free(move.name, n => set.FindMove(n) != null);
             Change(set, "Take Move", () => { set.moves.Add(own); Choose(into, own); });
             return own;
+        }
+
+        /// <summary>
+        /// Copies a move, its own or an inherited one, and names another asset in it wherever it names the old one. The move that
+        /// it is made like stays as it is.
+        /// </summary>
+        /// <param name="fit">Gets every task of the new move.</param>
+        internal static Move Copy(Moveset set, Move like, string name, UnityEngine.Object old, UnityEngine.Object now, Action<StateTask> fit)
+        {
+            var owner = OwnerOf(set, like);
+            Move twin = null;
+            FromCopy(owner, copy =>
+            {
+                copy.moves = new List<Move> { copy.moves[owner.moves.IndexOf(like)] };
+                copy.situations.Clear();
+                CatalogGraph.References(copy, field =>
+                {
+                    if (field.objectReferenceValue != old) return false;
+                    field.objectReferenceValue = now;
+                    return true;
+                });
+                twin = copy.moves[0];
+            });
+            twin.name = name;
+            foreach (var task in twin.beside.Prepend(twin.does)) if (task != null) fit(task);
+            Change(set, "New Move", () => set.moves.Insert(owner == set ? set.moves.IndexOf(like) + 1 : set.moves.Count, twin));
+            return twin;
+        }
+
+        /// <summary>Chooses a move beside another one, as often as that one. An inherited situation becomes its own for that.</summary>
+        internal static void ChooseBeside(Moveset set, string situation, int band, string like, Move move)
+        {
+            var row = set.FindSituation(situation);
+            if (!set.situations.Contains(row)) row = Override(set, row);
+            Change(set, "Choose Move", () =>
+            {
+                var choices = row.bands[band].choices;
+                int at = choices.FindIndex(c => c.move == like);
+                choices.Insert(at + 1, new MoveChoice { move = move.name, weight = choices[at].weight });
+            });
         }
 
         /// <summary>Chooses a move in a stretch of distance, as often as the others there on average.</summary>

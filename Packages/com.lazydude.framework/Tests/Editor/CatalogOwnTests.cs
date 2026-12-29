@@ -361,7 +361,7 @@ namespace LazyDude.Tests
             var rat = Asset<CatalogSample>("Item_Rat", s => s.other = shared);
             Asset<CatalogSample>("Item_Dog", s => s.other = shared);
             var plan = Own(rat, shared);
-            var made = CatalogMade.Of(plan, plan.Make());
+            var made = CatalogMade.Of(plan.Entry, plan.Touched, plan.Make());
             Undo.PerformUndo();
             Assert.That(made.Unused(lists).Count, Is.EqualTo(1));
             Asset<CatalogSample>("Bird", s => s.other = At<CatalogSample>("Combo_Rat.asset"));   // in no list

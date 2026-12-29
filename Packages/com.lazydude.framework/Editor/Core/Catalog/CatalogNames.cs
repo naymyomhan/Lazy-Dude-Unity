@@ -30,6 +30,16 @@ namespace LazyDude.EditorTools
             if (now == "") (before, now) = (new List<string>(), to);
         }
 
+        /// <summary>For a file that an entry shares with others, and that it gets a copy of: named after one of them, it gets the name of this one instead.</summary>
+        /// <param name="file">Name of the file.</param>
+        /// <param name="users">Names of the others.</param>
+        /// <param name="entry">Name of the entry.</param>
+        public static CatalogNames For(string file, IEnumerable<string> users, string entry)
+        {
+            var names = users.Select(u => new CatalogNames(u, entry)).ToList();
+            return names.FirstOrDefault(n => n.IsIn(file)) ?? names[0];
+        }
+
         /// <summary>The new name of a file that is copied.</summary>
         public string File(string name) => Replaced(name) ?? name + (name.Contains(' ') && !name.Contains('_') ? " " : "_") + now;
 
