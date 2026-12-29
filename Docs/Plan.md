@@ -40,7 +40,7 @@ Task ID ရှေ့က `UE_` ဆိုတာ "Unreal ကနေ နမူနာ�
 | UE_28 | — (Unreal မှာ အသင့်မရှိ) | အများနဲ့တစ်ယောက် တိုက်ရင် အလှည့်ကျ ခုတ်၊ နေရာခွဲ ရပ် | ပြီးပြီ |
 | UE_29 | — (StateTree ရဲ့ utility / weight ရွေးချယ်မှုနဲ့ နီးစပ်) | တိုက်ခိုက်ပုံကို အကွာအလိုက် ဇယားတစ်ခုအဖြစ် ဆောက်၊ ဆက်ခံ၊ ကြည့်ပြီးပြင် | ပြီးပြီ |
 | UE_30 | Hand pose blending (Layered blend per bone) | လက်ချောင်းကို ကိုင်ထားတဲ့အရာအလိုက် ကွေး | ပြီးပြီ |
-| UE_31 | — (Data Asset တွေကို Property Matrix နဲ့ ပြင်တာနဲ့ နီးစပ်) | ရန်သူ၊ လက်နက် စတာတွေကို စာရင်းနဲ့ စာမျက်နှာအဖြစ် ပြင် (Data Catalog) | အဆင့် ၁၊ ၂၊ ၃ ပြီးပြီ၊ ၄ ကျန် |
+| UE_31 | — (Data Asset တွေကို Property Matrix နဲ့ ပြင်တာနဲ့ နီးစပ်) | ရန်သူ၊ လက်နက် စတာတွေကို စာရင်းနဲ့ စာမျက်နှာအဖြစ် ပြင် (Data Catalog) | အဆင့် ၁၊ ၂၊ ၃ ပြီးပြီ၊ ၄ ရဲ့ spec အတည်ပြုချက် စောင့် |
 | UE_32 | Projectile Movement Component | ပျံသွားတဲ့အရာ: montage က လွှတ်၊ လိုက်တာ၊ ကျတာ၊ ကျယ်တာ | ပြီးပြီ |
 
 **မပါတာ:** GAS ရဲ့ network replication နဲ့ prediction (single-player ဖြစ်လို့)၊ Blueprint graph (ability ကို C# နဲ့ ရေးမယ်၊ effect ကို Inspector မှာ data အဖြစ် ပြင်မယ်)၊ Motion Matching (clip အများကြီး လိုလို့)။
