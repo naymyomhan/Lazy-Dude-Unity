@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.24.0] - 2026-12-29
+
+- New: the **Data Catalog** makes and deletes entries. **New…** makes one like another: what only that one uses is copied, the
+  copies refer to each other, and what others use as well stays shared; the list is shown before, with names to change. An asset
+  can also begin empty. **Delete…** moves an entry to the trash of the system with the files that only it uses, and refuses
+  while a variant, a scene or another file still uses it.
+- New: `DataCatalog.Grows`: false for a list of something that there is only one of, such as the player.
+
 ## [0.23.0] - 2026-12-29
 
 - New: **projectiles**. A Projectile asset says how something looks and flies: straight on, falling, or turning after its

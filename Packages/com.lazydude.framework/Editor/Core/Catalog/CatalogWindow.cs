@@ -32,7 +32,7 @@ namespace LazyDude.EditorTools
         DataCatalog catalog;
         VisualElement tabs, problems, usedBy;
         ToolbarSearchField search;
-        Button compare;
+        Button compare, create, delete;
         ListView list;
         ScrollView content;
         bool stale;
@@ -81,9 +81,11 @@ namespace LazyDude.EditorTools
             list.AddToClassList("tool__list");
             list.selectionChanged += _ => { if (list.selectedIndex >= 0 && (all || shown[list.selectedIndex] != entry)) Select(catalog, shown[list.selectedIndex]); };
             compare = EditorUi.Button("Compare", "All of the list beside each other. The search leaves out the others.", () => Select(catalog, entry, true));
+            create = EditorUi.Button("New…", "Makes a new one like one of these, with the files that belong to it.", () => CatalogNewWindow.Open(catalog, catalogs, entry, Arrive));
+            delete = EditorUi.Button("Delete…", "Moves it to the trash, with the files that only it uses.", () => CatalogRemovalWindow.Open(catalogs, CatalogGraph.Main(entry), catalog.Name(entry)));
             content = new ScrollView();
             content.AddToClassList("tool__grow");
-            rootVisualElement.Add(EditorUi.Split(0, 230f, TwoPaneSplitViewOrientation.Horizontal, "catalog", EditorUi.Box("tool__pane", tabs, search, compare, list), EditorUi.Box("tool__pane catalog", content)));
+            rootVisualElement.Add(EditorUi.Split(0, 230f, TwoPaneSplitViewOrientation.Horizontal, "catalog", EditorUi.Box("tool__pane", tabs, search, EditorUi.Row(create, compare), list), EditorUi.Box("tool__pane catalog", content)));
             content.schedule.Execute(Tick).Every(200);
             Select(catalogs.FirstOrDefault(c => c.GetType().FullName == chosenCatalog) ?? catalogs[0], first, all);
         }
@@ -118,6 +120,7 @@ namespace LazyDude.EditorTools
             if (!entries.Contains(entry)) entry = entries.FirstOrDefault();
             bool comparable = CatalogPage.OfAll(catalog, entries) is var about && (about.Cards.Count > 0 || about.Error != null);
             EditorUi.Show(compare, comparable);
+            EditorUi.Show(create, catalog.Grows);
             all &= comparable;
             Filter();
             ShowPage();
@@ -186,7 +189,19 @@ namespace LazyDude.EditorTools
             var head = EditorUi.Box("catalog__head", new Image { image = AssetPreview.GetMiniThumbnail(main) }, name,
                 EditorUi.Button("Select", "Selects it, so that the Inspector shows it.", () => { Selection.activeObject = main; EditorGUIUtility.PingObject(main); }));
             if (main is GameObject) head.Add(EditorUi.Button("Open Prefab", "Opens the prefab, to change its model and its parts.", () => AssetDatabase.OpenAsset(main)));
+            if (catalog.Grows) head.Add(delete);
             return head;
+        }
+
+        // The one that was just made.
+        void Arrive(Object made)
+        {
+            (entry, all) = (made, false);
+            search.SetValueWithoutNotify("");
+            Read();
+            if (entry == made) list.ScrollToItem(shown.IndexOf(made));
+            else ShowNotification(new GUIContent($"{made.name} is made, but this list leaves it out."));
+            EditorGUIUtility.PingObject(made);
         }
 
         VisualElement Card(CatalogCard card)
@@ -253,6 +268,9 @@ namespace LazyDude.EditorTools
 
         void Tick()
         {
+            // Files are not made and not deleted while the game runs.
+            create.SetEnabled(!EditorApplication.isPlayingOrWillChangePlaymode);
+            delete.SetEnabled(!EditorApplication.isPlayingOrWillChangePlaymode);
             if (page == null) return;
             if (!entry) { Read(); return; }
             if (stale || page.Edits != edits) Follow();

@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.23.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.24.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -111,6 +111,12 @@ class EnemyCatalog : DataCatalog<Enemy>          // a component on the root of a
 }
 ```
 
+**New…** makes an enemy like one that you have, under another name: the assets that only that one uses are copied and refer to
+each other, all others stay shared. You see the list before, and may choose otherwise. The new prefab is a variant when the old
+one is. **Delete…** moves an enemy to the trash of your system, with the files that nobody uses without it. While a scene, a
+variant or another asset still uses it, the window says which, and deletes nothing. Neither needs a line of code; a list of
+something that there is only one of says `public override bool Grows => false;`.
+
 The page keeps nothing itself: it changes the assets, with Undo, and as overrides in a prefab variant. Fields that you do not
 name are in a last card, **Everything Else**, so nothing is hidden. The page says when another entry uses the same asset, and
 an entry in which Data Validation finds something has a mark in the list. **Compare** shows all entries beside each other, or
@@ -140,7 +146,7 @@ those that the search leaves, when the catalog has a `DescribeAll`. For a card o
   broken data. Add checks with `IValidated` or a `ValidationRule`. For a build server:
   `-executeMethod LazyDude.EditorTools.DataValidation.RunFromCommandLine`, which exits with 1 when something is wrong.
 - **Data Catalog** (**Tools > LazyDude > Data Catalog**): your enemies, weapons or items as lists, and for each of them one
-  page with everything that belongs to it, however many assets that is. See below.
+  page with everything that belongs to it, however many assets that is. Make new ones there, and delete old ones. See below.
 - **Compare in a Table**: right-click an asset to edit all assets of its kind side by side.
 - **Chooser** (**Create > LazyDude > Chooser**): the first row whose conditions fit gives the result. Try values in its
   Inspector; while the game runs, the row it chose lights up.

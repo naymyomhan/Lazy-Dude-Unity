@@ -237,6 +237,17 @@
 .catalog__cell > Label { white-space: normal; }
 .catalog__cell .unity-base-field__label { display: none; }
 .catalog__more { margin: 2px 0 8px 22px; padding: 4px 8px; border-left-width: 2px; border-left-color: rgba(94, 150, 206, 0.6); }
+.catalog-form { padding: 8px 10px; }
+.catalog-form__title { flex-grow: 0; margin-bottom: 4px; }
+.catalog-form__part { flex-shrink: 0; }
+.catalog-form__row { flex-direction: row; align-items: center; min-height: 22px; flex-shrink: 0; }
+.catalog-form__row > Toggle { margin: 0 6px 0 2px; }
+.catalog-form__name { width: 230px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.catalog-form__to { flex-grow: 1; flex-shrink: 1; }
+.catalog-form__note { flex-grow: 1; flex-shrink: 1; opacity: 0.7; white-space: normal; }
+.catalog-form__problem { white-space: normal; margin: 2px 0 4px 24px; color: rgb(220, 145, 60); }
+.catalog-form__foot { flex-direction: row; justify-content: flex-end; flex-shrink: 0; margin-top: 6px; }
+.catalog-form__foot > Button { padding: 3px 14px; }
 .moveset__card-entry { border-top-width: 1px; border-top-color: rgba(128, 128, 128, 0.2); }
 .moveset__card-row { flex-direction: row; min-height: 24px; padding: 2px 0; }
 .moveset__card-row:hover { background-color: rgba(128, 128, 128, 0.12); }

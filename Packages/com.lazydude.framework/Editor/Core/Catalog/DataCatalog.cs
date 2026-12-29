@@ -20,6 +20,8 @@ namespace LazyDude.EditorTools
         public virtual string Title => ObjectNames.NicifyVariableName(EntryType.Name);
         /// <summary>Lists with a lower number come first.</summary>
         public virtual int Order => 0;
+        /// <summary>New entries can be made and old ones deleted in the window. False for a list of something that there is only one of.</summary>
+        public virtual bool Grows => true;
         /// <summary>An asset, or a component on the root of a prefab.</summary>
         public abstract Type EntryType { get; }
 
