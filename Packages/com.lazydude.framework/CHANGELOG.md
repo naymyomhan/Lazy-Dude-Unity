@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.35.0] - 2026-12-30
+
+- New: `MontagePlayer.JumpToSection` can begin in the middle of a section, for one that takes the place of another while it plays,
+  such as a dodge that changes its way: the windows that are open there begin at once and end when they would have ended.
+
 ## [0.34.0] - 2026-12-30
 
 - New: **Forgets After** of a situation with **More Each Time**: when the last event that it let pass is longer ago, its chance

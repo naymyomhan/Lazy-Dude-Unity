@@ -373,6 +373,33 @@ namespace LazyDude.Tests
             Assert.AreEqual(0f, player.Current.Time);
         }
 
+        [Test] public void Jump_into_the_middle_opens_the_windows_there_and_leaves_out_what_was_before()
+        {
+            var montage = Montage(("A", 1f, ""), ("B", 1f, ""));
+            var safe = new GameplayTag("State.Safe");
+            var tags = owner.Tags;
+            foreach (var section in montage.sections) section.notifies = new AnimNotify[]
+            {
+                new TagWindowNotify { time = 0.1f, duration = 0.4f, tags = new GameplayTagContainer(safe) },
+                new EventNotify { time = 0.15f, tag = new GameplayTag("Event." + section.name) },
+                new Probe { log = log, id = "over", time = 0f, duration = 0.12f }
+            };
+            var playback = player.Play(montage, "A");
+            Run(0.2f);
+            Assert.IsTrue(tags.HasTag(safe));
+            log.Clear();
+            Assert.IsTrue(player.JumpToSection("B", playback.Time));
+            Assert.AreEqual(0.2f, playback.Time, 1e-4f);
+            Assert.IsTrue(tags.HasTag(safe), "at once, not only with the next frame");
+            Run(0.25f);
+            Assert.IsTrue(tags.HasTag(safe));
+            Assert.IsEmpty(log, "what lies before the jump stays silent");
+            Run(0.1f);
+            Assert.IsFalse(tags.HasTag(safe), "it ends when it would have ended without the jump");
+            player.JumpToSection("A", 5f);
+            Assert.AreEqual(1f, playback.Time, 1e-4f);
+        }
+
         [Test] public void Tag_window_gives_and_takes_its_tags([Values] bool interrupted)
         {
             var tag = new GameplayTag("State.Safe");

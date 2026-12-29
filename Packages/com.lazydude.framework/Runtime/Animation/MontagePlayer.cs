@@ -141,14 +141,23 @@ namespace LazyDude.Animation
         public void Stop() { if (Current != null) Stop(Current.Montage, Current.Montage.blendOut); }
 
         /// <summary>Goes to another section of the montage that plays.</summary>
-        public bool JumpToSection(string section)
+        /// <param name="section">Its name.</param>
+        /// <param name="into">
+        /// Seconds of clip into the section, for one that takes the place of another in the middle of it, such as a dodge
+        /// that changes its way: the windows that are open there begin at once, and the events before it stay silent.
+        /// </param>
+        /// <returns>False when nothing plays, or there is no such section.</returns>
+        public bool JumpToSection(string section, float into = 0f)
         {
             var target = Current is { IsBlendingOut: false } ? Current.Montage.Section(section) : null;
             if (target == null || !target.clip) return false;
             CloseWindows(Current);
             if (Snaps(Current.Montage)) inertializer.Request(BlendInto(Current.Montage, target));
-            EnterSection(Current, target);
-            Show(Current, 0f);
+            var playback = Current;
+            EnterSection(playback, target);
+            playback.Time = Mathf.Clamp(target.start + into, target.start, target.end);
+            Show(playback, 0f);
+            OpenWindowsAt(playback, playback.Time);
             return true;
         }
 
@@ -304,6 +313,18 @@ namespace LazyDude.Animation
             }
 
             float Fraction(float time) => Mathf.Clamp01(Mathf.InverseLerp(from, to, time));
+        }
+
+        // Those that begin exactly here are left to the next Tick, as at the start of a section.
+        void OpenWindowsAt(MontagePlayback playback, float time)
+        {
+            var section = playback.Section;
+            foreach (var notify in section.notifies)
+            {
+                if (notify is not AnimNotifyState window || window.time >= time || window.End <= time) continue;
+                playback.openWindows.Add(new MontagePlayback.OpenWindow { notify = window, state = window.OnBegin(new NotifyContext(this, playback, 0f)), ticked = time });
+                if (playback.WasInterrupted || playback.Section != section) return;
+            }
         }
 
         void CloseWindows(MontagePlayback playback)
