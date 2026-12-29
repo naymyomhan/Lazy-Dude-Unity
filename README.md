@@ -15,13 +15,13 @@ Open it with Unity 6000.7.
 In the game open the Package Manager, press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.31.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.32.0
 ```
 
 Or write it into `Packages/manifest.json`:
 
 ```json
-"com.lazydude.framework": "https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.31.0"
+"com.lazydude.framework": "https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.32.0"
 ```
 
 The end of the address is the version. To update, write a newer one there; the

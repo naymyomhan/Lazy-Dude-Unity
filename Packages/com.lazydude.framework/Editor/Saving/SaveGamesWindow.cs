@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using LazyDude.EditorTools;
 using UnityEditor;
 using UnityEngine;
@@ -164,7 +166,12 @@ namespace LazyDude.Saving.EditorTools
             return row;
         }
 
-        // Without the signs of the format it reads as a list of values.
-        static string Pretty(string json) => json.Length < 2 ? json : json.Substring(1, json.Length - 2).Replace("\"", "").Replace(":", ": ").Replace(",", ", ");
+        // Without the signs of the format it reads as a list of values, and with the names of the assets in it.
+        static string Pretty(string json)
+        {
+            if (json.Length < 2) return json;
+            string text = json.Substring(1, json.Length - 2).Replace("\"", "").Replace(":", ": ").Replace(",", ", ");
+            return Regex.Replace(text, "[0-9a-f]{32}", id => AssetDatabase.GUIDToAssetPath(id.Value) is { Length: > 0 } path ? Path.GetFileNameWithoutExtension(path) : id.Value);
+        }
     }
 }

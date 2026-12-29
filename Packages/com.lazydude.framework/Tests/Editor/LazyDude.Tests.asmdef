@@ -16,6 +16,7 @@
         "LazyDude.Debugging.Editor",
         "LazyDude.Saving",
         "LazyDude.Saving.Editor",
+        "LazyDude.Tests.Runtime",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

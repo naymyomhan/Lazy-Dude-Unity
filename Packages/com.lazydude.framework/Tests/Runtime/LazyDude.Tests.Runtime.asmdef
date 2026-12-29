@@ -1,0 +1,12 @@
+{
+    "name": "LazyDude.Tests.Runtime",
+    "rootNamespace": "LazyDude",
+    "references": [
+        "LazyDude.Saving"
+    ],
+    "includePlatforms": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ]
+}

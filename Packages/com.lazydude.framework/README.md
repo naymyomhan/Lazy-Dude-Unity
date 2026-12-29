@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.31.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.32.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -176,7 +176,7 @@ name are in a last card, **Everything Else**, so nothing is hidden. The page say
 an entry in which Data Validation finds something has a mark in the list. **Compare** shows all entries beside each other, or
 those that the search leaves, when the catalog has a `DescribeAll`. For a card of your own derive from `CatalogCard`.
 
-## Save games in four steps
+## Save games in five steps
 
 1. Add `SavedObject` to everything in a scene that has to be remembered. It knows whether the object is there and active.
    What the game destroys stays gone; `MarkGone` does the same for what is still there until the scene closes, such as the
@@ -185,7 +185,10 @@ those that the search leaves, when the catalog has a `DescribeAll`. For a card o
    `[Serializable]` class, `Load` takes it back.
 3. Call `await SaveGame.Save("1", "Old Tower")` and `SaveGame.Load("1", out string problem)`. Values of the whole game go
    through `SaveGame.Set` and `SaveGame.Get`. `SaveGame.New` begins a new game. Scenes have to be in the build list.
-4. When the data changes its form, raise `SaveGame.Version` and add a step with `SaveGame.AddUpgrade`.
+4. A save game cannot hold an asset, only its name. Put `ISavedAsset` on the class of what it has to name, for example the
+   component on the root of your weapons, and create one **LazyDude > Saved Assets**: the editor fills it. `IdOf` gives the
+   identity for the save game, `Find` and `Make` give the asset or a new one of the prefab back.
+5. When the data changes its form, raise `SaveGame.Version` and add a step with `SaveGame.AddUpgrade`.
 
 **Tools > LazyDude > Save Games** shows what is in each save game.
 

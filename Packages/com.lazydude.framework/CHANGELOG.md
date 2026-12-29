@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.32.0] - 2026-12-29
+
+- New: `SavedAssets`, the list of assets that save games can name, such as the weapon that a character carries into the next
+  scene. A save game holds only the identity of the asset, which stays when it is renamed or moved; the list gives the asset
+  back, or makes a new one of the prefab. Mark what belongs into it with `ISavedAsset`: the editor fills the list by itself.
+- New: `SavedObject.Prefab` says of which prefab an object is one, in a scene and when `SavedAssets.Make` made it.
+- New: the Save Games window shows the names of such assets instead of their identities.
+- Changed: a `SavedObject` that is made while playing no longer logs an error for having no identity. Whoever makes it remembers
+  it. One that came with the scene still does, now before the first Start.
+
 ## [0.31.0] - 2026-12-29
 
 - New: `SavedObject.MarkGone` remembers that the game is done with an object although it stays until its scene closes, such as

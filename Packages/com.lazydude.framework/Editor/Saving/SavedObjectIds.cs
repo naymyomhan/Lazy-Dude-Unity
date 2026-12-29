@@ -57,13 +57,28 @@ namespace LazyDude.Saving.EditorTools
             var data = new SerializedObject(item);
             data.FindProperty("id").stringValue = Guid.NewGuid().ToString("N");
             data.ApplyModifiedPropertiesWithoutUndo();
+            NamePrefab(item);
         }
 
-        /// <summary>Gives an identity to those that have none, or that of another one.</summary>
+        // Which prefab it is one of can only be asked in the editor.
+        static void NamePrefab(SavedObject item)
+        {
+            string id = PrefabUtility.IsAnyPrefabInstanceRoot(item.gameObject) ? AssetDatabase.AssetPathToGUID(PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(item.gameObject)) : "";
+            if (item.Prefab == id) return;
+            var data = new SerializedObject(item);
+            data.FindProperty("prefab").stringValue = id;
+            data.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Gives an identity to those that have none, or that of another one, and writes down of which prefab each one is.</summary>
         public static void Complete(Scene scene)
         {
             var known = new HashSet<string>();
-            foreach (var item in In(scene)) if (item.Id == "" || !known.Add(item.Id)) { Give(item); known.Add(item.Id); }
+            foreach (var item in In(scene))
+            {
+                if (item.Id == "" || !known.Add(item.Id)) { Give(item); known.Add(item.Id); }
+                else NamePrefab(item);
+            }
         }
     }
 
@@ -81,6 +96,8 @@ namespace LazyDude.Saving.EditorTools
                 if (item.Id != "") yield return "The prefab has an identity, so all its copies would be the same object. Remove and add the component.";
                 yield break;
             }
+            if (item.TryGetComponent(out ISavedAsset _) && !PrefabUtility.IsAnyPrefabInstanceRoot(item.gameObject))
+                yield return "Save games cannot name it, because it is not one of a prefab. Drag it into the Project window to make one of it.";
             string own = item.gameObject.scene.path;
             foreach (string path in AssetDatabase.FindAssets("t:Scene", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath))
                 if (path != own && item.Id != "" && IdentitiesIn(path).Contains(item.Id)) yield return $"It has the same identity as an object in {Path.GetFileNameWithoutExtension(path)}. Press New Identity in one of them.";

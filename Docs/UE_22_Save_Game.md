@@ -11,7 +11,7 @@ SaveGame.Set("Quest", quest);  SaveGame.Get<Quest>("Quest");   // game တစ်
 - Scene ပိတ်သွားလည်း state က `SaveGame.Current` ထဲ ကျန်တာမို့ ပြန်ဝင်ရင် အတူတူ။
 - **Stays Gone** ပိတ်ထားရင် ဖျက်ခံရလည်း scene ပြန်ဖွင့်ချိန် အသစ်အတိုင်း ပြန်လာတယ် (ရန်သူ)။ နားတဲ့အခါ ရန်သူတွေ ပြန်ရှင်ဖို့ `SaveGame.Current.Remove(…)`။
 - **`MarkGone()`**: ဖျက်လိုက်သလိုပဲ မှတ်ပြီး object ကိုတော့ scene ပိတ်တဲ့အထိ ထားတယ် (သတ်ပြီးသား boss ရဲ့ အလောင်း)။ Scene ပြန်ဖွင့်ရင် မရှိတော့ဘူး။
-- ကစားရင်း `Instantiate` လုပ်တဲ့အရာတွေကို ဖန်တီးတဲ့ object က သိမ်းရမယ်။
+- ကစားရင်း `Instantiate` လုပ်တဲ့အရာတွေကို ဖန်တီးတဲ့ object က သိမ်းရမယ်၊ prefab ရဲ့ ID နဲ့ ([UE_34](UE_34_Saved_Assets.md))။
 
 ## ဖိုင် ဘယ်လိုလုံခြုံလဲ
 
@@ -25,7 +25,7 @@ SaveGame.Set("Quest", quest);  SaveGame.Get<Quest>("Quest");   // game တစ်
 
 **Tools > LazyDude > Save Games:** save တွေရဲ့ အထဲက တန်ဖိုးအကုန် ကြည့်၊ ရှာ၊ ဖျက်၊ Play Mode မှာ save / load။ F4 cheat ထဲမှာလည်း ပါတယ်။
 
-**Game မှာ:** checkpoint ရဲ့ မီး၊ ပြန်ရှင်မယ့်နေရာ၊ တစ်ခါပဲ ပေါ်တဲ့ ရန်သူ (`P5_17`)။
+**Game မှာ:** checkpoint ရဲ့ မီး၊ ပြန်ရှင်မယ့်နေရာ၊ တစ်ခါပဲ ပေါ်တဲ့ ရန်သူ (`P5_17`)၊ ကိုင်ထားတဲ့ လက်နက် (`P5_32`)။
 
 | # | စမ်းတာ | ရလဒ် |
 |---|---|---|

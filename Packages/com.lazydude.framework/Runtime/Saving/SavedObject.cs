@@ -9,14 +9,16 @@ namespace LazyDude.Saving
 {
     /// <summary>
     /// An object of a scene that save games remember: whether it is there, whether it is active, and the states of all
-    /// <see cref="ISaved{TState}"/> components on and below it. The editor gives each one an identity of its own.
+    /// <see cref="ISaved{TState}"/> components on and below it. The editor gives each one an identity of its own. One that is
+    /// made while playing has none and is not remembered by itself: whoever makes it writes down <see cref="Prefab"/> and
+    /// makes it again with <see cref="SavedAssets"/>.
     /// </summary>
     [DefaultExecutionOrder(1000)]   // its Start comes after those of the others, so a loaded state is not overwritten
     [DisallowMultipleComponent, AddComponentMenu("LazyDude/Saved Object")]
     [NoAutoStaticsCleanup]
     public class SavedObject : MonoBehaviour
     {
-        [SerializeField, HideInInspector] string id = "";
+        [SerializeField, HideInInspector] string id = "", prefab = "";
         [Tooltip("When the game destroys it or marks it as gone, it is gone for good, like something that was picked up or a boss that was beaten. Off: it is back as new when the scene opens again.")]
         [SerializeField] bool staysGone = true;
 
@@ -29,6 +31,8 @@ namespace LazyDude.Saving
 
         /// <summary>Its identity in save games.</summary>
         public string Id => id;
+        /// <summary>The identity of the prefab that it is one of, as <see cref="SavedAssets"/> knows it. Empty: of none.</summary>
+        public string Prefab { get => prefab; internal set => prefab = value; }
         /// <summary>Those that are there now.</summary>
         internal static IReadOnlyList<SavedObject> All => all;
 
@@ -49,7 +53,7 @@ namespace LazyDude.Saving
 
         internal void Settle()
         {
-            if (id == "") return;
+            if (id == "") { Debug.LogError($"{name}: it came with the scene, but it has no identity, so save games do not know it. Save the scene in the editor.", this); return; }
             if (SaveGame.Current.IsGone(id)) { gameObject.SetActive(false); Destroy(gameObject); }
             else if (SaveGame.Current.Find(id, ActiveKey) is { } record && record.json == "on" != gameObject.activeSelf) gameObject.SetActive(record.json == "on");
         }
@@ -73,8 +77,7 @@ namespace LazyDude.Saving
         void Start()
         {
             session = SaveGame.Session;
-            if (id == "") { Debug.LogError($"{name}: it has no identity yet. Save the scene in the editor. Things made while playing have to be saved by whoever makes them.", this); return; }
-            Restore();
+            if (id != "") Restore();
         }
 
         /// <summary>Takes its state from the current game.</summary>

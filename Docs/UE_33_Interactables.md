@@ -14,7 +14,7 @@ if (thing && !thing.Use(abilities))               // event ပို့၊ abili
 - `AbilitySystemComponent.CanTrigger(tag)`: ဒီ event ပို့ရင် ability တစ်ခုခု အခု စမလား။
 - Smart Object (UE_25) နဲ့ ကွာတာ: Smart Object က AI ကြိုမှာပြီး သွားသုံးဖို့၊ ဒါက player ခလုတ်နှိပ်ဖို့။
 
-**Game မှာ:** checkpoint (`Checkpoint.prefab`) က ဒါနဲ့ နားတယ်။ ရန်သူ လိုက်နေရင် **Users** က ငြင်း။
+**Game မှာ:** checkpoint (`Checkpoint.prefab`) က ဒါနဲ့ နားတယ်။ ရန်သူ လိုက်နေရင် **Users** က ငြင်း။ ကြမ်းပေါ်က လက်နက်ကိုလည်း ဒါနဲ့ ကောက်တယ်။
 
 | # | စမ်းတာ | ရလဒ် |
 |---|---|---|
