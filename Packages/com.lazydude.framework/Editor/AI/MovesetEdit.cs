@@ -108,22 +108,50 @@ namespace LazyDude.AI.EditorTools
         {
             var uses = new Dictionary<T, List<string>>();
             if (!set) return uses;
-            var opened = new Dictionary<Moveset, SerializedObject>();
-            foreach (var move in set.AllMoves)
-            {
-                var owner = OwnerOf(set, move);
-                if (!opened.TryGetValue(owner, out var data)) opened[owner] = data = new SerializedObject(owner);
-                var field = data.FindProperty("moves").GetArrayElementAtIndex(owner.moves.IndexOf(move));
-                var end = field.GetEndProperty();
-                while (field.Next(true) && !SerializedProperty.EqualContents(field, end))
+            foreach (var (part, named) in Named(set, set.AllMoves))
+                foreach (var asset in named.OfType<T>())
                 {
-                    if (field.propertyType != SerializedPropertyType.ObjectReference || field.objectReferenceValue is not T asset) continue;
                     if (!uses.TryGetValue(asset, out var moves)) uses[asset] = moves = new List<string>();
-                    if (!moves.Contains(move.name)) moves.Add(move.name);
+                    if (!moves.Contains(((Move)part).name)) moves.Add(((Move)part).name);
                 }
+            return uses;
+        }
+
+        /// <summary>The assets that inherited moves and situations of a moveset name, also those of situations that are switched off.</summary>
+        internal static List<UnityEngine.Object> Inherited(Moveset set) => Named(set, InheritedParts(set)).SelectMany(p => p.assets).Distinct().ToList();
+
+        /// <summary>Gives a moveset a copy of every inherited move and situation that names an asset.</summary>
+        internal static void OverrideWith(Moveset set, UnityEngine.Object asset)
+        {
+            foreach (var part in Named(set, InheritedParts(set)).Where(p => p.assets.Contains(asset)).Select(p => p.part))
+                if (part is Move move) Override(set, move); else Override(set, (Situation)part);
+        }
+
+        static List<object> InheritedParts(Moveset set) => !set.basedOn ? new List<object>()
+            : set.AllMoves.Where(m => !set.moves.Contains(m)).Concat<object>(set.KnownSituations.Where(s => !set.situations.Contains(s))).ToList();
+
+        // The assets that moves and situations of a moveset name, at any depth, wherever these come from.
+        static List<(object part, List<UnityEngine.Object> assets)> Named(Moveset set, IEnumerable<object> parts)
+        {
+            var found = new List<(object, List<UnityEngine.Object>)>();
+            var opened = new Dictionary<Moveset, SerializedObject>();
+            foreach (var part in parts)
+            {
+                var move = part as Move;
+                var owner = move != null ? OwnerOf(set, move) : OwnerOf(set, (Situation)part);
+                if (!opened.TryGetValue(owner, out var data)) opened[owner] = data = new SerializedObject(owner);
+                var field = data.FindProperty(move != null ? "moves" : "situations").GetArrayElementAtIndex(move != null ? owner.moves.IndexOf(move) : owner.situations.IndexOf((Situation)part));
+                var end = field.GetEndProperty();
+                var assets = new List<UnityEngine.Object>();
+                for (bool inside = true; field.Next(inside) && !SerializedProperty.EqualContents(field, end);)
+                {
+                    inside = field.propertyType is SerializedPropertyType.Generic or SerializedPropertyType.ManagedReference;
+                    if (field.propertyType == SerializedPropertyType.ObjectReference && field.objectReferenceValue is { } asset && asset) assets.Add(asset);
+                }
+                found.Add((part, assets));
             }
             foreach (var data in opened.Values) data.Dispose();
-            return uses;
+            return found;
         }
         #endregion
 
@@ -163,6 +191,23 @@ namespace LazyDude.AI.EditorTools
             Change(set, "Add Situation", () => set.situations.Insert(0, situation));
             return situation;
         }
+
+        /// <summary>
+        /// Takes a move over from another moveset, with everything that it does at the same time, and chooses it in a stretch of
+        /// distance. The assets that it names stay the same ones.
+        /// </summary>
+        public static Move Take(Moveset set, Moveset from, Move move, MoveBand into)
+        {
+            var owner = OwnerOf(from, move);
+            Move own = null;
+            FromCopy(owner, copy => own = copy.moves[owner.moves.IndexOf(move)]);
+            own.name = Free(move.name, n => set.FindMove(n) != null);
+            Change(set, "Take Move", () => { set.moves.Add(own); Choose(into, own); });
+            return own;
+        }
+
+        /// <summary>Chooses a move in a stretch of distance, as often as the others there on average.</summary>
+        internal static void Choose(MoveBand band, Move move) => band.choices.Add(new MoveChoice { move = move.name, weight = Mathf.Max(1f, band.choices.Count == 0 ? 100f : band.choices.Average(c => c.weight)) });
 
         /// <summary>Copies a move of its own.</summary>
         public static Move Duplicate(Moveset set, Move move)

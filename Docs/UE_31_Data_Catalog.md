@@ -13,7 +13,7 @@ Window က ဘာ data မှ မသိမ်းဘူး။ ပြင်တာ 
 | ၁ | 0.19.0 | စာရင်း၊ ကတ်၊ ဇယား၊ မျှသုံးသတိပေး၊ situation အဖွင့်/အပိတ် |
 | ၂ | 0.20.0 | Moveset ကတ်မှာ move နဲ့ % ပြင်၊ ဂိမ်းရဲ့ field ကို situation နဲ့ တွဲ၊ entry အားလုံးကို ယှဉ်ပြတဲ့ စာမျက်နှာ |
 | ၃က | 0.24.0 | Entry အသစ် ဖန်တီး၊ ဖျက် |
-| ၃ခ | နောက် (spec အောက်မှာ) | မျှသုံး asset ကို ဒီတစ်ခုအတွက်ပဲ ခွဲ။ တခြား entry ဆီက move ယူ။ Move ရဲ့ လိုအပ်ချက် (`Missing`) |
+| ၃ခ | 0.25.0 | မျှသုံး asset ကို ဒီတစ်ခုအတွက်ပဲ ခွဲ။ တခြား entry ဆီက move ယူ။ Move ရဲ့ လိုအပ်ချက် (`Missing`) |
 | ၄ | နောက် | ခုတ်ချက်အသစ်: clip တစ်ခု (သို့) အများကြီးဆက်ပြီး၊ ထိချိန်၊ warp ဖြည့်ရင် montage ဆောက်ပေး |
 
 အောက်က အသေးစိတ်က အဆင့် ၁ နဲ့ ၂၊ အဆင့် ၃ က နောက်ဆုံးမှာ။ အဆင့် ၄ ကို အဲ့အဆင့် စတဲ့အခါ ဒီဖိုင်မှာ ထပ်ရေးမယ်။
@@ -129,7 +129,7 @@ Moveset window က အတန်းတိုင်းမှာ၊ catalog ရဲ�
 | M40 | နောက်ဆုံး အားကိုးရတာ ပိတ်၊ မရှိတော့တဲ့ နာမည် ပိတ်ထား | Data Validation က ပြော | အောင် |
 | E10 | ပိတ် / ဖွင့် / နာမည်ပြောင်း / ဖျက် / ရွှေ့ | Undo ရ၊ `off` က နာမည်အတိုင်း လိုက် | အောင် |
 
-## Entry အသစ်၊ ဖျက်၊ ခွဲ (အဆင့် ၃: ၃က ပြီး၊ ၃ခ ကျန်)
+## Entry အသစ်၊ ဖျက်၊ ခွဲ (အဆင့် ၃)
 
 အဆင့် ၁၊ ၂ က **ရှိပြီးသား** entry ကို ပြင်ဖို့။ အဆင့် ၃ က entry ကိုယ်တိုင်ကို **ဖန်တီး၊ ဖျက်** ဖို့နဲ့ entry တစ်ခုကို တခြားတွေဆီက **ခွဲထုတ်** ဖို့။ Project window ထဲမှာ ဖိုင်တွေ လိုက်ကူး၊ နာမည်လိုက်ပြောင်း၊ reference လိုက်ပြန်ချိတ်ရတဲ့ အလုပ်ကို ဒီ window က အကုန် လုပ်ပေးတယ်။
 
@@ -190,18 +190,26 @@ Entry ရဲ့ ခေါင်းစီးမှာ ခလုတ်။
 
 1. ဒီ entry ထဲက အဲ့ asset ကို ညွှန်တဲ့ **နေရာတိုင်း** အသစ်ဆီ ပြောင်းတယ်။ တခြား entry တွေ ဘာမှ မပြောင်းဘူး။
 2. **လမ်းမှာ မျှသုံးထားတာ** ရှိရင် အဲ့ဒါပါ ကိုယ်ပိုင် ဖြစ်ရတယ်။ ဥပမာ ပစ်လွှတ်တဲ့ဟာကို မျှသုံးခုတ်ချက်က ညွှန်ထားရင် ခုတ်ချက်ပါ ကူးရမယ်။ စာရင်းမှာ အကုန် ပြထားတယ်။
-3. **ဆက်ခံထားတဲ့ move / situation** ကနေ ညွှန်ထားရင် အဲ့ဒါကို အရင် ဒီ moveset ရဲ့ ကိုယ်ပိုင် လုပ်တယ် (**Change It Here** အတိုင်း)၊ မိဘ moveset ကို မထိဘူး။ Core က AI ကို မသိလို့ ဒါကို ကတ်က လုပ်ပေးတယ်:
+3. **ဆက်ခံထားတဲ့ move / situation** ကနေ ညွှန်ထားရင် အဲ့ဒါကို အရင် ဒီ moveset ရဲ့ ကိုယ်ပိုင် လုပ်တယ် (**Change It Here** အတိုင်း)၊ မိဘ moveset ကို မထိဘူး။ Core က AI ကို မသိဘူး၊ ဘယ် asset အမျိုးအစားက မိဘဆီက ဘာယူထားလဲ ဆိုတာကို ဒီ class က ပြောပေးတယ် (သူ့ဘာသာ တွေ့တယ်):
 
    ```csharp
-   /// Makes everything this entry's own that leads to the asset but is only inherited.
-   public virtual void Own(Object asset) { }        // CatalogCard; the Moveset card overrides it
+   public abstract class CatalogInheritance<T>      // MovesetInheritance in LazyDude.AI.Editor
+   {
+       protected abstract T BaseOf(T heir);                     // what it is based on
+       protected abstract IEnumerable<Object> Takes(T heir);    // the assets in what it takes over
+       protected abstract void Own(T heir, Object asset);       // a copy of each part that names the asset
+   }
    ```
-4. Prefab variant က မိဘဆီက reference ယူထားရင် variant မှာ override ဖြစ်တယ်၊ မိဘ မပြောင်း။
-5. **Undo:** ကူးထားတာတွေ အကုန် ရှိပြီးမှ reference တွေကို တစ်ခါတည်း ပြောင်းတယ်၊ **Ctrl+Z တစ်ချက်** နဲ့ အကုန် အရင်အတိုင်း။ Unity ရဲ့ Undo က ဖိုင်တွေကို မသိလို့ ကူးထားတဲ့ ဖိုင်တွေ ကျန်နေတယ် (Redo က အဲ့ဒါကို ပြန်လိုတယ်)။ ဒါကြောင့် စာမျက်နှာက "ဘယ်သူမှ မသုံးတဲ့ ဖိုင် ကျန်နေတယ်" လို့ နာမည်နဲ့ ပြပြီး **Move to Trash** ခလုတ် ပေးတယ်။
+
+   Spec မှာ ကတ်က လုပ်ဖို့ ရေးထားခဲ့တယ်။ ကတ်က ပြထားတဲ့ asset ကိုပဲ သိတယ်၊ ခုလေးတင် ကူးလိုက်တဲ့ moveset နဲ့ ကတ်မရှိတဲ့ moveset ကို မသိဘူး၊ ဒါကြောင့် အမျိုးအစားအလိုက် ပြောင်းလိုက်တယ်။ ရလာတာ နောက်ထပ်: **ဘယ်သူတွေ မျှသုံးနေလဲ** ဆိုတာ ပိုမှန်သွားတယ် (ဆက်ခံထားတဲ့ move ကို ကိုယ်ပိုင်နဲ့ အစားထိုးထားတဲ့ကောင်က မိဘရဲ့ ခုတ်ချက်ကို မသုံးတော့ဘူး)၊ **New…** မှာ ဆက်ခံထားတဲ့ ခုတ်ချက်ကို ခြစ်ရင် မိဘ moveset တစ်ခုလုံး မကူးတော့ဘဲ အဲ့ move ပဲ ကိုယ်ပိုင် ဖြစ်တယ်။
+4. Prefab variant က မိဘဆီက reference ယူထားရင် variant မှာ override ဖြစ်တယ်၊ မိဘ မပြောင်း။ ပြောင်းပြန်: ဒီ entry ကိုယ်တိုင်က တခြားတွေရဲ့ မိဘဆိုရင် သူတို့ဆီမှာ အရင်တန်ဖိုးကို override အဖြစ် မှတ်ပေးတယ်၊ ဒါကြောင့် သူတို့လည်း မပြောင်းဘူး။
+5. **Undo:** ကူးထားတာတွေ အကုန် ရှိပြီးမှ reference တွေကို တစ်ခါတည်း ပြောင်းတယ်၊ **Ctrl+Z တစ်ချက်** နဲ့ အကုန် အရင်အတိုင်း။ Unity ရဲ့ Undo က ဖိုင်တွေကို မသိလို့ ကူးထားတဲ့ ဖိုင်တွေ ကျန်နေတယ် (Redo က အဲ့ဒါကို ပြန်လိုတယ်)။ ဒါကြောင့် စာမျက်နှာက "ဘယ်သူမှ မသုံးတဲ့ ဖိုင် ကျန်နေတယ်" လို့ နာမည်နဲ့ ပြပြီး **Move to Trash** ခလုတ် ပေးတယ်။ နှိပ်ပြီးရင် Redo မရတော့ဘူး။
+6. **ခလုတ် မပေါ်တဲ့ဟာ:** စာရင်းထဲက entry ကိုယ်တိုင် (လက်နက်လို)။ အဲ့စာရင်းမှာ New… နဲ့ လုပ်ပြီး ဒီမှာ ရွေး။
+7. **နာမည်:** တခြားတစ်ကောင်ရဲ့ စကားလုံး ပါရင် အဲ့ဒါကို ဒီကောင်ရဲ့ စကားလုံးနဲ့ အစားထိုး (`Config_Guard` → `Config_Captain`)၊ မပါရင် နောက်မှာ ထည့်။ ရှိပြီးသားဆိုရင် `_2`။ ပြင်လို့ရတယ်။
 
 ### Move ကို တခြား entry ဆီက ယူ
 
-Situation ရဲ့ အသေးစိတ်မှာ move ထည့်တဲ့ menu က အခု ဒီ moveset ရဲ့ move တွေပဲ ပြတယ်။ အောက်မှာ **From Another** ထပ်ပါမယ်: ဒီ catalog ထဲက တခြား entry တွေရဲ့ moveset တစ်ခုစီနဲ့ သူ့ move တွေ။ ရွေးလိုက်ရင် move ကို (သူနဲ့တစ်ပြိုင်တည်း လုပ်တာတွေပါ) ဒီ moveset ထဲ ကူးပြီး ဒီအကွာအဝေးမှာ ချက်ချင်း ထည့်တယ်။ နာမည်တူ ရှိရင် "Thrust 2"။ Move က ညွှန်ထားတဲ့ ခုတ်ချက် asset က **မျှသုံးလျက်**၊ ခွဲချင်ရင် Make Its Own။
+Situation ရဲ့ အသေးစိတ်မှာ move ထည့်တဲ့ menu က အခု ဒီ moveset ရဲ့ move တွေပဲ ပြတယ်။ အောက်မှာ **From Another** ထပ်ပါမယ်: ဒီ catalog ထဲက တခြား entry တွေရဲ့ moveset တစ်ခုစီနဲ့ သူ့ move တွေ။ နှစ်ကောင်လုံး မိဘ moveset တစ်ခုတည်းက ရထားတဲ့ move ကို မပြဘူး။ ရွေးလိုက်ရင် move ကို (သူနဲ့တစ်ပြိုင်တည်း လုပ်တာတွေပါ) ဒီ moveset ထဲ ကူးပြီး ဒီအကွာအဝေးမှာ ချက်ချင်း ထည့်တယ်။ နာမည်တူ ရှိရင် "Thrust 2"။ Move က ညွှန်ထားတဲ့ ခုတ်ချက် asset က **မျှသုံးလျက်**၊ ခွဲချင်ရင် Make Its Own။
 
 ### Move ရဲ့ လိုအပ်ချက် (`Missing`)
 
@@ -211,7 +219,7 @@ Situation ရဲ့ အသေးစိတ်မှာ move ထည့်တဲ့
 /// A move that not everybody can do. Next to StateTask, in LazyDude.AI.
 public interface IMoveNeeds
 {
-    /// What the entry lacks for it, in a sentence; null when it has everything.
+    /// What the entry lacks for it, in a few words such as "needs a shield"; null when it has everything.
     string Missing(Object entry);
 }
 ```
@@ -220,7 +228,7 @@ public interface IMoveNeeds
 |---|---|
 | Menu ထဲမှာ | မီးမှိန်၊ ဘာလိုလဲ ဘေးမှာ ("needs a shield")၊ ရွေးလို့မရ |
 | စာမျက်နှာမှာ | သုံးထားပြီးသား move ဆိုရင် အမှားအဖြစ် ပြ |
-| Data Validation (command line ပါ) | Entry ရဲ့ အမှားအဖြစ် ပြော။ **ရွေးဖြစ်နိုင်တဲ့ move** တွေပဲ: ပိတ်ထားတဲ့ situation၊ ဘယ်သူမှ မရွေးတဲ့ ဆက်ခံထားတဲ့ move က အမှား မဟုတ် |
+| Data Validation (command line ပါ) | Entry ရဲ့ အမှားအဖြစ် ပြော။ **ရွေးဖြစ်နိုင်တဲ့ move** တွေပဲ: ပိတ်ထားတဲ့ situation၊ ဘယ်သူမှ မရွေးတဲ့ ဆက်ခံထားတဲ့ move က အမှား မဟုတ်။ Scene ထဲမှာ ချထားတဲ့ဟာကိုလည်း စစ်တယ်၊ အဲ့ဒီမှာ prefab နဲ့ မတူတဲ့ asset ကို သုံးထားနိုင်လို့ |
 | မကြေညာထားတဲ့ move | အမြဲ ရွေးလို့ရ |
 
 `WhyNot()` နဲ့ မတူဘူး: `WhyNot()` က ဆော့နေတုန်း "**အခု** လုပ်လို့ မရသေးတာ" (နေရာမရှိ၊ cooldown)။ `Missing` က ဒီ entry က "**ဘယ်တော့မှ** မလုပ်နိုင်တာ"။ ဆော့ချိန်မှာ မမေးဘူး၊ editor မှာပဲ။
@@ -243,6 +251,7 @@ public interface IMoveNeeds
 
 - Unity 6000.7.1f1 မှာ စမ်းပြီးသား: variant ကို `AssetDatabase.CopyAsset` နဲ့ ကူးရင် မိဘတူ variant ဖြစ်တယ်၊ အထဲက နာမည်က ဖိုင်နာမည်အတိုင်း ပြောင်းတယ်။ Prefab ရဲ့ instance ကို `SaveAsPrefabAsset` နဲ့ သိမ်းရင် [variant ဖြစ်တယ်](https://docs.unity.com/en-us/engine/6000.7/script-reference/unityeditor/prefabutility/saveasprefabasset)။ Undo က reference ကို ပြန်ပေးတယ်၊ ဖိုင်ကို မဖယ်ဘူး၊ Redo ရတယ်။
 - [`Undo.RegisterCreatedObjectUndo`](https://docs.unity.com/en-us/engine/current/script-reference/unityeditor/undo/registercreatedobjectundo) က `CreateAsset` နဲ့ သိမ်းထားတဲ့ asset ကို မှတ်မပေးဘူး၊ ဒါကြောင့် ဖိုင်အတွက် Undo ကို မအားကိုးဘူး။
+- Unity 6000.7.1f1 မှာ စမ်းပြီးသား: မိဘ prefab ပြောင်းတာက variant ဆီကို **ဖိုင်သိမ်းမှ** ရောက်တယ်၊ တန်ဖိုးတူနေတုန်း variant မှာ ရေးတာက override မဖြစ်ဘူး။ ဒါကြောင့် မိဘကို အရင်သိမ်းပြီးမှ variant မှာ အရင်တန်ဖိုးကို ပြန်မှတ်တယ်။ Undo က prefab ဖိုင်တွေကိုပါ ပြန်ရေးပေးတယ်။
 - [`AssetDatabase.MoveAssetsToTrash`](https://docs.unity.com/en-us/engine/current/script-reference/unityeditor/assetdatabase/moveassetstotrash) က မရတဲ့ဖိုင်တွေကို ပြန်ပြောတယ်။ Version control ချိတ်ထားရင် trash ထဲ ရောက်မယ်လို့ အာမမခံဘူး၊ အဲ့အခါ version control ကနေ ပြန်ယူရမယ်။
 - [Unreal ရဲ့ Delete Assets](https://dev.epicgames.com/documentation/en-us/unreal-engine/working-with-assets-in-unreal-engine) က ညွှန်နေတာတွေ ပြပြီး Replace References နဲ့ Force Delete ပေးတယ်၊ Force Delete က data ပျက်နိုင်တယ်လို့ သတိပေးထားတယ်။ ဒါကြောင့် ဒီမှာ မထည့်ဘူး။
 - စာရင်းတွက်တာ: asset တစ်ခုကို တစ်ခါပဲ ဖတ်ပြီး မှတ်ထားမယ်၊ entry တစ်ခုစီအတွက် အစကနေ ပြန်မလိုက်ဘူး။ Entry ၁၀၀ နဲ့ asset ၁၀၀၀ မှာ New က ၀.၃ စက္ကန့်၊ Delete က ၀.၃ စက္ကန့်။
@@ -265,11 +274,11 @@ public interface IMoveNeeds
 | DC30 | သူသုံးတဲ့ asset ကို entry မဟုတ်တဲ့ ဖိုင်က ညွှန်နေ | အဲ့ asset ကျန်ခဲ့၊ ဘယ်သူ ညွှန်လဲ ပြ | ၃က အောင် |
 | DC31 | `Grows` က `false`၊ Play Mode | ခလုတ် မပေါ်၊ Play Mode မှာ မရ | ၃က အောင် |
 | DC32 | Entry ၁၀၀ နဲ့ asset ၁၀၀၀ | New ရဲ့ စာရင်း ၁ စက္ကန့်အတွင်း ပေါ် | ၃က အောင် |
-| DC33 | Make Its Own: ကတ်၊ ဇယားအတန်း၊ နှစ်နေရာက ညွှန်ထားတာ | ဒီ entry ရဲ့ နေရာတိုင်း အသစ်၊ တခြား entry မပြောင်း | ၃ခ |
-| DC34 | ဆက်ခံထားတဲ့ move၊ variant က မိဘဆီက ယူထားတဲ့ reference | Move က ကိုယ်ပိုင် / variant မှာ override၊ မိဘ မပြောင်း | ၃ခ |
-| DC35 | လမ်းမှာ မျှသုံးထားတာ ရှိ | အဲ့ဒါပါ စာရင်းမှာပါ၊ ကူးပြီး ချိတ် | ၃ခ |
-| DC36 | Undo တစ်ချက်၊ Redo | reference အကုန် အရင်အတိုင်း၊ ကျန်တဲ့ဖိုင် ပြ၊ Redo မှာ ပြန်ချိတ် | ၃ခ |
-| DC37 | တခြား entry ဆီက move ယူ၊ နာမည်တူ ရှိ | ကူးပြီး ထည့်၊ "… 2"၊ မူရင်း moveset မပြောင်း၊ Undo ရ | ၃ခ |
-| DC38 | `Missing`: ပြည့်၊ မပြည့်၊ မကြေညာထား | ရ၊ မရ + အကြောင်းပြ၊ ရ | ၃ခ |
-| DC39 | မပြည့်တဲ့ move ကို သုံးထားပြီးသား၊ ပိတ်ထားတဲ့ situation ကပဲ သုံး | Data Validation က ပြော၊ မပြော | ၃ခ |
-| DC40 | Moveset မပါတဲ့ catalog မှာ New၊ Delete၊ Make Its Own | AI assembly မလိုဘဲ အလုပ်လုပ် | ၃က အောင်၊ ၃ခ |
+| DC33 | Make Its Own: ကတ်၊ ဇယားအတန်း၊ နှစ်နေရာက ညွှန်ထားတာ | ဒီ entry ရဲ့ နေရာတိုင်း အသစ်၊ တခြား entry မပြောင်း | ၃ခ အောင် |
+| DC34 | ဆက်ခံထားတဲ့ move၊ variant က မိဘဆီက ယူထားတဲ့ reference | Move က ကိုယ်ပိုင် / variant မှာ override၊ မိဘ မပြောင်း | ၃ခ အောင် |
+| DC35 | လမ်းမှာ မျှသုံးထားတာ ရှိ | အဲ့ဒါပါ စာရင်းမှာပါ၊ ကူးပြီး ချိတ် | ၃ခ အောင် |
+| DC36 | Undo တစ်ချက်၊ Redo | reference အကုန် အရင်အတိုင်း၊ ကျန်တဲ့ဖိုင် ပြ၊ Redo မှာ ပြန်ချိတ် | ၃ခ အောင် |
+| DC37 | တခြား entry ဆီက move ယူ၊ နာမည်တူ ရှိ | ကူးပြီး ထည့်၊ "… 2"၊ မူရင်း moveset မပြောင်း၊ Undo ရ | ၃ခ အောင် |
+| DC38 | `Missing`: ပြည့်၊ မပြည့်၊ မကြေညာထား | ရ၊ မရ + အကြောင်းပြ၊ ရ | ၃ခ အောင် |
+| DC39 | မပြည့်တဲ့ move ကို သုံးထားပြီးသား၊ ပိတ်ထားတဲ့ situation ကပဲ သုံး | Data Validation က ပြော၊ မပြော | ၃ခ အောင် |
+| DC40 | Moveset မပါတဲ့ catalog မှာ New၊ Delete၊ Make Its Own | AI assembly မလိုဘဲ အလုပ်လုပ် | အောင် |

@@ -37,19 +37,16 @@ namespace LazyDude.EditorTools
         /// <summary>Moves files to the trash of the system; another way in a test.</summary>
         internal static Func<string[], List<string>, bool> toTrash = AssetDatabase.MoveAssetsToTrash;
 
-        readonly Dictionary<string, HashSet<string>> namedBy = new Dictionary<string, HashSet<string>>();
-        readonly HashSet<string> onlySaved = new HashSet<string>();
+        readonly Dictionary<string, HashSet<string>> namedBy;
+        readonly HashSet<(string used, string scene)> onlySaved = new HashSet<(string, string)>();
         readonly List<Part> parts;
 
         /// <param name="entry">The asset, or the root of the prefab.</param>
         public CatalogRemoval(CatalogGraph graph, Object entry)
         {
             (Entry, Path) = (entry, AssetDatabase.GetAssetPath(entry));
-            parts = graph.From(entry).Where(p => !graph.IsEntry(p.asset)).Select(p => new Part { Asset = p.asset, Path = AssetDatabase.GetAssetPath(p.asset), Depth = p.depth }).ToList();
-            foreach (string path in parts.Select(p => p.Path).Append(Path)) namedBy[path] = new HashSet<string>();
-            foreach (string file in AssetDatabase.GetAllAssetPaths().Where(p => (p.StartsWith("Assets/") || p.StartsWith("ProjectSettings/")) && !Mute.Contains(System.IO.Path.GetExtension(p)) && !AssetDatabase.IsValidFolder(p)))
-                foreach (string used in AssetDatabase.GetDependencies(file, false)) Name(used, file);
-            LookAtWhatIsNotSaved(graph);
+            parts = graph.From(entry, true).Where(p => !graph.IsEntry(p.asset)).Select(p => new Part { Asset = p.asset, Path = AssetDatabase.GetAssetPath(p.asset), Depth = p.depth }).ToList();
+            namedBy = NamedBy(graph, parts.Select(p => p.Path).Append(Path), onlySaved);
             Settle();
             foreach (var part in parts) part.IsFree = part.On;
         }
@@ -76,23 +73,34 @@ namespace LazyDude.EditorTools
         public List<string> Do()
         {
             if (Users.Count > 0) throw new InvalidOperationException("It is still used.");
+            return Trash(Files);
+        }
+
+        /// <summary>Moves files to the trash, and removes the folders that are empty then.</summary>
+        /// <returns>Those that could not be moved.</returns>
+        internal static List<string> Trash(string[] files)
+        {
             var failed = new List<string>();
-            string[] files = Files;
             toTrash(files, failed);
             foreach (string file in files)
-                for (string folder = FolderOf(file); folder != "Assets" && AssetDatabase.IsValidFolder(folder) && !Directory.EnumerateFileSystemEntries(folder).Any(); folder = FolderOf(folder)) AssetDatabase.DeleteAsset(folder);
+                for (string folder = CatalogFile.FolderOf(file); folder != "Assets" && AssetDatabase.IsValidFolder(folder) && !Directory.EnumerateFileSystemEntries(folder).Any(); folder = CatalogFile.FolderOf(folder)) AssetDatabase.DeleteAsset(folder);
             return failed;
         }
 
-        static string FolderOf(string path) => System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
-
-        void Name(string used, string by) { if (used != by && namedBy.TryGetValue(used, out var some)) some.Add(by); }
-
-        // Files tell how things were saved. What has changed since then, in assets and in the scenes that are open, counts as well.
-        void LookAtWhatIsNotSaved(CatalogGraph graph)
+        /// <summary>The files, and the scenes that are open, that name some files.</summary>
+        /// <param name="graph">What the assets refer to now.</param>
+        /// <param name="paths">The files that are asked for.</param>
+        /// <param name="onlySaved">Gets the files with the scenes that only named them when they were saved last.</param>
+        internal static Dictionary<string, HashSet<string>> NamedBy(CatalogGraph graph, IEnumerable<string> paths, HashSet<(string, string)> onlySaved = null)
         {
+            var namedBy = paths.Distinct().ToDictionary(p => p, _ => new HashSet<string>());
+            void Name(string used, string by) { if (used != by && namedBy.TryGetValue(used, out var some)) some.Add(by); }
+            foreach (string file in AssetDatabase.GetAllAssetPaths().Where(p => (p.StartsWith("Assets/") || p.StartsWith("ProjectSettings/")) && !Mute.Contains(System.IO.Path.GetExtension(p)) && !AssetDatabase.IsValidFolder(p)))
+                foreach (string used in AssetDatabase.GetDependencies(file, false)) Name(used, file);
+
+            // Files tell how things were saved. What has changed since then, in assets and in the scenes that are open, counts as well.
             foreach (var asset in Resources.FindObjectsOfTypeAll<Object>().Where(o => EditorUtility.IsPersistent(o) && EditorUtility.IsDirty(o)).Select(CatalogGraph.Main).Where(m => m && CatalogGraph.IsData(m)).Distinct().ToList())
-                foreach (var used in graph.LeadsTo(asset)) Name(AssetDatabase.GetAssetPath(used), AssetDatabase.GetAssetPath(asset));
+                foreach (var used in graph.Names(asset)) Name(AssetDatabase.GetAssetPath(used), AssetDatabase.GetAssetPath(asset));
             for (int i = 0; i < SceneManager.sceneCount; i++)
             {
                 var scene = SceneManager.GetSceneAt(i);
@@ -101,8 +109,9 @@ namespace LazyDude.EditorTools
                 var used = EditorUtility.CollectDependencies(roots).Where(EditorUtility.IsPersistent).Select(AssetDatabase.GetAssetPath)
                     .Concat(roots.SelectMany(r => r.GetComponentsInChildren<Transform>(true)).Where(t => PrefabUtility.IsAnyPrefabInstanceRoot(t.gameObject)).Select(t => PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(t.gameObject))).ToHashSet();
                 foreach (string path in used) Name(path, scene.path == "" ? Untitled : scene.path);
-                if (scene.path != "" && namedBy[Path].Contains(scene.path) && !used.Contains(Path)) onlySaved.Add(scene.path);
+                if (onlySaved != null) foreach (var (path, by) in namedBy) if (by.Contains(scene.path) && !used.Contains(path)) onlySaved.Add((path, scene.path));
             }
+            return namedBy;
         }
 
         // What nobody names who stays. One after the other falls out of it, until nothing changes any more.
@@ -121,8 +130,8 @@ namespace LazyDude.EditorTools
         string How(string by)
         {
             if (by == Untitled) return "it is in there";
-            if (by.EndsWith(".unity", StringComparison.OrdinalIgnoreCase)) return onlySaved.Contains(by) ? "it is in there as the scene was saved last; save it" : "it is in there";
-            return AssetDatabase.LoadMainAssetAtPath(by) is GameObject prefab && CatalogCopy.BaseOf(prefab) is { } parent && AssetDatabase.GetAssetPath(parent) == Path ? "is a variant of it" : "refers to it";
+            if (by.EndsWith(".unity", StringComparison.OrdinalIgnoreCase)) return onlySaved.Contains((Path, by)) ? "it is in there as the scene was saved last; save it" : "it is in there";
+            return AssetDatabase.LoadMainAssetAtPath(by) is GameObject prefab && CatalogTwins.BaseOf(prefab) is { } parent && AssetDatabase.GetAssetPath(parent) == Path ? "is a variant of it" : "refers to it";
         }
     }
 }

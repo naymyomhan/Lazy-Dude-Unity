@@ -19,7 +19,7 @@ namespace LazyDude.AI.EditorTools
         /// </summary>
         public static MovesetCard Moveset(this CatalogPage page, string title, Moveset moveset)
         {
-            var card = new MovesetCard(title, moveset);
+            var card = new MovesetCard(title, moveset, page);
             page.Add(card);
             return card;
         }
@@ -44,13 +44,17 @@ namespace LazyDude.AI.EditorTools
         }
 
         readonly Moveset set;
+        readonly CatalogPage page;
         readonly List<(string situation, Object asset, string[] fields)> with = new List<(string, Object, string[])>();
         readonly VisualElement rows = new VisualElement();
         readonly List<Row> built = new List<Row>();
         readonly HashSet<string> open = new HashSet<string>();
         string order;
 
-        internal MovesetCard(string title, Moveset set) : base(title) => this.set = set;
+        internal MovesetCard(string title, Moveset set, CatalogPage page) : base(title) => (this.set, this.page) = (set, page);
+
+        /// <summary>What it shows.</summary>
+        internal Moveset Set => set;
 
         /// <summary>
         /// Shows fields of another asset with a situation, such as the setting that makes an event happen. They are left out
@@ -68,6 +72,16 @@ namespace LazyDude.AI.EditorTools
         public override IEnumerable<(Object asset, IReadOnlyList<string> fields)> Parts => with.Select(w => (w.asset, (IReadOnlyList<string>)w.fields));
         /// <inheritdoc/>
         public override string Shape => base.Shape + string.Concat(with.Select(w => $" {w.situation}:{string.Join(",", w.fields)}"));
+
+        /// <summary>Moves that it may choose, although the entry cannot do them. One that nobody chooses, or only a situation that is switched off, does no harm.</summary>
+        public override void Check(List<string> problems)
+        {
+            if (!set || !page.Entry) return;
+            var chosen = set.AllSituations.SelectMany(s => s.bands.SelectMany(b => b.choices).Where(c => c.weight > 0f).Select(c => (c.move, situation: s.name))).Distinct();
+            foreach (var some in chosen.GroupBy(c => c.move))
+                if (set.FindMove(some.Key)?.Missing(page.Entry) is { } missing)
+                    problems.Add($"{Title}: it may choose '{some.Key}' in {string.Join(", ", some.Select(c => $"'{c.situation}'"))}, but {missing}. Give it what is missing, or take the move out there.");
+        }
 
         /// <inheritdoc/>
         public override VisualElement Build()
@@ -146,7 +160,7 @@ namespace LazyDude.AI.EditorTools
             if (row.detailed == lists || row.detailed != null && IsUsed(row.details)) return;
             row.detailed = lists;
             row.details.Clear();
-            row.details.Add(MovesetDetails.Of(set, situation, -1, to => Go(row, to)));
+            row.details.Add(MovesetDetails.Of(set, situation, -1, to => Go(row, to), page));
         }
 
         static bool IsUsed(VisualElement part) => part.focusController?.focusedElement is VisualElement at && part.Contains(at);

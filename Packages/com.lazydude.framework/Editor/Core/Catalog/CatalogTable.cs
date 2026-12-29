@@ -23,6 +23,10 @@ namespace LazyDude.EditorTools
         readonly List<Column> columns = new List<Column>();
         readonly List<(Label label, T asset, int column)> texts = new List<(Label, T, int)>();
         readonly HashSet<T> unfolded = new HashSet<T>();
+        readonly Dictionary<T, Button> owns = new Dictionary<T, Button>();
+        VisualElement table;
+        IReadOnlyCollection<Object> shared = Array.Empty<Object>();
+        Action<Object> own;
 
         internal CatalogTable(string title, IEnumerable<T> assets) : base(title) => this.assets = assets.Where(a => a).Distinct().ToList();
 
@@ -65,6 +69,7 @@ namespace LazyDude.EditorTools
         public override VisualElement Build()
         {
             texts.Clear();
+            owns.Clear();
             if (assets.Count == 0) return EditorUi.Hint("There are none here.");
             var data = assets.ToDictionary(a => a, a => new SerializedObject(a));
             var content = new VisualElement();
@@ -75,14 +80,15 @@ namespace LazyDude.EditorTools
                 if (example == null) content.Add(Problem($"{typeof(T).Name} has no field '{field.path}'."));
                 else (field.width, field.tooltip) = (WidthOf(example), example.tooltip);
             }
-            var table = EditorUi.Box("catalog__table");
-            var head = EditorUi.Box("catalog__row catalog__row--head", EditorUi.Text("", "catalog__fold"), EditorUi.Text("Name", "catalog__name"));
+            table = EditorUi.Box("catalog__table");
+            var head = EditorUi.Box("catalog__row catalog__row--head", EditorUi.Text("", "catalog__fold"), EditorUi.Text("Name", "catalog__name"), EditorUi.Box("catalog__own"));
             foreach (var column in columns.Where(c => c.width > 0f)) head.Add(Cell(column, new Label(column is ButtonColumn ? "" : column.title) { tooltip = column.tooltip }));
             table.Add(head);
             foreach (var asset in assets) table.Add(Row(asset, data[asset]));
             var scroll = new ScrollView(ScrollViewMode.Horizontal);
             scroll.Add(table);
             content.Add(scroll);
+            ShowOwn();
             return content;
         }
 
@@ -103,7 +109,9 @@ namespace LazyDude.EditorTools
             Fold();
             var name = new Button(() => EditorGUIUtility.PingObject(asset)) { text = asset.name, tooltip = asset.name + "\nClick to find it in the Project window." };
             name.AddToClassList("catalog__name");
-            var row = EditorUi.Box("catalog__row", fold, name);
+            owns[asset] = EditorUi.Button(OwnText, OwnTip, () => own?.Invoke(asset));
+            // Beside the name, where it is seen however wide the table is.
+            var row = EditorUi.Box("catalog__row", fold, name, EditorUi.Box("catalog__own", owns[asset]));
             for (int i = 0; i < columns.Count; i++)
             {
                 var column = columns[i];
@@ -116,6 +124,20 @@ namespace LazyDude.EditorTools
             }
             row.Bind(data);
             return EditorUi.Box("catalog__entry", row, whole);
+        }
+
+        /// <inheritdoc/>
+        internal override bool Offer(IReadOnlyCollection<Object> some, Action<Object> make)
+        {
+            (shared, own) = (some, make);
+            if (table != null) ShowOwn();
+            return true;
+        }
+
+        void ShowOwn()
+        {
+            foreach (var (asset, button) in owns) EditorUi.Show(button, shared.Contains(asset));
+            table.EnableInClassList("catalog__table--shared", owns.Keys.Any(a => shared.Contains(a)));
         }
 
         // Without the [Header] and [Space] above the field, which would hide the value.

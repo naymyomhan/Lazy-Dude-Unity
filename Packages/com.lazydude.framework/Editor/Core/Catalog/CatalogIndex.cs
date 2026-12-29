@@ -16,6 +16,7 @@ namespace LazyDude.EditorTools
         Dictionary<Object, List<(DataCatalog catalog, Object entry)>> users = new Dictionary<Object, List<(DataCatalog, Object)>>();
         readonly Dictionary<Object, List<string>> problems = new Dictionary<Object, List<string>>();
         readonly Dictionary<Object, int> checkedAt = new Dictionary<Object, int>();
+        HashSet<Object> mains = new HashSet<Object>();
         IEnumerator<bool> work;
 
         /// <summary>There is something left to do.</summary>
@@ -24,6 +25,9 @@ namespace LazyDude.EditorTools
         /// <summary>Whose pages show an asset, except for that entry and for the asset itself.</summary>
         public IEnumerable<(DataCatalog catalog, Object entry)> UsersOf(Object asset, Object except)
             => users.TryGetValue(asset, out var found) ? found.Where(u => u.entry && u.entry != except && u.entry != asset) : Enumerable.Empty<(DataCatalog, Object)>();
+
+        /// <summary>It is in a list itself, or a part of something that is.</summary>
+        public bool IsOfEntry(Object asset) => mains.Contains(CatalogGraph.Main(asset));
 
         /// <summary>What is wrong with the assets on the page of an entry.</summary>
         public IReadOnlyList<string> ProblemsOf(Object entry) => problems.TryGetValue(entry, out var found) ? found : (IReadOnlyList<string>)Array.Empty<string>();
@@ -65,7 +69,7 @@ namespace LazyDude.EditorTools
                 }
                 yield return false;
             }
-            users = found;
+            (users, mains) = (found, entries.Where(e => e.entry).Select(e => CatalogGraph.Main(e.entry)).ToHashSet());
             yield return true;
 
             // Many share an asset, so each file is only checked once.

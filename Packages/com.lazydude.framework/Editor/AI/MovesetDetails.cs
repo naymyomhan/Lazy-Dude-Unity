@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using LazyDude.EditorTools;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
+
+[assembly: InternalsVisibleTo("LazyDude.Tests")]
 
 namespace LazyDude.AI.EditorTools
 {
@@ -15,13 +18,15 @@ namespace LazyDude.AI.EditorTools
         readonly Moveset set, owner;
         readonly SerializedObject serialized;
         readonly Action<object> go;
+        readonly CatalogPage page;
 
-        MovesetDetails(Moveset set, Moveset owner, Action<object> go) => (this.set, this.owner, this.go, serialized) = (set, owner, go, new SerializedObject(owner));
+        MovesetDetails(Moveset set, Moveset owner, Action<object> go, CatalogPage page = null) => (this.set, this.owner, this.go, this.page, serialized) = (set, owner, go, page, new SerializedObject(owner));
 
         /// <param name="go">Selects a move or a situation.</param>
         public static VisualElement Of(Moveset set, Move move, Action<object> go) => new MovesetDetails(set, MovesetEdit.OwnerOf(set, move), go).Build(move);
+        /// <param name="page">Of the entry that has the moveset, to say what it cannot do and to take moves over from others; null when nobody knows.</param>
         /// <inheritdoc cref="Of(Moveset, Move, Action{object})"/>
-        public static VisualElement Of(Moveset set, Situation situation, int band, Action<object> go) => new MovesetDetails(set, MovesetEdit.OwnerOf(set, situation), go).Build(situation, band);
+        public static VisualElement Of(Moveset set, Situation situation, int band, Action<object> go, CatalogPage page = null) => new MovesetDetails(set, MovesetEdit.OwnerOf(set, situation), go, page).Build(situation, band);
 
         bool IsOwn => owner == set;
 
@@ -154,16 +159,30 @@ namespace LazyDude.AI.EditorTools
             var box = EditorUi.Box("section" + (selected ? " section--selected" : ""), EditorUi.Box("range moveset__distance", from, EditorUi.Text("to", "range__word"), to, EditorUi.Text(float.IsPositiveInfinity(end) ? "" : "m", "range__word tool__grow"), more));
             for (int i = 0; i < band.choices.Count; i++) box.Add(Choice(band, i));
             Button add = null;
-            add = EditorUi.Button("+ Move", null, () =>
-            {
-                var free = set.AllMoves.Where(m => band.choices.All(c => c.move != m.name)).ToList();
-                EditorUi.DropDown(add, free.Count == 0 ? new (string, bool, Action)[] { ("All moves are here already", false, null) }
-                    : free.Select(m => (m.name, false, (Action)(() => Change("Add Choice", () => band.choices.Add(new MoveChoice { move = m.name, weight = Mathf.Max(1f, band.choices.Count == 0 ? 100f : band.choices.Average(c => c.weight)) }))))).ToArray());
-            });
+            add = EditorUi.Button("+ Move", null, () => EditorUi.DropDown(add, ToAdd(band).ToArray()));
             add.AddToClassList("cards__add");
             box.Add(add);
             return box;
         }
+
+        /// <summary>What can be chosen in a stretch of distance: the other moves that it has, and those of the other entries.</summary>
+        internal IEnumerable<(string text, bool on, Action chosen)> ToAdd(MoveBand band)
+        {
+            var free = set.AllMoves.Where(m => band.choices.All(c => c.move != m.name)).ToList();
+            if (free.Count == 0) yield return ("All of its moves are here already", false, null);
+            foreach (var move in free) yield return Offer("", move, () => Change("Add Choice", () => MovesetEdit.Choose(band, move)));
+            if (page == null) yield break;
+            // What the other has from one that both are based on is no news.
+            foreach (var (name, other) in page.Others.SelectMany(p => p.Cards.OfType<MovesetCard>().Select(c => (p.Name, c.Set))).Where(o => o.Set && o.Set != set))
+                foreach (var move in other.AllMoves.Where(m => !MovesetEdit.OwnerOf(set, m)))
+                    yield return Offer($"From Another/{Plain(name)}/", move, () => { MovesetEdit.Take(set, other, move, band); go(this); });
+        }
+
+        (string, bool, Action) Offer(string at, Move move, Action choose, bool on = false)
+            => (page?.Entry ? move.Missing(page.Entry) : null) is { } missing ? ($"{at}{Plain(move.name)}   ({Plain(missing)})", on, null) : (at + Plain(move.name), on, choose);
+
+        // A menu takes a slash for the way into another one.
+        static string Plain(string text) => text.Replace('/', '\u2215');
 
         VisualElement Choice(MoveBand band, int index)
         {
@@ -172,7 +191,8 @@ namespace LazyDude.AI.EditorTools
             var dot = EditorUi.Box("moveset__dot " + (move == null ? "move--lost" : MovesetText.ColourOf(move.Kind)));
             Button name = null;
             name = EditorUi.Button(move == null ? $"{choice.move} (lost)" : choice.move, "Choose another move.", () => EditorUi.DropDown(name,
-                set.AllMoves.Select(m => (m.name, m.name == choice.move, (Action)(() => Change("Change Choice", () => choice.move = m.name)))).ToArray()));
+                set.AllMoves.Select(m => Offer("", m, () => Change("Change Choice", () => choice.move = m.name), m.name == choice.move)).ToArray()));
+            if (page?.Entry && move?.Missing(page.Entry) is { } missing) (name.text, name.tooltip) = ("⚠ " + name.text, $"{page.Name} {missing}. Choose another move.");
             name.AddToClassList("moveset__choice");
             var weight = EditorUi.Number("", choice.weight, v => Change("Change Weight", () => choice.weight = Mathf.Max(0f, v)));
             weight.AddToClassList("range__number");

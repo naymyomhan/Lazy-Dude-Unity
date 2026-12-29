@@ -22,15 +22,17 @@ namespace LazyDude.EditorTools
         [SerializeField] string chosenCatalog = "";
         [SerializeField] Object entry;
         [SerializeField] bool all;
+        [SerializeField] List<CatalogMade> made = new List<CatalogMade>();
 
         IReadOnlyList<DataCatalog> catalogs = Array.Empty<DataCatalog>();
         List<Object> entries = new List<Object>(), shown = new List<Object>();
         readonly CatalogIndex index = new CatalogIndex();
-        readonly List<(CatalogCard card, Label label)> shares = new List<(CatalogCard, Label)>();
+        readonly List<(CatalogCard card, VisualElement box)> shares = new List<(CatalogCard, VisualElement)>();
+        readonly List<CatalogMade> unused = new List<CatalogMade>();
         readonly HashSet<CatalogCard> built = new HashSet<CatalogCard>();
         CatalogPage page;
         DataCatalog catalog;
-        VisualElement tabs, problems, usedBy;
+        VisualElement tabs, problems, usedBy, leftOver;
         ToolbarSearchField search;
         Button compare, create, delete;
         ListView list;
@@ -45,7 +47,7 @@ namespace LazyDude.EditorTools
         #region Life
         void OnEnable()
         {
-            Undo.undoRedoPerformed += Touch;
+            Undo.undoRedoPerformed += OnUndo;
             EditorApplication.projectChanged += Read;
             ObjectChangeEvents.changesPublished += OnChanges;
             EditorApplication.update += Work;
@@ -53,11 +55,13 @@ namespace LazyDude.EditorTools
 
         void OnDisable()
         {
-            Undo.undoRedoPerformed -= Touch;
+            Undo.undoRedoPerformed -= OnUndo;
             EditorApplication.projectChanged -= Read;
             ObjectChangeEvents.changesPublished -= OnChanges;
             EditorApplication.update -= Work;
         }
+
+        void OnDestroy() { foreach (var one in made) DestroyImmediate(one); }
 
         void CreateGUI() => Begin(DataCatalog.All(), entry);
 
@@ -167,9 +171,11 @@ namespace LazyDude.EditorTools
             edits = page.Edits;
             content.Add(all ? EditorUi.Box("catalog__head", EditorUi.Text(shown.Count == entries.Count ? $"All {catalog.Title}" : $"{catalog.Title}, {shown.Count} of {entries.Count}", "catalog__title")) : Head());
             content.Add(usedBy = EditorUi.Box("chips"));
+            content.Add(leftOver = new VisualElement());
             content.Add(problems = new VisualElement());
             foreach (var card in page.Cards) content.Add(Card(card));
             Say();
+            ShowUnused();
             // Only when the new content has its height the old place exists again.
             if (same) content.schedule.Execute(() => content.scrollOffset = offset).ExecuteLater(30);
         }
@@ -210,7 +216,7 @@ namespace LazyDude.EditorTools
             string key = FoldKey + chosenCatalog + (all ? ".All." : ".") + (rest ? "Rest" : card.Title);
             var fold = new Foldout { text = card.Title, value = EditorPrefs.GetBool(key, !rest) };
             fold.AddToClassList("catalog__card");
-            var share = EditorUi.Text("", "catalog__share");
+            var share = EditorUi.Box("catalog__share-row");
             fold.Add(share);
             shares.Add((card, share));
             // What is folded is only built when it is opened.
@@ -243,12 +249,23 @@ namespace LazyDude.EditorTools
             EditorUi.Show(usedBy, users.Count > 0);
             if (users.Count > 0) usedBy.Add(EditorUi.Hint("Used by"));
             foreach (var (where, who) in users) usedBy.Add(EditorUi.Button(where.Name(who), $"Shows its page in {where.Title}.", () => Select(where, who)));
-            foreach (var (card, label) in shares)
+            foreach (var (card, box) in shares)
             {
                 var assets = card.Assets.Where(a => a && (all || a != entry)).Distinct().ToList();
                 var shared = assets.GroupBy(Users).Where(g => g.Key != "").ToList();
-                EditorUi.Show(label, shared.Count > 0);
-                label.text = "What you change here changes there as well: " + string.Join(";  ", shared.Select(g => g.Key + (assets.Count == 1 ? "" : g.Count() == assets.Count ? " (all of them)" : $" ({string.Join(", ", g.Select(a => a.name))})")));
+                EditorUi.Show(box, shared.Count > 0);
+                box.Clear();
+                box.Add(EditorUi.Text("What you change here changes there as well: " + string.Join(";  ", shared.Select(g => g.Key + (assets.Count == 1 ? "" : g.Count() == assets.Count ? " (all of them)" : $" ({string.Join(", ", g.Select(a => a.name))})"))), "catalog__share"));
+                // What is in a list itself is made anew there.
+                var free = all ? new List<Object>() : shared.SelectMany(g => g).Where(a => !index.IsOfEntry(a)).ToList();
+                if (card.Offer(free, MakeOwn) || free.Count == 0) continue;
+                Button own = null;
+                own = EditorUi.Button(CatalogCard.OwnText, CatalogCard.OwnTip, () =>
+                {
+                    if (free.Count == 1) MakeOwn(free[0]);
+                    else EditorUi.DropDown(own, free.Select(a => (a.name, false, (Action)(() => MakeOwn(a)))).ToArray());
+                });
+                box.Add(own);
             }
 
             // Beside each other everybody is on the page; there it only matters who shares.
@@ -257,8 +274,47 @@ namespace LazyDude.EditorTools
         }
         #endregion
 
+        #region Its own
+        void MakeOwn(Object asset)
+        {
+            if (!EditorApplication.isPlayingOrWillChangePlaymode) CatalogOwnWindow.Open(catalogs, entry, asset, Take);
+        }
+
+        /// <summary>The entry has files of its own now.</summary>
+        internal void Take(CatalogOwn plan, IReadOnlyList<Object> files)
+        {
+            made.Add(CatalogMade.Of(plan, files));
+            Read();
+            EditorGUIUtility.PingObject(files[0]);
+        }
+
+        // After Undo the files that were made for the entry are left over; Undo knows nothing of them.
+        void ShowUnused()
+        {
+            leftOver.Clear();
+            foreach (var one in unused.Where(u => entry && u.entry == CatalogGraph.Main(entry)))
+                leftOver.Add(EditorUi.Box("summary", new Label($"Nobody uses {string.Join(", ", one.files.Where(f => f).Select(f => f.name))} any more: that was undone, the {(one.files.Count(f => f) == 1 ? "file is" : "files are")} still there."),
+                    EditorUi.Button("Move to Trash", "It cannot be redone then.", () => Throw(one))));
+        }
+
+        /// <summary>Removes files that were made, and that nobody uses after Undo.</summary>
+        internal void Throw(CatalogMade one)
+        {
+            var left = one.Remove(catalogs);
+            if (left.Count > 0) { ShowNotification(new GUIContent("Not removed: " + string.Join("; ", left))); return; }
+            unused.Remove(one);
+            ShowUnused();
+        }
+        #endregion
+
         #region Following changes
-        void Touch() => stale = true;
+        void OnUndo()
+        {
+            stale = true;
+            unused.Clear();
+            unused.AddRange(made.Where(m => m && m.Unused(catalogs).Count > 0));
+            if (page != null) ShowUnused();
+        }
 
         void OnChanges(ref ObjectChangeEventStream stream)
         {

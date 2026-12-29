@@ -34,6 +34,13 @@ namespace LazyDude.EditorTools
                 .Where(entry => entry && Has(entry)).OrderBy(Name, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
+        /// <summary>It is one of the list: the asset, or the component on the root of a prefab.</summary>
+        internal bool IsEntry(Object asset) => EntryType.IsInstanceOfType(asset) && AssetDatabase.GetAssetPath(asset).StartsWith("Assets/")
+            && (asset is Component part ? part.transform.parent == null && part.GetComponent(EntryType) == part : AssetDatabase.IsMainAsset(asset)) && Has(asset);
+
+        /// <summary>It stands in a scene. There it may refer to other assets than its prefab does.</summary>
+        internal bool IsPlaced(Object one) => one is Component && EntryType.IsInstanceOfType(one) && !EditorUtility.IsPersistent(one) && Has(one);
+
         /// <summary>Its name in the list.</summary>
         internal abstract string Name(Object entry);
         internal abstract bool Has(Object entry);

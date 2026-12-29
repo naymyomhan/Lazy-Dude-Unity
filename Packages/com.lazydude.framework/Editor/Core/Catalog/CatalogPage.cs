@@ -15,10 +15,16 @@ namespace LazyDude.EditorTools
     {
         readonly List<CatalogCard> cards = new List<CatalogCard>();
 
-        CatalogPage(Object entry) => Entry = entry;
+        readonly DataCatalog catalog;
+
+        CatalogPage(DataCatalog catalog, Object entry) => (this.catalog, Entry) = (catalog, entry);
 
         /// <summary>What the page is about; null on the page about all entries.</summary>
         public Object Entry { get; }
+        /// <summary>Name of the entry in its list.</summary>
+        public string Name => Entry ? catalog.Name(Entry) : catalog.Title;
+        /// <summary>The pages of the other entries of the list, for a card that takes something over from them. They are described when they are asked for, so do that on a click.</summary>
+        public IEnumerable<CatalogPage> Others => catalog.Entries().Where(e => e != Entry).Select(e => Of(catalog, e));
         /// <summary>The cards in their order.</summary>
         public IReadOnlyList<CatalogCard> Cards => cards;
         /// <summary>Why the page could not be described to its end; null when it could.</summary>
@@ -27,8 +33,8 @@ namespace LazyDude.EditorTools
         /// <summary>What a catalog says about an entry.</summary>
         internal static CatalogPage Of(DataCatalog catalog, Object entry)
         {
-            var page = new CatalogPage(entry);
-            page.Describe(catalog, () => catalog.Fill(page));
+            var page = new CatalogPage(catalog, entry);
+            page.Describe(() => catalog.Fill(page));
             if (RestCard.For(page) is { } rest) page.cards.Add(rest);
             return page;
         }
@@ -36,12 +42,12 @@ namespace LazyDude.EditorTools
         /// <summary>What a catalog says about all of its entries. It has no card when the catalog has no such page.</summary>
         internal static CatalogPage OfAll(DataCatalog catalog, IReadOnlyList<Object> entries)
         {
-            var page = new CatalogPage(null);
-            page.Describe(catalog, () => catalog.FillAll(page, entries));
+            var page = new CatalogPage(catalog, null);
+            page.Describe(() => catalog.FillAll(page, entries));
             return page;
         }
 
-        void Describe(DataCatalog catalog, Action how)
+        void Describe(Action how)
         {
             try { how(); }
             catch (Exception e) { Error = $"{catalog.GetType().Name} could not describe it: {e.Message}"; }

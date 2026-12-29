@@ -47,7 +47,7 @@ namespace LazyDude.Tests
         [TearDown] public void TearDown()
         {
             foreach (var window in windows.Concat(Resources.FindObjectsOfTypeAll<CatalogNewWindow>()).Concat(Resources.FindObjectsOfTypeAll<CatalogRemovalWindow>()).Where(w => w).ToList()) window.Close();
-            CatalogCopy.copyFile = AssetDatabase.CopyAsset;
+            CatalogTwins.copyFile = AssetDatabase.CopyAsset;
             CatalogRemoval.toTrash = AssetDatabase.MoveAssetsToTrash;
             Undo.ClearAll();
             AssetDatabase.DeleteAsset(Folder);
@@ -282,11 +282,11 @@ namespace LazyDude.Tests
             var item = Asset<CatalogSample>("Axe/Item_Axe", i => i.next = part);
             var copy = Like(item, "Item_Pike");
             var before = Saved();
-            CatalogCopy.copyFile = (from, to) => !to.Contains("Part_") && AssetDatabase.CopyAsset(from, to);
+            CatalogTwins.copyFile = (from, to) => !to.Contains("Part_") && AssetDatabase.CopyAsset(from, to);
             Assert.That(() => copy.Make(), Throws.InstanceOf<IOException>().With.Message.Contains("Part_Pike"));
             Assert.That(Saved(), Is.EqualTo(before));
             Assert.That(AssetDatabase.IsValidFolder(Folder + "/Pike"), Is.False);
-            CatalogCopy.copyFile = AssetDatabase.CopyAsset;
+            CatalogTwins.copyFile = AssetDatabase.CopyAsset;
             Assert.That(copy.Make(), Is.Not.Null, "and then it can be made after all");
         }
         #endregion

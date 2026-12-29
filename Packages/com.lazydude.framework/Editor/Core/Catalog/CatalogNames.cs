@@ -33,6 +33,9 @@ namespace LazyDude.EditorTools
         /// <summary>The new name of a file that is copied.</summary>
         public string File(string name) => Replaced(name) ?? name + (name.Contains(' ') && !name.Contains('_') ? " " : "_") + now;
 
+        /// <summary>The name of a file is made of that of the entry.</summary>
+        public bool IsIn(string name) => Replaced(name) != null;
+
         /// <summary>The folder of the copy: another one where the folder is named after the entry.</summary>
         public string Folder(string path) => string.Join("/", path.Split('/').Select((part, i) => i == 0 ? part : Replaced(part) ?? part));
 

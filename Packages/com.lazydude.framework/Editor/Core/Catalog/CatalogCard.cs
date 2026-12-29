@@ -28,6 +28,22 @@ namespace LazyDude.EditorTools
         /// <summary>Of the assets that the card shows only in part, the paths of the fields it shows. The last card of the page has the rest.</summary>
         public virtual IEnumerable<(Object asset, IReadOnlyList<string> fields)> Parts => Array.Empty<(Object, IReadOnlyList<string>)>();
 
+        /// <summary>
+        /// What is wrong with the entry, as only this card can know: that it is told to do what it cannot do, for example. The page
+        /// and Data Validation say it. One sentence per mistake, saying what to do.
+        /// </summary>
+        public virtual void Check(List<string> problems) { }
+
+        /// <summary>
+        /// Lets the entry have one of its own of what it shares, at the place where that is shown.
+        /// </summary>
+        /// <param name="shared">The assets of the card that others use as well.</param>
+        /// <param name="own">Does it.</param>
+        /// <returns>False when the card has no such place; then it is offered above its content.</returns>
+        internal virtual bool Offer(IReadOnlyCollection<Object> shared, Action<Object> own) => false;
+
+        internal const string OwnText = "Make Its Own…", OwnTip = "Copies it for this one alone. The others keep what they have.";
+
         internal static string Ids(IEnumerable<Object> assets) => string.Join(" ", assets.Select(a => a ? a.GetEntityId().ToString() : "-"));
 
         /// <summary>The whole of an asset, as its Inspector shows it.</summary>

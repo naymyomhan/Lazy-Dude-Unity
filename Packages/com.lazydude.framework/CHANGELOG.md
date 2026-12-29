@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.25.0] - 2026-12-29
+
+- New: **Make Its Own…** in the Data Catalog, on a card and in the row of a table: the entry gets its own copy of an asset
+  that it shares with others, and refers to it everywhere. What is shared on the way there is copied along; the window says so
+  before. A reference that a prefab variant has from its base becomes an override, a move or a situation that a moveset has
+  inherited becomes its own; variants of the entry keep what they have. One step of Undo takes all of it back, and then the
+  page offers to remove the files that are left over.
+- New: **+ Move** in a situation on a page also offers the moves of the other entries, with what they do at the same time.
+- New: `IMoveNeeds`: a task says what a character has to have for it. Moves that it cannot do are greyed out in the menus with
+  the reason, and Data Validation tells of an entry that may choose one, also of one in a scene with data of its own.
+- New: `CatalogInheritance<T>`: for a kind of asset of your own that is based on another one, as movesets are.
+- New: `CatalogCard.Check`: a card of your own says what is wrong with an entry. `CatalogPage.Name` and `CatalogPage.Others`.
+- Changed: **New…** knows what a moveset takes over from the one that it is based on. An attack that belongs to an inherited
+  move can be copied without copying the whole base; only that move becomes the new one's own. And who shares an attack is now
+  told by who can really use it: one that has replaced the inherited move is no longer named.
+
 ## [0.24.0] - 2026-12-29
 
 - New: the **Data Catalog** makes and deletes entries. **New…** makes one like another: what only that one uses is copied, the

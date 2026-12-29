@@ -29,6 +29,14 @@ namespace LazyDude.AI
         /// <summary>What it does, in one word.</summary>
         public MoveKind Kind => does is IMoveTask task ? task.Kind : MoveKind.Other;
         internal bool IsCommitted => does is IMoveTask { IsCommitted: true };
+
+        /// <summary>What a character lacks to do it, as the first of its tasks that needs something says; null when nothing. See <see cref="IMoveNeeds"/>.</summary>
+        public string Missing(UnityEngine.Object entry)
+        {
+            if ((does as IMoveNeeds)?.Missing(entry) is { Length: > 0 } text) return text;
+            foreach (var task in beside) if ((task as IMoveNeeds)?.Missing(entry) is { Length: > 0 } other) return other;
+            return null;
+        }
     }
 
     /// <summary>A move that may be chosen, and how often.</summary>

@@ -15,27 +15,17 @@ namespace LazyDude.EditorTools
     /// </summary>
     sealed class CatalogCopy
     {
-        /// <summary>A file that the other entry leads to.</summary>
-        public sealed class Part
+        /// <summary>A file that the other entry leads to. Its users are the others that use it as well; empty when only that entry does.</summary>
+        public sealed class Part : CatalogFile
         {
-            public Object Asset { get; internal set; }
             /// <summary>How many files lead to it, for its place in the list.</summary>
             public int Depth { get; internal set; }
-            /// <summary>Names of the others that use it as well; empty when only that entry does.</summary>
-            public IReadOnlyList<string> Users { get; internal set; }
             /// <summary>It is an entry of a list itself, which is never copied along.</summary>
             public bool IsEntry { get; internal set; }
             /// <summary>The new entry gets one of its own; otherwise it uses the same.</summary>
             public bool On { get; internal set; }
-            public string Folder { get; internal set; }
-            public string Name { get; internal set; }
             internal bool named;
-            internal string Extension => Path.GetExtension(AssetDatabase.GetAssetPath(Asset));
-            internal string NewPath => $"{Folder}/{Name}{Extension}";
         }
-
-        /// <summary>Copies a file; another one in a test.</summary>
-        internal static Func<string, string, bool> copyFile = AssetDatabase.CopyAsset;
 
         readonly Dictionary<Object, Part> parts = new Dictionary<Object, Part>();
         readonly CatalogGraph graph;
@@ -45,13 +35,14 @@ namespace LazyDude.EditorTools
         /// <summary>Like an entry, by the asset or the root of the prefab.</summary>
         public CatalogCopy(CatalogGraph graph, Object like)
         {
-            (this.graph, Like, home) = (graph, like, FolderOf(like));
-            foreach (var (asset, depth) in graph.From(like))
+            (this.graph, Like, home) = (graph, like, CatalogFile.FolderOf(like));
+            foreach (var (asset, depth, _) in graph.From(like, true))
             {
                 var users = graph.UsersOf(asset, like).Select(u => u.catalog.Name(u.entry)).ToList();
                 bool isEntry = graph.IsEntry(asset);
                 parts[asset] = new Part { Asset = asset, Depth = depth, Users = users, IsEntry = isEntry, On = !isEntry && users.Count == 0 };
             }
+            Settle();
             Name = like.name;
         }
 
@@ -84,7 +75,7 @@ namespace LazyDude.EditorTools
                 Folder = names.Folder(home);
                 foreach (var part in parts.Values)
                 {
-                    part.Folder = names.Folder(FolderOf(part.Asset));
+                    part.Folder = names.Folder(CatalogFile.FolderOf(part.Asset));
                     if (!part.named) part.Name = names.File(part.Asset.name);
                 }
             }
@@ -115,6 +106,12 @@ namespace LazyDude.EditorTools
                 return;
             }
             part.On = false;
+            Settle();
+        }
+
+        // Only what the new one leads to by files of its own can be its own.
+        void Settle()
+        {
             var reached = new HashSet<Object> { Like };
             var more = new Queue<Object>(reached);
             while (more.Count > 0) foreach (var to in graph.LeadsTo(more.Dequeue())) if (parts.TryGetValue(to, out var p) && p.On && reached.Add(to)) more.Enqueue(to);
@@ -129,19 +126,14 @@ namespace LazyDude.EditorTools
         public string Problem => CatalogNames.Problem(Folder, Name, Extension);
 
         /// <summary>Why a file cannot have its name; null when it can.</summary>
-        public string ProblemOf(Part part)
-        {
-            if (!part.On) return null;
-            if (CatalogNames.Problem(part.Folder, part.Name, part.Extension) is { } problem) return problem;
-            return parts.Values.Where(p => p.On && p != part).Select(p => p.NewPath).Append(NewPath).Contains(part.NewPath, StringComparer.OrdinalIgnoreCase) ? "Two of them would have that name." : null;
-        }
+        public string ProblemOf(Part part) => part.On ? part.ProblemBeside(parts.Values.Where(p => p.On && p != part).Select(p => p.NewPath).Append(NewPath)) : null;
 
         /// <summary>It can be made.</summary>
         public bool IsRight => Problem == null && parts.Values.All(p => ProblemOf(p) == null);
 
         /// <summary>What becomes of the prefab, in a sentence; null when the entry is none.</summary>
         public string Prefab => !(Like is GameObject prefab) ? null
-            : BaseOf(prefab) is { } parent ? $"It becomes a variant of {parent.name}, like {prefab.name}: what it does not say itself comes from there."
+            : CatalogTwins.BaseOf(prefab) is { } parent ? $"It becomes a variant of {parent.name}, like {prefab.name}: what it does not say itself comes from there."
             : IsBase(prefab) ? $"It becomes a variant of {prefab.name}, as others are: what it does not say itself comes from there."
             : "It becomes a prefab of its own.";
         #endregion
@@ -152,122 +144,41 @@ namespace LazyDude.EditorTools
         public Object Make()
         {
             if (!IsRight) throw new InvalidOperationException("Not every file can have its name.");
-            List<string> files = new List<string>(), folders = new List<string>();
+            var twins = new CatalogTwins();
             try
             {
-                var twins = new Dictionary<Object, Object>();
-                var made = Like ? MakeLike(files, folders) : MakeEmpty(files, folders);
-                if (Like) Pair(Like, made, twins);
-                var copies = new List<Object> { made };
-                foreach (var part in parts.Values.Where(p => p.On))
-                {
-                    var copy = Copy(AssetDatabase.GetAssetPath(part.Asset), part.NewPath, files, folders);
-                    Pair(part.Asset, copy, twins);
-                    copies.Add(copy);
-                }
-                foreach (var copy in copies) Point(copy, twins);
+                var made = Like ? MakeLike(twins) : MakeEmpty(twins);
+                foreach (var part in parts.Values.Where(p => p.On)) twins.Copy(part.Asset, part.NewPath);
+                twins.Connect();
                 return made;
             }
             catch
             {
-                AssetDatabase.DeleteAssets(files.ToArray(), new List<string>());
-                for (int i = folders.Count - 1; i >= 0; i--) AssetDatabase.DeleteAsset(folders[i]);
+                twins.TakeBack();
                 throw;
             }
         }
 
-        Object MakeEmpty(List<string> files, List<string> folders)
-        {
-            MakeFolder(Folder, folders);
-            var made = ScriptableObject.CreateInstance(type);
-            files.Add(NewPath);
-            AssetDatabase.CreateAsset(made, NewPath);
-            return made;
-        }
+        Object MakeEmpty(CatalogTwins twins) => twins.Make(null, NewPath, () => { AssetDatabase.CreateAsset(ScriptableObject.CreateInstance(type), NewPath); return true; });
 
-        Object MakeLike(List<string> files, List<string> folders)
+        Object MakeLike(CatalogTwins twins)
         {
-            string path = AssetDatabase.GetAssetPath(Like);
-            if (!(Like is GameObject prefab) || BaseOf(prefab) || !IsBase(prefab)) return Copy(path, NewPath, files, folders);
-            Save(path);
-            MakeFolder(Folder, folders);
-            // In a scene that nobody sees, so that none that is open has changed.
-            var scene = EditorSceneManager.NewPreviewScene();
-            try
+            if (!(Like is GameObject prefab) || CatalogTwins.BaseOf(prefab) || !IsBase(prefab)) return twins.Copy(Like, NewPath);
+            CatalogTwins.Save(Like);
+            return twins.Make(Like, NewPath, () =>
             {
-                files.Add(NewPath);
-                PrefabUtility.SaveAsPrefabAsset((GameObject)PrefabUtility.InstantiatePrefab(prefab, scene), NewPath, out bool saved);
-                if (!saved) throw new IOException($"{NewPath} could not be made. The Console says more.");
-                return AssetDatabase.LoadMainAssetAtPath(NewPath);
-            }
-            finally { EditorSceneManager.ClosePreviewScene(scene); }
-        }
-
-        static Object Copy(string from, string to, List<string> files, List<string> folders)
-        {
-            Save(from);   // the file is copied, not what is only in the memory yet
-            MakeFolder(Path.GetDirectoryName(to).Replace('\\', '/'), folders);
-            files.Add(to);
-            if (!copyFile(from, to) || !(AssetDatabase.LoadMainAssetAtPath(to) is { } made)) throw new IOException($"{to} could not be made. The Console says more.");
-            return made;
-        }
-
-        static void Save(string path) => AssetDatabase.SaveAssetIfDirty(AssetDatabase.GUIDFromAssetPath(path));
-
-        static void MakeFolder(string path, List<string> made)
-        {
-            if (AssetDatabase.IsValidFolder(path)) return;
-            int cut = path.LastIndexOf('/');
-            MakeFolder(path.Substring(0, cut), made);
-            AssetDatabase.CreateFolder(path.Substring(0, cut), path.Substring(cut + 1));
-            made.Add(path);
-        }
-
-        // Every object of a file with the one that stands for it in the copy.
-        static void Pair(Object from, Object to, Dictionary<Object, Object> twins)
-        {
-            if (from is GameObject body)
-            {
-                Transform[] a = body.GetComponentsInChildren<Transform>(true), b = ((GameObject)to).GetComponentsInChildren<Transform>(true);
-                for (int i = 0; i < a.Length; i++)
+                // In a scene that nobody sees, so that none that is open has changed.
+                var scene = EditorSceneManager.NewPreviewScene();
+                try
                 {
-                    twins[a[i].gameObject] = b[i].gameObject;
-                    Component[] ones = a[i].GetComponents<Component>(), others = b[i].GetComponents<Component>();
-                    for (int k = 0; k < ones.Length; k++) if (ones[k]) twins[ones[k]] = others[k];
+                    PrefabUtility.SaveAsPrefabAsset((GameObject)PrefabUtility.InstantiatePrefab(prefab, scene), NewPath, out bool saved);
+                    return saved;
                 }
-                return;
-            }
-            var ids = Objects(to).ToDictionary(Id);
-            foreach (var one in Objects(from)) if (ids.TryGetValue(Id(one), out var other)) twins[one] = other;
-
-            static IEnumerable<Object> Objects(Object main) => AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GetAssetPath(main)).Where(o => o);
-            static long Id(Object of) => AssetDatabase.TryGetGUIDAndLocalFileIdentifier(of, out string _, out long id) ? id : 0;
-        }
-
-        // The copies refer to each other, no longer to what they are copies of.
-        static void Point(Object copy, Dictionary<Object, Object> twins)
-        {
-            foreach (var holder in CatalogGraph.Holders(copy).ToList())
-                CatalogGraph.References(holder, field =>
-                {
-                    if (!twins.TryGetValue(field.objectReferenceValue, out var twin)) return false;
-                    field.objectReferenceValue = twin;
-                    return true;
-                });
-            Save(AssetDatabase.GetAssetPath(copy));
+                finally { EditorSceneManager.ClosePreviewScene(scene); }
+            });
         }
         #endregion
 
-        static string FolderOf(Object asset) => Path.GetDirectoryName(AssetDatabase.GetAssetPath(asset)).Replace('\\', '/');
-
-        /// <summary>The prefab that a variant is based on; null for one that is none.</summary>
-        internal static GameObject BaseOf(GameObject prefab) => PrefabUtility.GetPrefabAssetType(prefab) == PrefabAssetType.Variant ? PrefabUtility.GetCorrespondingObjectFromSource(prefab) : null;
-
-        static bool IsBase(GameObject prefab)
-        {
-            string path = AssetDatabase.GetAssetPath(prefab);
-            return AssetDatabase.FindAssets("t:Prefab", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath)
-                .Any(p => p != path && AssetDatabase.GetDependencies(p, false).Contains(path) && AssetDatabase.LoadAssetAtPath<GameObject>(p) is { } other && BaseOf(other) == prefab);
-        }
+        static bool IsBase(GameObject prefab) => CatalogTwins.VariantsOf(prefab).Any();
     }
 }

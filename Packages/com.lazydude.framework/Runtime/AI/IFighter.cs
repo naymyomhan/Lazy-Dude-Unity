@@ -43,4 +43,16 @@ namespace LazyDude.AI
         /// <summary>Metres: how far from the target it leads by itself. A target that is no farther away than this has not gone away. 0 for a move that does not lead away.</summary>
         float LeadsTo => 0f;
     }
+
+    /// <summary>
+    /// A move that not everybody can do, or something beside it that not everybody can: the editor offers it only to those who
+    /// can, and Data Validation tells of one that may be chosen by somebody who cannot. While the game runs nobody asks;
+    /// for what speaks against a move only now there is <see cref="IMoveTask.WhyNot"/>.
+    /// </summary>
+    public interface IMoveNeeds
+    {
+        /// <summary>What the character lacks for it, in a few words such as "needs a shield"; null when it has everything.</summary>
+        /// <param name="entry">The character as a prefab or as an asset: the entry of the Data Catalog whose moveset it is.</param>
+        string Missing(UnityEngine.Object entry);
+    }
 }

@@ -10,7 +10,8 @@ namespace LazyDude.EditorTools
     /// <summary>
     /// What the entries of the Data Catalog are made of: the assets that each of them leads to, followed along the values that it
     /// really has. Its file would not tell: that of a prefab variant names its base, and so everything of the base that the
-    /// variant no longer uses. Another entry is a border: what a weapon is made of does not belong to those who carry it.
+    /// variant no longer uses. Another entry is a border: what a weapon is made of does not belong to those who carry it. And of
+    /// an asset that others are based on, those use what they take over, not everything that it has.
     /// </summary>
     sealed class CatalogGraph
     {
@@ -19,7 +20,7 @@ namespace LazyDude.EditorTools
         // Where a prefab comes from and what an object belongs to is not what it uses.
         static readonly HashSet<string> Inner = new HashSet<string> { "m_Script", "m_CorrespondingSourceObject", "m_PrefabInstance", "m_PrefabAsset", "m_GameObject", "m_Father" };
 
-        readonly Dictionary<Object, List<Object>> leads = new Dictionary<Object, List<Object>>();
+        readonly Dictionary<Object, List<Object>> names = new Dictionary<Object, List<Object>>(), leads = new Dictionary<Object, List<Object>>();
         readonly Dictionary<Object, List<(DataCatalog catalog, Object entry)>> users = new Dictionary<Object, List<(DataCatalog, Object)>>();
         readonly HashSet<Object> entries;
 
@@ -29,7 +30,7 @@ namespace LazyDude.EditorTools
             entries = all.Select(e => e.main).ToHashSet();
             // One that is in two lists is still one.
             foreach (var (catalog, entry, main) in all.GroupBy(e => e.main).Select(g => g.First()))
-                foreach (var (asset, _) in From(main))
+                foreach (var (asset, _, _) in From(main))
                 {
                     if (!users.TryGetValue(asset, out var some)) users[asset] = some = new List<(DataCatalog, Object)>();
                     some.Add((catalog, entry));
@@ -46,45 +47,68 @@ namespace LazyDude.EditorTools
         /// <summary>
         /// All assets that something leads to, each once and below the one that leads to it on the shortest way.
         /// </summary>
-        public List<(Object asset, int depth)> From(Object main)
+        /// <param name="main">Where it begins.</param>
+        /// <param name="all">Also what is only used by an asset that another one is based on, and not taken over from it.</param>
+        /// <returns>With whether it is only there because another one is based on it.</returns>
+        public List<(Object asset, int depth, bool isBase)> From(Object main, bool all = false)
         {
             var below = new Dictionary<Object, List<Object>> { [main] = new List<Object>() };
-            var next = new Queue<Object>();
-            next.Enqueue(main);
+            var next = new Queue<(Object asset, bool isBase)>();
+            var bases = new HashSet<Object>();
+            next.Enqueue((main, false));
             while (next.Count > 0)
             {
-                var at = next.Dequeue();
-                foreach (var asset in LeadsTo(at))
+                var (at, atBase) = next.Dequeue();
+                var above = all ? new List<Object>() : BasesOf(at);
+                foreach (var asset in atBase ? above : LeadsTo(at))
                 {
-                    if (below.ContainsKey(asset)) continue;
-                    below[asset] = new List<Object>();
-                    below[at].Add(asset);
-                    if (!IsEntry(asset)) next.Enqueue(asset);
+                    bool isBase = above.Contains(asset);
+                    if (!below.ContainsKey(asset))
+                    {
+                        below[asset] = new List<Object>();
+                        below[at].Add(asset);
+                        if (isBase) bases.Add(asset);
+                    }
+                    else if (isBase || !bases.Remove(asset)) continue;
+                    if (!IsEntry(asset)) next.Enqueue((asset, isBase));
                 }
             }
-            var found = new List<(Object, int)>();
-            void Take(Object at, int depth) { foreach (var asset in below[at]) { found.Add((asset, depth)); Take(asset, depth + 1); } }
+            var found = new List<(Object, int, bool)>();
+            void Take(Object at, int depth) { foreach (var asset in below[at]) { found.Add((asset, depth, bases.Contains(asset))); Take(asset, depth + 1); } }
             Take(main, 0);
             return found;
         }
 
-        /// <summary>The data assets that an asset refers to itself.</summary>
+        /// <summary>The data assets that an asset uses: those that it names, and those in what it takes over from another one.</summary>
         public IReadOnlyList<Object> LeadsTo(Object main)
         {
             if (leads.TryGetValue(main, out var known)) return known;
-            var found = leads[main] = new List<Object>();
+            var found = leads[main] = new List<Object>(Names(main));
             foreach (var holder in Holders(main))
-                References(holder, field =>
-                {
-                    var to = field.objectReferenceValue;
-                    if (!(to is ScriptableObject || to is Material || to is GameObject || to is Component)) return false;
-                    if (main is GameObject own && (to is Component part ? part.transform.root : to is GameObject body ? body.transform.root : null) == own.transform) return false;
-                    var asset = Main(to);
-                    if (asset && asset != main && IsData(asset) && !found.Contains(asset)) found.Add(asset);
-                    return false;
-                });
+                if (CatalogInheritance.Of(holder) is { } kind)
+                    foreach (var taken in kind.Taken(holder)) Add(found, main, taken);
             return found;
         }
+
+        /// <summary>The data assets that an asset refers to itself, as its file does when it is saved.</summary>
+        public IReadOnlyList<Object> Names(Object main)
+        {
+            if (names.TryGetValue(main, out var known)) return known;
+            var found = names[main] = new List<Object>();
+            foreach (var holder in Holders(main)) References(holder, field => { Add(found, main, field.objectReferenceValue); return false; });
+            return found;
+        }
+
+        static void Add(List<Object> found, Object main, Object to)
+        {
+            if (!(to is ScriptableObject || to is Material || to is GameObject || to is Component)) return;
+            if (main is GameObject own && (to is Component part ? part.transform.root : to is GameObject body ? body.transform.root : null) == own.transform) return;
+            var asset = Main(to);
+            if (asset && asset != main && IsData(asset) && !found.Contains(asset)) found.Add(asset);
+        }
+
+        // What the objects of a file are based on, in other files.
+        static List<Object> BasesOf(Object main) => Holders(main).Select(h => CatalogInheritance.Of(h) is { } kind && kind.Base(h) is { } its && its ? Main(its) : null).Where(b => b && b != main).Distinct().ToList();
 
         /// <summary>
         /// An asset that a game is tuned with, so that it can be copied for one entry. Models, clips, pictures, sounds and what
@@ -110,9 +134,9 @@ namespace LazyDude.EditorTools
         /// <summary>
         /// Goes through all references of an object that are not empty, also those inside of lists and of classes that are chosen.
         /// </summary>
-        /// <param name="each">True when it has changed the reference.</param>
-        /// <returns>True when one was changed; it is written into the object then, without a step of Undo.</returns>
-        public static bool References(Object holder, Func<SerializedProperty, bool> each)
+        /// <param name="each">True when it has changed the reference; it is written into the object then.</param>
+        /// <param name="undo">With a step of Undo.</param>
+        public static void References(Object holder, Func<SerializedProperty, bool> each, bool undo = false)
         {
             using var data = new SerializedObject(holder);
             var met = new HashSet<long>();   // a class that is chosen may be named twice, also by itself
@@ -128,7 +152,8 @@ namespace LazyDude.EditorTools
                 };
                 if (field.propertyType == SerializedPropertyType.ObjectReference && !Inner.Contains(field.name) && field.objectReferenceValue) changed |= each(field);
             }
-            return changed && data.ApplyModifiedPropertiesWithoutUndo();
+            if (!changed) return;
+            if (undo) data.ApplyModifiedProperties(); else data.ApplyModifiedPropertiesWithoutUndo();
         }
     }
 }
