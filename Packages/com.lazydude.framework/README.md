@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.29.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.30.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -23,7 +23,7 @@ definition needs a reference to the modules it uses, for example `LazyDude.Tags`
 | `LazyDude.Tags` | Gameplay tags: names in levels, containers, queries, counted tags and a project-wide list |
 | `LazyDude.Animation` | Montages with notifies, root motion with motion warping, foot-synced locomotion, distance-matched stops and turns, pose inertialization, orientation warping, foot placement; hands and feet that reach an exact place, ladders; paired animations, look at, hit reactions, ragdolls |
 | `LazyDude.Gameplay` | Messages by tag, chooser tables (pick an asset by conditions), surface types of colliders and terrain, projectiles |
-| `LazyDude.Abilities` | Attributes, gameplay effects, abilities, cues: what a character is, what happens to it and what it can do |
+| `LazyDude.Abilities` | Attributes, gameplay effects, abilities, cues: what a character is, what happens to it and what it can do; things in the world that it can use |
 | `LazyDude.AI` | State trees with an editor, perception (sight, hearing, damage, closeness), environment queries, smart objects, path following, turns and places for several who fight one target |
 | `LazyDude.Debugging` | Gameplay Debugger: what every character is doing, over the game (F1) or in a window. Rewind: go back through the last seconds. Cheats: F4 |
 | `LazyDude.Saving` | Save games: slots, objects that remember their state, upgrades of old saves, files that survive a crash |
@@ -37,6 +37,16 @@ definition needs a reference to the modules it uses, for example `LazyDude.Tags`
 4. Derive a class from `GameplayAbility`, override `OnActivate`, and call `End` when it is over. Tags, cost and
    cooldown are settings of its asset. Start it with `TryActivate` or give it a button and call `PressInput`.
 5. Create a cue library (**Create > LazyDude > Gameplay Cue Library**) for the sounds and visuals of the effects.
+
+## Something in the world to use
+
+A door, a lever, a place to rest: the thing only sends an event, and an ability of whoever uses it does the rest.
+
+1. Add `Interactable` to it: what the player reads, the event it sends, from how near it can be used, who may use it (by
+   tags) and what the player reads when he may not.
+2. Give the character an ability with that event among its **Triggers**. The thing is `TriggerEvent.data`.
+3. `Interactable.FindFor(abilities)` is the nearest one that could be used now, for the words on the screen;
+   `thing.Use(abilities)` uses it, and says no when it is not allowed (`thing.Refusal`).
 
 ## An AI in five steps
 

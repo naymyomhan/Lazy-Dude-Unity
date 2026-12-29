@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.0] - 2026-12-29
+
+- New: `Interactable`, something in the world that a character uses from nearby with one button, such as a door or a place to
+  rest. It sends an event, and the ability that the event starts does the rest, so a new thing needs no class of its own. Tags
+  say who may use it now, and it has the words for the button and for a refusal.
+- New: `AbilitySystemComponent.CanTrigger` says whether an event would start one of its abilities now.
+
 ## [0.29.0] - 2026-12-29
 
 - New: **Also From** of an ability: other states from which it may start, although **Starts Only If** says no. So a dodge can cut

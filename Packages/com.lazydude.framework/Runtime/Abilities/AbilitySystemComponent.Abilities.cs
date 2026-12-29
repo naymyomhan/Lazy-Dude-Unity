@@ -156,6 +156,14 @@ namespace LazyDude.Abilities
                 if (spec.Ability && Triggers(spec.Ability, tag)) TryActivate(spec, data ?? new AbilityEvent());
         }
 
+        /// <summary>Whether an event with this tag would start one of its abilities now.</summary>
+        public bool CanTrigger(GameplayTag tag)
+        {
+            Initialize();
+            foreach (var spec in abilities) if (Triggers(spec.Ability, tag) && CanActivate(spec, out _)) return true;
+            return false;
+        }
+
         static bool Triggers(GameplayAbility ability, GameplayTag tag)
         {
             foreach (var trigger in ability.triggers) if (tag.Matches(trigger)) return true;
