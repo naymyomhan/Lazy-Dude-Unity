@@ -68,7 +68,7 @@ namespace LazyDude.EditorTools
             root.Add(EditorUi.Box("catalog-form__foot", EditorUi.Button("Cancel", "", Close), go));
         }
 
-        static VisualElement Link(string path)
+        internal static VisualElement Link(string path)
         {
             if (!AssetDatabase.LoadMainAssetAtPath(path)) return EditorUi.Text(path, "catalog-form__name");
             var link = EditorUi.AssetLink(path);

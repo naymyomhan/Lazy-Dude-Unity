@@ -185,8 +185,8 @@ namespace LazyDude.Animation.EditorTools
             var (own, most) = Draft.Reach();
             // It stands where a target would be that it reaches as it goes by itself: then its clips show, and also the height.
             walk = MontagePicture.Walk(RunDraft.Played(Draft.Build("Run")), Draft.Database, Mathf.Max(0.01f, own));
-            string far = float.IsPositiveInfinity(most) ? "as far as its target is" : $"at most {most:0.0} m";
-            readout.text = Draft.Blows.Count == 0 ? $"It takes {Draft.Length:0.00} s." : $"The blow comes after {Draft.FirstBlow:0.00} s. Until then it goes {own:0.0} m by itself{(Draft.CanWarp ? $", {far} to its target" : "")}. All of it takes {Draft.Length:0.00} s.";
+            string far = float.IsPositiveInfinity(most) ? "as far as its target is" : $"at most {most:0.0} m to its target";
+            readout.text = Draft.Blows.Count == 0 ? $"It takes {Draft.Length:0.00} s." : $"The blow comes after {Draft.FirstBlow:0.00} s. Until then it goes {own:0.0} m by itself{(Draft.CanWarp ? $", {far}" : "")}. All of it takes {Draft.Length:0.00} s.";
         }
 
         void Pose(float time)

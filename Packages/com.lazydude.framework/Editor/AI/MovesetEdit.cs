@@ -118,6 +118,11 @@ namespace LazyDude.AI.EditorTools
             return uses;
         }
 
+        /// <summary>The moves of its own that name an asset, at any depth; the inherited ones are not among them.</summary>
+        internal static List<Move> OwnMoves(Moveset set, UnityEngine.Object asset) => Named(set, set.moves).Where(p => p.assets.Contains(asset)).Select(p => (Move)p.part).ToList();
+        /// <summary>The situations of its own that name an asset, for example in a condition.</summary>
+        internal static List<Situation> OwnSituations(Moveset set, UnityEngine.Object asset) => Named(set, set.situations).Where(p => p.assets.Contains(asset)).Select(p => (Situation)p.part).ToList();
+
         /// <summary>The assets that inherited moves and situations of a moveset name, also those of situations that are switched off.</summary>
         internal static List<UnityEngine.Object> Inherited(Moveset set) => Named(set, InheritedParts(set)).SelectMany(p => p.assets).Distinct().ToList();
 
@@ -272,13 +277,17 @@ namespace LazyDude.AI.EditorTools
             return twin;
         }
 
-        /// <summary>Removes a move of its own. When it took the place of an inherited one, that one is back; otherwise nothing chooses it any more.</summary>
+        /// <summary>
+        /// Removes a move of its own. When it took the place of an inherited one, that one is back; otherwise nothing chooses it
+        /// any more. A situation that is only asked after this move keeps its name: without one it would be asked after every attack.
+        /// </summary>
         public static void Remove(Moveset set, Move move) => Change(set, "Remove Move", () =>
         {
             set.moves.Remove(move);
             set.Changed();
             if (set.FindMove(move.name) != null) return;
             foreach (var band in set.situations.SelectMany(s => s.bands)) band.choices.RemoveAll(c => c.move == move.name);
+            foreach (var situation in set.situations.Where(s => s.afterMoves.Any(m => m != move.name))) situation.afterMoves.RemoveAll(m => m == move.name);
         });
 
         /// <summary>Removes a situation of its own. When it took the place of an inherited one, that one is back.</summary>

@@ -96,7 +96,8 @@ namespace LazyDude.Tests
 
         [TearDown] public void TearDown()
         {
-            foreach (var form in Resources.FindObjectsOfTypeAll<AttackWindow>()) form.Close();
+            foreach (var form in Resources.FindObjectsOfTypeAll<AttackForm>()) form.Close();
+            foreach (var form in Resources.FindObjectsOfTypeAll<AttackRemovalWindow>()) form.Close();
             if (window) window.Close();
             CatalogTwins.copyFile = AssetDatabase.CopyAsset;
             CatalogRemoval.toTrash = AssetDatabase.MoveAssetsToTrash;
@@ -409,6 +410,362 @@ namespace LazyDude.Tests
         }
         #endregion
 
+        #region Clips of one that exists
+        AttackClips Clips(AttackSample attack)
+        {
+            AssetDatabase.SaveAssets();
+            return new AttackClips(new Attacks(), new CatalogGraph(lists), fighter, attack);
+        }
+
+        static string Sections(MontageAsset of) => string.Join(" ", of.sections.Select(s => $"{s.name}:{s.start:0.0}-{s.end:0.0}" + (s.next == "" ? "" : ">" + s.next)));
+        static float BlowOf(MontageAsset of, string section) => of.Section(section).notifies.OfType<Edge>().Single().time;
+
+        [Test] public void ItsOwnSectionsAreWrittenAnew()   // DC59
+        {
+            var clips = Clips(slash);
+            Assert.IsEmpty(clips.Others);
+            Assert.IsFalse(clips.HasChanged);
+            Assert.AreEqual("Slash Slash_2", string.Join(" ", clips.Names()));
+            string before = Text("Swings_Rat.asset"), attack = Text("Hit_Slash.asset");
+
+            var first = clips.Draft.Pieces[0];
+            clips.Draft.SetStretch(first, 0f, 1.2f);
+            clips.Draft.Move(clips.Draft.Blows[0], 0.3f, 0.1f);
+            var third = clips.Draft.Cut(2f);
+            third.speed = 2f;
+            Assert.IsTrue(clips.HasChanged);
+            Assert.AreEqual("Slash Slash_2 Slash_3", string.Join(" ", clips.Names()));
+            clips.Save(0f);
+            Assert.AreEqual("Thrust:0.0-1.5 Slash:0.0-1.2>Slash_2 Slash_2:0.0-0.8>Slash_3 Slash_3:0.8-1.5", Sections(montage));
+            Assert.AreEqual(0.3f, BlowOf(montage, "Slash"), 1e-4f);
+            Assert.AreEqual(2f, montage.Section("Slash_3").rate);
+            Assert.AreEqual(attack, Text("Hit_Slash.asset"));
+            Assert.AreNotEqual(before, Text("Swings_Rat.asset"), "it is saved");
+
+            Undo.PerformUndo();
+            Assert.AreEqual("Thrust:0.0-1.5 Slash:0.0-1.5>Slash_2 Slash_2:0.0-1.5", Sections(montage));
+            AssetDatabase.SaveAssets();
+            Assert.AreEqual(before, Text("Swings_Rat.asset"));
+        }
+
+        [Test] public void WhatOthersPlay_StaysAsItIs()   // DC59
+        {
+            var again = Asset<AttackSample>("Hit_Late_Slash.asset", a => (a.montage, a.section) = (montage, "Slash_2"));
+            string before = Text("Hit_Late_Slash.asset");
+            var clips = Clips(slash);
+            Assert.AreEqual("Hit_Late_Slash", string.Join(" ", clips.Others));
+            Assert.AreEqual("Slash_3 Slash_4", string.Join(" ", clips.Names()), "the names that it has are taken");
+            clips.Draft.Move(clips.Draft.Blows[0], 0.3f, 0.1f);
+            clips.Save(0f);
+            Assert.AreEqual("Thrust:0.0-1.5 Slash:0.0-1.5>Slash_2 Slash_2:0.0-1.5 Slash_3:0.0-1.5>Slash_4 Slash_4:0.0-1.5", Sections(montage));
+            Assert.AreEqual((0.5f, 0.7f, 0.3f), (BlowOf(montage, "Slash"), BlowOf(montage, "Slash_2"), BlowOf(montage, "Slash_3")));
+            Assert.AreEqual((montage, "Slash_3"), (slash.montage, slash.section));
+            Assert.AreEqual("Slash_2", again.section);
+            Undo.PerformUndo();
+            Assert.AreEqual(3, montage.sections.Length);
+            Assert.AreEqual("Slash", slash.section);
+
+            // Named after the attack where that is another name.
+            var late = Clips(again);
+            Assert.AreEqual("Hit_Slash|The section Slash", string.Join("|", late.Others));
+            Assert.AreEqual("Late_Slash", late.Names().Single());
+        }
+
+        [Test] public void WhatIsNoAttack_MayPlayTheSectionsToo()
+        {
+            var other = Asset<CatalogSample>("Dance.asset", s => { s.any = montage; s.name = "Dance"; });
+            AssetDatabase.SaveAssets();
+            Assert.AreEqual("Dance", string.Join(" ", Clips(thrust).Others), "nobody knows what it plays");
+            other.mistake = "Slash";
+            EditorUtility.SetDirty(other);
+            Assert.IsEmpty(Clips(thrust).Others, "it names a section, so it plays that one");
+            Assert.AreEqual("Dance", string.Join(" ", Clips(slash).Others));
+        }
+
+        [Test] public void ItsMovesAreFitted_WhereverTheyAre()
+        {
+            var clips = Clips(thrust);
+            Assert.AreEqual("Moves_All.Combo Moves_Rat.Thrust Moves_Rat.Late", string.Join(" ", clips.Moves.Select(m => $"{m.set.name}.{m.move.name}")));
+            clips.Draft.Move(clips.Draft.Blows[0], 0.6f, 0.1f);
+            clips.Save(0.5f);
+            Assert.AreEqual("Hit_Thrust:2.5", Says(SwingOf(moves, "Thrust")));
+            Assert.AreEqual("Hit_Slash:2.0 Hit_Thrust:1.5", Says(SwingOf(moves, "Late")));
+            Assert.AreEqual("Hit_Slash:2.0 Hit_Thrust:1.5 Hit_Slash:1.0", Says(SwingOf(parent, "Combo")));
+            Undo.PerformUndo();
+            Assert.AreEqual("Hit_Thrust:2.0", Says(SwingOf(moves, "Thrust")));
+            Assert.AreEqual("Hit_Slash:2.0 Hit_Thrust:1.0 Hit_Slash:1.0", Says(SwingOf(parent, "Combo")));
+            Assert.AreEqual(0.8f, BlowOf(montage, "Thrust"), 1e-4f);
+
+            clips = Clips(thrust);
+            clips.FitMoves = false;
+            clips.Draft.Move(clips.Draft.Blows[0], 0.6f, 0.1f);
+            clips.Save(0.5f);
+            Assert.AreEqual("Hit_Thrust:2.0", Says(SwingOf(moves, "Thrust")));
+            Assert.AreEqual(0.6f, BlowOf(montage, "Thrust"), 1e-4f);
+        }
+
+        [Test] public void WhatWasChangedInTheMeantime_IsNotOverwritten()
+        {
+            var clips = Clips(thrust);
+            clips.Draft.Move(clips.Draft.Blows[0], 0.6f, 0.1f);
+            montage.Section("Thrust").rate = 1.5f;
+            Assert.That(clips.Problems().Single(), Does.Contain("somewhere else in the meantime"));
+            Assert.Throws<InvalidOperationException>(() => clips.Save(0f));
+            Assert.AreEqual(0.8f, BlowOf(montage, "Thrust"), 1e-4f);
+        }
+
+        [Test] public void ARunThatGoesRound_StillDoes()
+        {
+            montage.Section("Slash_2").next = "Slash";
+            montage.Section("Thrust").next = "Thrust";
+            var round = Clips(slash);
+            round.Draft.Move(round.Draft.Blows[0], 0.3f, 0.1f);
+            round.Save(0f);
+            var itself = Clips(thrust);
+            itself.Draft.Cut(1f);
+            itself.Save(0f);
+            Assert.AreEqual("Thrust:0.0-1.0>Thrust_2 Thrust_2:1.0-1.5>Thrust_2 Slash:0.0-1.5>Slash_2 Slash_2:0.0-1.5>Slash", Sections(montage));
+        }
+
+        [Test] public void TheWindowSavesIt()
+        {
+            Another("Dog");
+            Asset<AttackSample>("Hit_Again.asset", a => (a.montage, a.section) = (montage, "Thrust"));
+            var form = AttackClipsWindow.Open(Clips(thrust), new Attacks());
+            string said = string.Join("\n", form.rootVisualElement.Query<Label>().ToList().Select(l => l.text));
+            Assert.That(said, Does.Contain("Fighter_Dog has this attack too").And.Contain("Hit_Again plays the same clips").And.Contain("Nothing is changed yet"));
+            var save = form.rootVisualElement.Query<Button>().ToList().Single(b => b.text == "Save");
+            var fit = form.rootVisualElement.Query<Toggle>().ToList().Single(t => t.text.StartsWith("It reaches"));
+            Assert.IsFalse(save.enabledSelf);
+            Assert.AreEqual(DisplayStyle.None, fit.style.display.value);
+            form.View.Change(() => form.View.Draft.Extra = form.View.Draft.ModelExtra + 1f);
+            Assert.IsTrue(save.enabledSelf);
+            Assert.AreEqual(DisplayStyle.Flex, fit.style.display.value);
+            Assert.That(fit.text, Does.Contain("1.00 m farther").And.Contain("moves are begun from as much farther away"));
+            form.Try();
+            Assert.AreEqual("Thrust_2", thrust.section);
+            Assert.AreEqual(3f, SwingOf(moves, "Thrust").range, 0.051f);
+            Assert.IsEmpty(Resources.FindObjectsOfTypeAll<AttackClipsWindow>());
+        }
+        #endregion
+
+        #region Deleting one
+        AttackRemoval Removal(AttackSample attack, AttackList order = null)
+        {
+            AssetDatabase.SaveAssets();
+            return new AttackRemoval(new Attacks(), new CatalogGraph(lists), fighter, attack, order == null ? moves : null, order);
+        }
+
+        static string Obstacles(AttackRemoval of) => string.Join(" | ", of.Obstacles.Select(o => $"{Path.GetFileNameWithoutExtension(o.path)} {o.how}"));
+
+        [Test] public void WhatIsStillNeeded_IsNotDeleted()   // DC60
+        {
+            Another("Dog");
+            var removal = Removal(thrust);
+            Assert.AreEqual("Moves_All does it in Combo | Moves_Dog does it in Thrust | Moves_Rat does it in Late, together with Hit_Slash. Take it out of that move first | Fighter_Dog has it as well", Obstacles(removal));
+            string files = Files();
+            Assert.Throws<InvalidOperationException>(() => removal.Do());
+            Assert.AreEqual(files, Files());
+        }
+
+        [Test] public void AnAttackOfItsOwn_GoesWithItsMoveAndItsSections()   // DC60
+        {
+            Object.DestroyImmediate(Plan(thrust, "Cut").Make(0f));
+            Object.DestroyImmediate(Plan(slash, "Two", "Late").Make(0f));
+            moves.FindSituation("Near").afterMoves = new List<string> { "Cut", "Thrust" };
+            var cut = At<AttackSample>("Hit_Cut.asset");
+            var clip = cut.montage.Section("Cut").clip;
+            var removal = Removal(cut);
+            Assert.AreEqual("", Obstacles(removal));
+            Assert.AreEqual("The move Cut of Moves_Rat | The section Cut of Swings_Rat", string.Join(" | ", removal.Goes));
+            Assert.IsEmpty(removal.Notes);
+            string others = string.Join(" ", new[] { "Hit_Thrust", "Hit_Slash", "Hit_Two", "Moves_All", "Fighter_Rat", "Clip" }.Select(n => Text(n + (n == "Clip" ? ".anim" : ".asset"))));
+
+            removal.Do();
+            Assert.IsNull(At<AttackSample>("Hit_Cut.asset"));
+            Assert.IsNotNull(clip);
+            Assert.AreEqual("Thrust Slash Slash_2 Two Two_2", string.Join(" ", montage.sections.Select(s => s.name)));
+            Assert.AreEqual("Thrust Late Two", string.Join(" ", moves.moves.Select(m => m.name)));
+            Assert.AreEqual("Thrust:25 Late:75 Two:75 | Late:10 Two:10", Choices(moves.FindSituation("Near")));
+            Assert.AreEqual("Thrust", string.Join(" ", moves.FindSituation("Near").afterMoves));
+            Assert.IsFalse(Text("Moves_Rat.asset").Contains("name: Cut"), "it is saved");
+            Assert.AreEqual(others, string.Join(" ", new[] { "Hit_Thrust", "Hit_Slash", "Hit_Two", "Moves_All", "Fighter_Rat", "Clip" }.Select(n => Text(n + (n == "Clip" ? ".anim" : ".asset")))));
+
+            // No step of Undo brings back what names a file that is gone.
+            Undo.PerformUndo();
+            Undo.PerformUndo();
+            Assert.IsNull(moves.FindMove("Cut"));
+            Assert.IsNull(montage.Section("Cut"));
+        }
+
+        [Test] public void AMontageThatNobodyElsePlays_GoesToo()
+        {
+            var own = Asset<MontageAsset>("Swings_Own.asset", m => m.sections = new[] { Section("Own", montage.sections[0].clip, 0.8f) });
+            var hit = Asset<AttackSample>("Hit_Own.asset", a => (a.montage, a.section) = (own, "Own"));
+            moves.moves.Add(Attack("Own", hit));
+            moves.Changed();
+            EditorUtility.SetDirty(moves);
+            var removal = Removal(hit);
+            Assert.AreEqual("The move Own of Moves_Rat | The montage Swings_Own, which nobody else plays", string.Join(" | ", removal.Goes));
+            removal.Do();
+            Assert.AreEqual("Database Fighter_Rat Hit_Slash Hit_Thrust Moves_All Moves_Rat Swings_Rat", Files());
+        }
+
+        [Test] public void SectionsThatOthersPlay_Stay()
+        {
+            var again = Asset<AttackSample>("Hit_Again.asset", a => (a.montage, a.section) = (montage, "Slash_2"));
+            moves.moves.Add(Attack("Again", again));
+            moves.Changed();
+            EditorUtility.SetDirty(moves);
+            var removal = Removal(again);
+            Assert.AreEqual("The move Again of Moves_Rat", string.Join(" | ", removal.Goes));
+            Assert.AreEqual("Slash_2 of Swings_Rat stays, played by Hit_Slash, The section Slash too.", removal.Notes.Single());
+            removal.Do();
+            Assert.AreEqual(3, montage.sections.Length);
+        }
+
+        [Test] public void WhatIsLeftWithoutIt_IsSaid()
+        {
+            var hit = Asset<AttackSample>("Hit_Own.asset", a => (a.montage, a.section) = (montage, "Thrust"));
+            moves.moves.Add(Attack("Own", hit));
+            moves.moves.Add(Attack("Combo", hit));   // in place of the inherited one
+            moves.situations.Add(new Situation { name = "Far", endless = true, bands = { Band(2f, ("Thrust", 1f)), Band(4f, ("Own", 1f)) } });
+            moves.Changed();
+            EditorUtility.SetDirty(moves);
+            var removal = Removal(hit);
+            Assert.AreEqual("", Obstacles(removal));
+            Assert.That(removal.Notes, Has.Some.Contains("In Far, from 2 m on, nothing is chosen any more").And.Some.Contains("The move Combo of Moves_All is back then"));
+
+            moves.situations.Add(new Situation { name = "Then", when = SituationTrigger.AfterMove, afterMoves = { "Own" } });
+            var heir = Asset<Moveset>("Moves_Heir.asset", s => { s.basedOn = moves; s.situations.Add(Always(("Own", 1f))); });
+            Assert.AreEqual("Moves_Rat asks the situation Then only after Own. Remove it, or let it follow another move | Moves_Heir names the move Own", Obstacles(Removal(hit)));
+            heir.situations[0].bands[0].choices[0].move = "Late";
+            heir.Changed();
+            Assert.AreEqual("Moves_Rat asks the situation Then only after Own. Remove it, or let it follow another move", Obstacles(Removal(hit)));
+        }
+
+        [Test] public void WhenTheFileCannotBeMoved_NothingIsChanged()
+        {
+            Object.DestroyImmediate(Plan(thrust, "Cut").Make(0f));
+            string files = Files(), before = Text("Moves_Rat.asset"), sections = Text("Swings_Rat.asset");
+            CatalogRemoval.toTrash = (paths, failed) => { failed.AddRange(paths); return false; };
+            Assert.Throws<IOException>(() => Removal(At<AttackSample>("Hit_Cut.asset")).Do());
+            Assert.AreEqual(files, Files());
+            Assert.AreEqual(before, Text("Moves_Rat.asset"));
+            Assert.AreEqual(sections, Text("Swings_Rat.asset"));
+            Assert.IsNotNull(moves.FindMove("Cut"));
+        }
+
+        [Test] public void ThePageDeletesIt()
+        {
+            Object.DestroyImmediate(Plan(thrust, "Cut").Make(0f));
+            window = ScriptableObject.CreateInstance<CatalogWindow>();
+            window.Show();
+            window.Begin(lists, fighter);
+            var names = window.rootVisualElement.Query<Button>().ToList().Select(b => b.text).ToList();
+            Assert.AreEqual((3, 4), (names.Count(n => n == "Clips…"), names.Count(n => n == "Delete…")), "one in every row, and that of the fighter itself");
+            var cut = At<AttackSample>("Hit_Cut.asset");
+            var form = AttackRemovalWindow.Open(() => cut ? Removal(cut) : null);
+            Assert.That(form.rootVisualElement.Query<Label>().ToList().Select(l => l.text), Has.Member("The move Cut of Moves_Rat"));
+            form.Do();
+            Assert.IsNull(At<AttackSample>("Hit_Cut.asset"));
+            window.Follow();
+            Assert.That(window.rootVisualElement.Query<Button>().ToList().Select(b => b.text), Has.No.Member("Hit_Cut"));
+        }
+        #endregion
+
+        #region One after another, without a moveset
+        class Blades : DataCatalog<CatalogSample>
+        {
+            protected override void Describe(CatalogPage page, CatalogSample entry) => page.Table("Attacks", entry.many.OfType<AttackSample>()).New(new Attacks(), entry, "many");
+            protected override bool Shows(CatalogSample entry) => entry.name.StartsWith("Blade");
+        }
+
+        [Test] public void InAList_TheNewOneComesBehindTheOther()   // DC61
+        {
+            var blades = new DataCatalog[] { new Blades() };
+            var blade = Asset<CatalogSample>("Blade_Long.asset", s => s.many = new List<Object> { slash, thrust });
+            AssetDatabase.SaveAssets();
+            string before = Text("Blade_Long.asset");
+            var order = new AttackList(blade, "many");
+            var plan = new AttackPlan(new Attacks(), new CatalogGraph(blades), blade, order.Attacks, null, order) { Name = "Cut" };
+            Assert.AreEqual(slash, plan.Like);
+            Assert.IsNull(plan.Move);
+            var made = plan.Make(0.5f);
+            Assert.AreEqual("Hit_Slash Hit_Cut Hit_Thrust", string.Join(" ", order.Attacks.Select(a => a.name)));
+            Assert.IsEmpty(made.Unused(blades));
+            Undo.PerformUndo();
+            Assert.AreEqual("Hit_Slash Hit_Thrust", string.Join(" ", order.Attacks.Select(a => a.name)));
+            AssetDatabase.SaveAssets();
+            Assert.AreEqual(before, Text("Blade_Long.asset"));
+            Assert.AreEqual("Hit_Cut", string.Join(" ", made.Unused(blades).Select(f => f.name)));
+            Undo.PerformRedo();
+            Object.DestroyImmediate(made);
+
+            var cut = At<AttackSample>("Hit_Cut.asset");
+            AttackRemoval Of(AttackSample attack) => new AttackRemoval(new Attacks(), new CatalogGraph(blades), blade, attack, null, order);
+            Assert.AreEqual("Its place in Many of Blade_Long | The sections Cut, Cut_2 of Swings_Rat", string.Join(" | ", Of(cut).Goes));
+            Of(cut).Do();
+            Assert.AreEqual("Hit_Slash Hit_Thrust", string.Join(" ", order.Attacks.Select(a => a.name)));
+            Assert.AreEqual(before, Text("Blade_Long.asset"));
+            Assert.AreEqual(3, montage.sections.Length);
+
+            order.Set(new[] { cut = Asset<AttackSample>("Hit_Alone.asset") });
+            AssetDatabase.SaveAssets();
+            Assert.That(Obstacles(Of(cut)), Does.Contain("has no other one in Many"));
+        }
+
+        [Test] public void InAList_TheWindowAsksForThePlace()
+        {
+            var blade = Asset<CatalogSample>("Blade_Long.asset", s => s.many = new List<Object> { slash, thrust });
+            AssetDatabase.SaveAssets();
+            var plan = new AttackPlan(new Attacks(), new CatalogGraph(new DataCatalog[] { new Blades() }), blade, new[] { slash, thrust }, null, new AttackList(blade, "many")) { Name = "Cut" };
+            CatalogMade got = null;
+            var form = AttackWindow.Open(plan, new Attacks(), files => got = files);
+            var place = form.rootVisualElement.Query<Toggle>().ToList().Single(t => t.text == "Behind Hit_Slash in Many");
+            Assert.IsTrue(place.value);
+            plan.InOrder = false;
+            form.Try();
+            Assert.IsNull(got);
+            Assert.IsNotNull(At<AttackSample>("Hit_Cut.asset"));
+            Assert.AreEqual(2, blade.many.Count);
+        }
+
+        [Test] public void VariantsFollowTheList_ButKeepWhatIsTheirOwn()
+        {
+            // Any list of a component will do.
+            var all = Enumerable.Range(0, 4).Select(i =>
+            {
+                var one = new Material(Shader.Find("Hidden/InternalErrorShader"));
+                AssetDatabase.CreateAsset(one, $"{Folder}/M{i}.mat");
+                return (Object)one;
+            }).ToArray();
+            GameObject Prefab(string name, GameObject of, params int[] own)
+            {
+                var body = of ? (GameObject)PrefabUtility.InstantiatePrefab(of) : new GameObject(name, typeof(MeshRenderer));
+                if (own.Length > 0) body.GetComponent<MeshRenderer>().sharedMaterials = own.Select(i => (Material)all[i]).ToArray();
+                var made = PrefabUtility.SaveAsPrefabAsset(body, $"{Folder}/{name}.prefab");
+                Object.DestroyImmediate(body);
+                return made;
+            }
+            static string Of(GameObject body) => string.Join(" ", body.GetComponent<MeshRenderer>().sharedMaterials.Select(m => m ? m.name : "none"));
+            var sword = Prefab("Sword", null, 0, 1);
+            var follows = Prefab("Follows", sword);
+            var own = Prefab("Own", sword, 0, 2);     // only the second one is its own
+            var further = Prefab("Further", own);
+            var list = new AttackList(sword.GetComponent<MeshRenderer>(), "m_Materials");
+            Assert.AreEqual("Follows", string.Join(" ", list.Followers.Select(f => f.name)));
+            Assert.AreEqual("Own Sword", string.Join(" ", list.Files.Select(f => f.name).OrderBy(n => n)));
+            list.Set(list.With(all[3], all[0]));
+            Assert.AreEqual("M0 M3 M1|M0 M3 M1|M0 M2|M0 M2", string.Join("|", new[] { sword, follows, own, further }.Select(Of)));
+            Undo.PerformUndo();
+            foreach (var one in new[] { sword, own }) CatalogTwins.Save(one);
+            Assert.AreEqual("M0 M1|M0 M1|M0 M2|M0 M2", string.Join("|", new[] { sword, follows, own, further }.Select(Of)));
+            list.Set(list.Attacks.Skip(1));
+            Assert.AreEqual("M1|M1|M0 M2|M0 M2", string.Join("|", new[] { sword, follows, own, further }.Select(Of)));
+        }
+        #endregion
+
         #region The window
         [Test] public void TheWindowMakesIt()
         {
@@ -422,7 +779,7 @@ namespace LazyDude.Tests
             Assert.AreEqual(0f, form.Farther);
             form.View.Change(() => form.View.Draft.Extra = form.View.Draft.ModelExtra + 1f);
             Assert.AreEqual(1f, form.Farther, 0.051f);
-            form.Create();
+            form.Try();
             Assert.IsNotNull(got);
             Assert.AreEqual(3f, SwingOf(moves, "Cut").range, 0.051f);
             Assert.That(window.rootVisualElement.Query<Button>().ToList().Select(b => b.text), Has.Member("Hit_Cut"), "it is in the table");

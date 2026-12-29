@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.27.0] - 2026-12-29
+
+- New: **Clips…** in the row of an attack in the Data Catalog: other clips and times for one that exists, in the window in which
+  a new one is made. When something else plays its sections too, those stay and the attack gets its own. Its moves can be begun
+  from as much farther away or nearer as it reaches now. One step of Undo.
+- New: **Delete…** in the row of an attack: moves it to the trash, with the moves that do nothing else and the sections that only
+  it plays. When a combo, another entry or anything else still needs it, the window says which, and deletes nothing. Clips stay.
+- New: `CatalogTable<T>.New(kind, holder, list)`: the same buttons for attacks that a list puts in order, such as the combo of a
+  weapon. A new one comes behind the one that it is made like.
+- Changed: a move that is removed from a moveset is also taken out of the situations that follow several moves.
+- Changed: the name that is proposed for a new attack counts on: after "Sword 1" to "Sword 3" comes "Sword 4".
+
 ## [0.26.0] - 2026-12-29
 
 - New: **New Attack…** in the Data Catalog, below a table of attacks: makes one from clips, like one that is there. The clip is

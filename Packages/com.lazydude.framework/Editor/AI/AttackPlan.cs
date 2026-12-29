@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using LazyDude.Animation;
 using LazyDude.Animation.EditorTools;
 using LazyDude.EditorTools;
@@ -13,7 +14,7 @@ namespace LazyDude.AI.EditorTools
 {
     /// <summary>
     /// A new attack of an entry, made like one that it has: a copy of the attack asset, its sections in a montage, a copy of the
-    /// move that uses the other one, and the places where that one is chosen.
+    /// move that uses the other one, and the places where that one is chosen. Without a moveset it gets its place in a list.
     /// </summary>
     sealed class AttackPlan
     {
@@ -40,9 +41,10 @@ namespace LazyDude.AI.EditorTools
         /// <param name="entry">For whom it is made.</param>
         /// <param name="attacks">The attacks that it has.</param>
         /// <param name="moves">The moveset that it fights by; null for none.</param>
-        public AttackPlan(AttackKind kind, CatalogGraph graph, Object entry, IEnumerable<Object> attacks, Moveset moves)
+        /// <param name="order">The list that says which attack comes after which, when that is not said by a moveset; null for none.</param>
+        public AttackPlan(AttackKind kind, CatalogGraph graph, Object entry, IEnumerable<Object> attacks, Moveset moves, AttackList order = null)
         {
-            (this.kind, this.graph, Entry, Moves) = (kind, graph, CatalogGraph.Main(entry), moves);
+            (this.kind, this.graph, Entry, Moves, Order) = (kind, graph, CatalogGraph.Main(entry), moves, order);
             this.attacks = attacks.Where(a => kind.Start(a) != null).ToList();
             var montage = this.attacks.Count > 0 ? kind.Montage(this.attacks[0]) : null;
             if (montage) Database = MontageChecks.DatabaseOf(montage, Entry as GameObject);
@@ -51,6 +53,12 @@ namespace LazyDude.AI.EditorTools
 
         public Object Entry { get; }
         public Moveset Moves { get; }
+        /// <summary>The attacks one after another, for one that has no moveset.</summary>
+        public AttackList Order { get; }
+        /// <summary>The new one comes into the list, behind the other one.</summary>
+        public bool InOrder { get; set; } = true;
+        /// <summary>Somebody does it once it is made: a move, or the list has it.</summary>
+        public bool IsUsed => Move != null || Order != null && InOrder;
         /// <summary>Knows the clips of the character.</summary>
         public AnimationDatabase Database { get; }
         /// <summary>The attacks that a new one can be made like: those that play something.</summary>
@@ -89,7 +97,10 @@ namespace LazyDude.AI.EditorTools
         {
             get
             {
-                string name = kind.Start(Like).Replace('_', ' ');
+                string start = kind.Start(Like);
+                // In a list the files are what one sees, so it follows them when the section has another name.
+                if (Order != null && Like.name.IndexOf(start, StringComparison.OrdinalIgnoreCase) < 0) start = Like.name.Substring(Like.name.IndexOf('_') + 1);
+                string name = Regex.Replace(start.Replace('_', ' '), @" \d+$", "");
                 int number = 2;
                 while (into.Has(SectionOf($"{name} {number}")) || File.Exists(PathOf($"{name} {number}"))) number++;
                 return $"{name} {number}";
@@ -112,9 +123,10 @@ namespace LazyDude.AI.EditorTools
             Choices = found;
         }
 
-        /// <summary>Whoever else fights by the moveset, and so gets the new move as well.</summary>
+        /// <summary>Whoever else fights by the moveset or takes the list over, and so gets the new one as well.</summary>
         public List<string> AlsoFor()
         {
+            if (Order != null) return InOrder ? Order.Followers.Select(f => f.name).ToList() : new List<string>();
             if (!Moves || Move == null) return new List<string>();
             return graph.UsersOf(Moves, Entry).Select(u => CatalogGraph.Main(u.entry).name).Distinct().ToList();
         }
@@ -184,6 +196,11 @@ namespace LazyDude.AI.EditorTools
                     var move = MovesetEdit.Copy(Moves, Moves.FindMove(Move), Name.Trim(), Like, attack, task => kind.FitMove(attack, task, farther));
                     foreach (var choice in Choices.Where(c => c.on)) MovesetEdit.ChooseBeside(Moves, choice.situation, choice.band, Move, move);
                     CatalogTwins.Save(Moves);
+                }
+                if (Order != null && InOrder)
+                {
+                    changed.AddRange(Order.Files);
+                    Order.Set(Order.With(attack, Like));
                 }
                 Undo.SetCurrentGroupName($"New Attack {Name.Trim()}");
                 Undo.CollapseUndoOperations(step);

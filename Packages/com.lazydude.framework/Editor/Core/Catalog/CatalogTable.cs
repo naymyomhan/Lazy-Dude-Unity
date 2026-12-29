@@ -37,9 +37,20 @@ namespace LazyDude.EditorTools
         /// <summary>What stands below the rows. It gets the table as it is described at that moment.</summary>
         internal Func<Func<CatalogTable<T>>, VisualElement> Foot { get; set; }
         /// <summary>A button in every row that is only there while the game runs.</summary>
-        internal (string text, string tooltip, Action<CatalogTable<T>, T, VisualElement> click) Live { get; set; }
+        internal RowButton? Live { get; set; }
+        /// <summary>Buttons in every row that are only there while it does not run.</summary>
+        internal IReadOnlyList<RowButton> Edits { get; set; } = Array.Empty<RowButton>();
         /// <summary>What the buttons need to know.</summary>
-        internal Object With { get; set; }
+        internal object With { get; set; }
+
+        /// <summary>A button in every row. It gets the table as it is described at that moment, the asset of the row, and itself.</summary>
+        internal readonly struct RowButton
+        {
+            public readonly string text, tooltip;
+            public readonly Action<CatalogTable<T>, T, VisualElement> click;
+            public RowButton(string text, string tooltip, Action<CatalogTable<T>, T, VisualElement> click) => (this.text, this.tooltip, this.click) = (text, tooltip, click);
+        }
+
         CatalogTable<T> now;   // as it was described last
 
         #region Columns
@@ -94,7 +105,7 @@ namespace LazyDude.EditorTools
                 else (field.width, field.tooltip) = (WidthOf(example), example.tooltip);
             }
             table = EditorUi.Box("catalog__table");
-            var head = EditorUi.Box("catalog__row catalog__row--head", EditorUi.Text("", "catalog__fold"), EditorUi.Text("Name", "catalog__name"), EditorUi.Box("catalog__own"), EditorUi.Box("catalog__live"));
+            var head = EditorUi.Box("catalog__row catalog__row--head", EditorUi.Text("", "catalog__fold"), EditorUi.Text("Name", "catalog__name"), EditorUi.Box("catalog__own"), EditorUi.Box("catalog__live"), EditorUi.Box("catalog__edits"));
             foreach (var column in columns.Where(c => c.width > 0f)) head.Add(Cell(column, new Label(column is ButtonColumn ? "" : column.title) { tooltip = column.tooltip }));
             table.Add(head);
             foreach (var asset in assets) table.Add(Row(asset, data[asset]));
@@ -102,9 +113,16 @@ namespace LazyDude.EditorTools
             scroll.Add(table);
             content.Add(scroll);
             if (Foot != null) content.Add(Foot(() => now));
-            if (Live.click != null) table.schedule.Execute(() => table.EnableInClassList("catalog__table--playing", EditorApplication.isPlaying)).Every(200);
+            FollowPlaying();
+            if (Live != null || Edits.Count > 0) table.schedule.Execute(FollowPlaying).Every(200);
             ShowOwn();
             return content;
+        }
+
+        void FollowPlaying()
+        {
+            table.EnableInClassList("catalog__table--playing", Live != null && EditorApplication.isPlaying);
+            table.EnableInClassList("catalog__table--editing", Edits.Count > 0 && !EditorApplication.isPlayingOrWillChangePlaymode);
         }
 
         VisualElement Row(T asset, SerializedObject data)
@@ -127,8 +145,8 @@ namespace LazyDude.EditorTools
             owns[asset] = EditorUi.Button(OwnText, OwnTip, () => own?.Invoke(asset));
             // Beside the name, where it is seen however wide the table is.
             var row = EditorUi.Box("catalog__row", fold, name, EditorUi.Box("catalog__own", owns[asset]));
-            Button live = null;
-            if (Live.click != null) row.Add(EditorUi.Box("catalog__live", live = EditorUi.Button(Live.text, Live.tooltip, () => now.Live.click(now, asset, live))));
+            if (Live is { } live) row.Add(EditorUi.Box("catalog__live", Press(live, () => now.Live.Value, asset)));
+            if (Edits.Count > 0) row.Add(EditorUi.Box("catalog__edits", Edits.Select((edit, i) => (VisualElement)Press(edit, () => now.Edits[i], asset)).ToArray()));
             for (int i = 0; i < columns.Count; i++)
             {
                 var column = columns[i];
@@ -141,6 +159,13 @@ namespace LazyDude.EditorTools
             }
             row.Bind(data);
             return EditorUi.Box("catalog__entry", row, whole);
+        }
+
+        // What it does is asked for when it is pressed: it may have been described anew since.
+        Button Press(RowButton shown, Func<RowButton> now, T asset)
+        {
+            Button button = null;
+            return button = EditorUi.Button(shown.text, shown.tooltip, () => now().click(this.now, asset, button));
         }
 
         /// <inheritdoc/>

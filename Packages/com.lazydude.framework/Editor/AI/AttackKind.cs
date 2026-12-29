@@ -12,8 +12,8 @@ namespace LazyDude.AI.EditorTools
 {
     /// <summary>
     /// Tells the Data Catalog how a game's attack asset plays its montage, so that new attacks can be made from clips. Derive
-    /// from <see cref="AttackKind{T}"/> in an editor assembly; it is found by itself, and a table of attacks gets a button for
-    /// new ones with <see cref="AttackCatalog.New{T}"/>.
+    /// from <see cref="AttackKind{T}"/> in an editor assembly; it is found by itself, and a table of attacks gets its buttons
+    /// with <see cref="AttackCatalog.New{T}(CatalogTable{T}, AttackKind{T}, Moveset)"/>.
     /// </summary>
     public abstract class AttackKind
     {
@@ -76,12 +76,12 @@ namespace LazyDude.AI.EditorTools
         protected abstract void Play(T attack, MontageAsset montage, string section);
 
         /// <summary>
-        /// Adapts a move to a new attack, for example the distance from which it is begun. It gets every task of the new move
-        /// once, which names the new attack already.
+        /// Adapts a move to a new attack, or to one that has other clips now, for example the distance from which it is begun. It
+        /// gets every task of the move once, which names the attack already.
         /// </summary>
-        /// <param name="attack">The new attack.</param>
-        /// <param name="move">A task of the new move.</param>
-        /// <param name="farther">Metres that the new attack reaches farther than the one that it was made like; less than 0 when not as far.</param>
+        /// <param name="attack">The attack.</param>
+        /// <param name="move">A task of a move that does it.</param>
+        /// <param name="farther">Metres that it reaches farther than the one that it was made like, or than before; less than 0 when not as far.</param>
         protected virtual void Fit(T attack, StateTask move, float farther) { }
 
         /// <summary>What a character holds in the picture. By itself what the montage says.</summary>

@@ -80,6 +80,7 @@ namespace LazyDude.Animation.EditorTools
         MotionWarpWindow template;
         AnimNotifyState strike;   // the first blow of the model
         int lastBlow;             // number of the last one
+        int back = -1;            // the section of the model that its last one leads back to
         Anchor aimed;
         (Piece piece, float clip)? ownAimed;
 
@@ -120,6 +121,8 @@ namespace LazyDude.Animation.EditorTools
             marks.Clear();
             (strike, template, ownAimed, Extra, ModelExtra, Unlimited) = (null, null, null, null, 0f, false);
             var played = montage ? montage.PlayedFrom(section) : new List<PlayedSection>();
+            back = played.Count == 0 ? -1 : played.FindIndex(p => p.Section.name == played[^1].Section.next);
+            if (back == played.Count - 1 && back >= 0) back = int.MaxValue;   // the last one repeats itself, however many there are
             int group = -1;
             foreach (var part in played)
             {
@@ -397,7 +400,10 @@ namespace LazyDude.Animation.EditorTools
 
         #region What becomes of it
         /// <summary>Its sections. The first one has the name, the others a number behind it.</summary>
-        public MontageSection[] Build(string name)
+        public MontageSection[] Build(string name) => Build(Pieces.Select((_, i) => i == 0 ? name : $"{name}_{i + 1}").ToList());
+
+        /// <summary>Its sections, by names of their own: one for each piece.</summary>
+        public MontageSection[] Build(IReadOnlyList<string> names)
         {
             var events = Pieces.Select(_ => new List<AnimNotify>()).ToArray();
             foreach (var blow in Blows) events[Pieces.IndexOf(blow.piece)].Add(Timed(blow.window, blow.from, Mathf.Min(blow.to, blow.piece.to)));
@@ -409,10 +415,10 @@ namespace LazyDude.Animation.EditorTools
                 else if (At(from) is var (at, clip) && events[Pieces.IndexOf(at)] is var list && !list.Any(n => n is not AnimNotifyState && Mathf.Abs(n.time - clip) < Same * at.speed && AreEqual(n, other.notify))) list.Add(Timed(other.notify, clip, clip));
             }
             foreach (var warp in Warps()) events[warp.piece].Add(Timed(warp.window, warp.from, warp.to));
-            string NameOf(int i) => i == 0 ? name : $"{name}_{i + 1}";
+            string After(int i) => i + 1 < Pieces.Count ? names[i + 1] : back >= 0 ? names[Mathf.Min(back, i)] : "";
             return Pieces.Select((p, i) => new MontageSection
             {
-                name = NameOf(i), clip = p.clip, start = p.from, end = p.to, rate = p.speed, ownBlend = p.ownBlend, blendIn = p.blend, next = i + 1 < Pieces.Count ? NameOf(i + 1) : "",
+                name = names[i], clip = p.clip, start = p.from, end = p.to, rate = p.speed, ownBlend = p.ownBlend, blendIn = p.blend, next = After(i),
                 notifies = events[i].OrderBy(n => n.time).ToArray()
             }).ToArray();
         }
