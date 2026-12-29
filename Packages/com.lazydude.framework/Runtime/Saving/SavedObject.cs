@@ -17,7 +17,7 @@ namespace LazyDude.Saving
     public class SavedObject : MonoBehaviour
     {
         [SerializeField, HideInInspector] string id = "";
-        [Tooltip("When the game destroys it, it is gone for good, like something that was picked up. Off: it is back as new when the scene opens again.")]
+        [Tooltip("When the game destroys it or marks it as gone, it is gone for good, like something that was picked up or a boss that was beaten. Off: it is back as new when the scene opens again.")]
         [SerializeField] bool staysGone = true;
 
         const string ActiveKey = "";
@@ -25,6 +25,7 @@ namespace LazyDude.Saving
         static readonly List<SavedObject> all = new List<SavedObject>();
         (string key, ISaved part)[] parts;
         int session = -1;
+        bool isGone;
 
         /// <summary>Its identity in save games.</summary>
         public string Id => id;
@@ -93,7 +94,7 @@ namespace LazyDude.Saving
         internal void Capture()
         {
             // One that has not started yet still has to get its state, and one of the game before has nothing to say.
-            if (id == "" || session != SaveGame.Session) return;
+            if (id == "" || session != SaveGame.Session || isGone) return;
             foreach (var (key, part) in Parts)
             {
                 if (!(Component)part) continue;
@@ -111,12 +112,22 @@ namespace LazyDude.Saving
             Capture();
         }
 
-        void OnDestroy()
+        /// <summary>
+        /// The game is done with it, as if it was destroyed now, although it stays here until its scene closes, such as the
+        /// body of a boss. With Stays Gone it is not there when the scene opens again, otherwise it is back as new.
+        /// </summary>
+        public void MarkGone()
         {
-            // When a scene is closed it no longer counts as loaded; otherwise the game destroyed this object.
-            if (id == "" || session != SaveGame.Session || !gameObject.scene.isLoaded) return;
+            if (id == "" || session != SaveGame.Session) return;
+            isGone = true;
             SaveGame.Current.Remove(record => record.id == id);
             if (staysGone) SaveGame.Current.SetGone(id, true);
+        }
+
+        // When a scene is closed it no longer counts as loaded; otherwise the game destroyed this object.
+        void OnDestroy()
+        {
+            if (gameObject.scene.isLoaded) MarkGone();
         }
     }
 }

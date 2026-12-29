@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.30.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.31.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -179,6 +179,8 @@ those that the search leaves, when the catalog has a `DescribeAll`. For a card o
 ## Save games in four steps
 
 1. Add `SavedObject` to everything in a scene that has to be remembered. It knows whether the object is there and active.
+   What the game destroys stays gone; `MarkGone` does the same for what is still there until the scene closes, such as the
+   body of a boss that was beaten.
 2. Add `SavedTransform` or `SavedAttributes`, or implement `ISaved<TState>` in your own component: `Save` returns a small
    `[Serializable]` class, `Load` takes it back.
 3. Call `await SaveGame.Save("1", "Old Tower")` and `SaveGame.Load("1", out string problem)`. Values of the whole game go

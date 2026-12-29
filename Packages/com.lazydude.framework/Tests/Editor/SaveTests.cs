@@ -142,6 +142,31 @@ namespace LazyDude.Tests
             Assert.IsEmpty(SaveGame.Current.Records);
         }
 
+        [Test] public void What_is_marked_gone_stays_until_its_scene_is_opened_again([Values] bool stays)
+        {
+            var boss = Make<Chest>("boss");
+            var item = boss.GetComponent<SavedObject>();
+            var data = new SerializedObject(item);
+            data.FindProperty("staysGone").boolValue = stays;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            boss.state.coins = 0;
+            item.MarkGone();
+            Assert.IsTrue(boss && boss.gameObject.activeSelf);
+            Assert.AreEqual(stays, SaveGame.Current.IsGone("boss"));
+
+            Close(boss);
+            Assert.IsEmpty(SaveGame.Current.Records, "What is done with leaves no state behind.");
+            if (!stays) Assert.AreEqual(7, Make<Chest>("boss").state.coins, "It is back as new.");
+        }
+
+        [Test] public void Who_was_marked_gone_in_the_game_before_is_there_in_a_new_one()
+        {
+            var item = Make<Chest>("boss").GetComponent<SavedObject>();
+            SaveGame.New();
+            item.MarkGone();
+            Assert.IsFalse(SaveGame.Current.IsGone("boss"));
+        }
+
         [Test] public void New_fields_keep_their_initial_value()
         {
             SaveGame.Current.Set("chest", "Chest", "{\"open\":true}");

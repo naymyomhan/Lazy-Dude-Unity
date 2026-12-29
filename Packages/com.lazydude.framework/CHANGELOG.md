@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.31.0] - 2026-12-29
+
+- New: `SavedObject.MarkGone` remembers that the game is done with an object although it stays until its scene closes, such as
+  the body of a boss that was beaten. With **Stays Gone** it is not there when the scene opens again, otherwise it is as new.
+
 ## [0.30.0] - 2026-12-29
 
 - New: `Interactable`, something in the world that a character uses from nearby with one button, such as a door or a place to
