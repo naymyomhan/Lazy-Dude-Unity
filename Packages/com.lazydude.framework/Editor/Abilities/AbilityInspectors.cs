@@ -84,7 +84,7 @@ namespace LazyDude.Abilities.EditorTools
             if (own.childCount > 1) root.Add(own);
 
             PropertyField Field(string name, string label = null) => EditorUi.Field(serializedObject, name, label);
-            root.Add(EditorUi.Section("Starting", Field("assetTags", "This Ability Is"), Field("activationTags", "Starts Only If"), Field("triggers", "Started by Events"), Field("restartable")));
+            root.Add(EditorUi.Section("Starting", Field("assetTags", "This Ability Is"), Field("activationTags", "Starts Only If"), Field("alsoFrom", "Also From"), Field("triggers", "Started by Events"), Field("restartable")));
             root.Add(EditorUi.Section("While It Runs", Field("ownedTags", "Character Has"), Field("cancelAbilities", "Cancels"), Field("blockAbilities", "Blocks")));
             root.Add(EditorUi.Section("Cost and Cooldown", Field("cost"), Field("costMayOverdraw", "May Use the Rest"), Field("cooldown")));
             return root;

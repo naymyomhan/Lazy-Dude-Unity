@@ -423,6 +423,23 @@ namespace LazyDude.Tests
             Assert.IsFalse(log.Contains("Event.Late"));
         }
 
+        // What belongs to the locomotion is covered by a montage, also when it comes while the montage plays.
+        [Test] public void TheLowestLayerGoesUnderAMontage()
+        {
+            player.Play(Montage(("A", 1f, "")));
+            var arms = graph.AddLayer(ClipPose.Create(graph.Graph, Clip(1f)), null, 0.25f, lowest: true);
+            var top = graph.AddLayer(ClipPose.Create(graph.Graph, Clip(1f)), null, 0.5f);
+            var mixer = graph.Graph.GetOutput(0).GetSourcePlayable();
+            Assert.AreEqual(4, mixer.GetInputCount());
+            Assert.IsTrue(mixer.GetInput(1).Equals(arms.Source));
+            Assert.IsTrue(mixer.GetInput(3).Equals(top.Source));
+            Assert.AreEqual(0.25f, mixer.GetInputWeight(1));
+            arms.Weight = 0.75f;
+            Assert.AreEqual(0.75f, mixer.GetInputWeight(1), "its weight is still its own");
+            graph.RemoveLayer(arms);
+            Assert.AreEqual(3, mixer.GetInputCount());
+        }
+
         [Test] public void Unknown_section_plays_nothing()
         {
             Assert.IsNull(player.Play(Montage(("A", 1f, "")), "B"));

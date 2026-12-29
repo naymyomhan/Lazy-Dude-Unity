@@ -108,15 +108,16 @@ namespace LazyDude.Animation
             graph.Play();
         }
 
-        /// <summary>Puts a playable on top of everything else.</summary>
+        /// <summary>Puts a playable on top of everything else, or right on top of the controller.</summary>
         /// <param name="source">Made in <see cref="Graph"/>.</param>
         /// <param name="mask">Part of the body; null for all of it.</param>
         /// <param name="weight">Share of the pose at the start.</param>
-        public Layer AddLayer(Playable source, AvatarMask mask, float weight)
+        /// <param name="lowest">Under all other layers, for what belongs to the locomotion, such as arms that carry something: a montage covers it, whichever began first.</param>
+        public Layer AddLayer(Playable source, AvatarMask mask, float weight, bool lowest = false)
         {
             Build();
             var layer = new Layer { graph = this, source = source, mask = mask, weight = weight };
-            layers.Add(layer);
+            layers.Insert(lowest ? 0 : layers.Count, layer);
             Connect();
             return layer;
         }

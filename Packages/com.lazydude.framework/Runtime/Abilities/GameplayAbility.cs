@@ -55,6 +55,9 @@ namespace LazyDude.Abilities
         /// <summary>The character must fulfil this to start it.</summary>
         [Tooltip("The character must fulfil this to start the ability.")]
         public GameplayTagQuery activationTags = new GameplayTagQuery();
+        /// <summary>Other states from which it may start too: one of these is enough instead of <see cref="activationTags"/>.</summary>
+        [Tooltip("Other states from which it may start too, although the condition above says no. For example a dodge out of an attack that has not struck yet: the attack gives a tag for that time, and the dodge cancels it.")]
+        public GameplayTagQuery[] alsoFrom = Array.Empty<GameplayTagQuery>();
         /// <summary>Tags the character has while it runs.</summary>
         [Tooltip("Tags the character has while the ability runs.")]
         public GameplayTagContainer ownedTags = new GameplayTagContainer();
@@ -186,6 +189,14 @@ namespace LazyDude.Abilities
             Owner.NotifyEnded(Spec, cancelled);
         }
         #endregion
+
+        // An empty row under Also From allows nothing: it is one that was not filled in yet.
+        internal bool TagsAllow(IGameplayTagged character)
+        {
+            if (activationTags.IsEmpty || activationTags.Matches(character)) return true;
+            foreach (var state in alsoFrom) if (!state.IsEmpty && state.Matches(character)) return true;
+            return false;
+        }
 
         #region Cost and cooldown
         /// <summary>Pays the cost and starts the cooldown. Returns false, and does neither, when that is not possible any more.</summary>

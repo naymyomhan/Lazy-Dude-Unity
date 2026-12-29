@@ -42,7 +42,7 @@ namespace LazyDude.Tests
     public class AbilityTests
     {
         static readonly GameplayTag Attack = new GameplayTag("Ability.Attack"), Heavy = new GameplayTag("Ability.Attack.Heavy"), Dodge = new GameplayTag("Ability.Dodge");
-        static readonly GameplayTag Attacking = new GameplayTag("State.Attacking"), Stunned = new GameplayTag("State.Stunned"), Cooling = new GameplayTag("Cooldown.Dodge");
+        static readonly GameplayTag Attacking = new GameplayTag("State.Attacking"), Stunned = new GameplayTag("State.Stunned"), Holding = new GameplayTag("State.Holding"), Cooling = new GameplayTag("Cooldown.Dodge");
         static readonly GameplayTag Hit = new GameplayTag("Event.Hit"), HitHead = new GameplayTag("Event.Hit.Head"), Button = new GameplayTag("Input.Attack");
         static readonly GameplayTag CueHit = new GameplayTag("Cue.Hit"), CueMetal = new GameplayTag("Cue.Hit.Metal");
 
@@ -96,6 +96,21 @@ namespace LazyDude.Tests
             Assert.That(Failure(spec), Is.EqualTo(ActivationFailure.Tags));
             hero.Tags.Remove(Stunned);
             Assert.That(hero.TryActivate(spec), Is.True);
+        }
+
+        // A14
+        [Test] public void AnotherStateMayAllowItToo()
+        {
+            var (attack, attackAbility) = Give(Attack, a => a.ownedTags.Add(Attacking));
+            var (dodge, _) = Give(Dodge, a => { a.activationTags.none.Add(Attacking); a.cancelAbilities.Add(Attack); a.alsoFrom = new[] { new GameplayTagQuery(), new GameplayTagQuery() }; a.alsoFrom[1].all.Add(Holding); a.alsoFrom[1].none.Add(Stunned); });
+            hero.TryActivate(attack);
+            Assert.That(Failure(dodge), Is.EqualTo(ActivationFailure.Tags), "it strikes, and the empty row allows nothing");
+            hero.Tags.Add(Holding);
+            hero.Tags.Add(Stunned);
+            Assert.That(Failure(dodge), Is.EqualTo(ActivationFailure.Tags), "the whole row has to fit");
+            hero.Tags.Remove(Stunned);
+            Assert.That(hero.TryActivate(dodge), Is.True);
+            Assert.That(attackAbility.log, Is.EqualTo(new[] { "start", "cancelled" }));
         }
 
         // A3

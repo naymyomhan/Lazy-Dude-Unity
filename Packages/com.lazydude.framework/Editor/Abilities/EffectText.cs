@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -98,7 +99,7 @@ namespace LazyDude.Abilities.EditorTools
         {
             var parts = new List<string>();
             if (!ability.triggers.IsEmpty) parts.Add($"Starts by itself with {ability.triggers}.");
-            if (!ability.activationTags.IsEmpty) parts.Add($"Needs {ability.activationTags}.");
+            if (!ability.activationTags.IsEmpty) parts.Add($"Needs {string.Join(", or ", ability.alsoFrom.Where(q => !q.IsEmpty).Prepend(ability.activationTags))}.");
             if (ability.cost) parts.Add($"Costs {string.Join(", ", ability.cost.modifiers.Select(Describe))}{(ability.costMayOverdraw ? ", or whatever is left" : "")}.");
             if (ability.cooldown) parts.Add($"Again after {Describe(ability.cooldown.seconds)} s.");
             if (!ability.cancelAbilities.IsEmpty) parts.Add($"Cancels {ability.cancelAbilities}.");
@@ -112,6 +113,8 @@ namespace LazyDude.Abilities.EditorTools
             if (ability.cost && ability.cost.duration != EffectDuration.Instant) yield return "The cost has to be an instant effect.";
             if (ability.cooldown && ability.cooldown.duration != EffectDuration.HasDuration) yield return "The cooldown has to be an effect with a duration.";
             if (ability.assetTags.IsEmpty) yield return "Without a tag of its own, others cannot find, block or cancel it.";
+            if (Array.Exists(ability.alsoFrom, q => q.IsEmpty)) yield return "Also From has a row without a tag. It does nothing: choose its tags or remove it.";
+            if (ability.alsoFrom.Length > 0 && ability.activationTags.IsEmpty) yield return "Also From does nothing: without a condition above it, the ability may always start.";
         }
     }
 }

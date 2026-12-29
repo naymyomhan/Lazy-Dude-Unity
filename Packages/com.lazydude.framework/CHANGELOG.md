@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.0] - 2026-12-29
+
+- New: **Also From** of an ability: other states from which it may start, although **Starts Only If** says no. So a dodge can cut
+  off an attack that is still held back: the montage of the attack gives a tag for that time, and nothing else may start then.
+- New: `AnimatorGraph.AddLayer(…, lowest: true)` puts a layer right on top of the controller, under every montage, whichever began
+  first. For what belongs to the locomotion, such as arms that carry a weapon.
+
 ## [0.28.0] - 2026-12-29
 
 - New: `LimbIK.SecondHand` makes a target for the second hand on what the first one holds, such as the grip of a sword: it lies on

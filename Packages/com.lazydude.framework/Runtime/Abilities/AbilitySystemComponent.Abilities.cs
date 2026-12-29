@@ -76,7 +76,7 @@ namespace LazyDude.Abilities
             if (spec == null || !abilities.Contains(spec)) { failure = ActivationFailure.NotGiven; return false; }
             var ability = spec.Ability;
             if (ability.IsActive && !ability.restartable) failure = ActivationFailure.AlreadyActive;
-            else if (!ability.activationTags.IsEmpty && !ability.activationTags.Matches(this)) failure = ActivationFailure.Tags;
+            else if (!ability.TagsAllow(this)) failure = ActivationFailure.Tags;
             else if (IsBlocked(ability)) failure = ActivationFailure.Blocked;
             else if (ability.CooldownLeft > 0f) failure = ActivationFailure.Cooldown;
             else if (!ability.CanPay()) failure = ActivationFailure.Cost;

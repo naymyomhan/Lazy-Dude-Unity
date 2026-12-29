@@ -47,5 +47,6 @@ Animation တစ်ခုကို အပိုင်း (section) တွေခ�
 | M21 | လေထဲမှာ စတဲ့ clip | စတဲ့အမြင့်ကနေ မှန်မှန် ကျ |
 | M22 | Mixamo clip ၃ ခုကို mesh မပါဘဲ သွင်း၊ mesh ပါတဲ့ မူရင်းနဲ့ ယှဉ် | ကြွက်သားတန်ဖိုး အများဆုံး 0.06 ကွာ (လက်ချောင်း) |
 | M23 | `Tick` ပြီးမှ `Stop` ဒါမှမဟုတ် `JumpToSection` (v0.13.1) | အောက်က pose နဲ့ section အစကို အဲ့ဒီ frame မှာပဲ ပြ၊ နောက် frame မှာ မခုန် |
+| M24 | Montage လုပ်နေတုန်း `AddLayer(…, lowest: true)` (v0.29.0) | Montage ရဲ့ အောက်၊ controller ရဲ့ အပေါ်မှာ ရောက် |
 
 M1 က M9၊ M12 က M15 နဲ့ M23 ကို `Tests/Editor/MontageTests.cs` မှာ၊ M19 က M21 ကို `LocomotionTests.cs` မှာ၊ M22 ကို ဂိမ်းထဲမှာ၊ M10 ကို package ကို သုံးတဲ့ game ထဲမှာ စမ်းတယ်။
