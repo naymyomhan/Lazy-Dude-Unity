@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.28.0] - 2026-12-29
+
+- New: `LimbIK.SecondHand` makes a target for the second hand on what the first one holds, such as the grip of a sword: it lies on
+  it as the first hand does, mirrored, and turned and placed as in the clip as far as the arm reaches. It holds on while the clip
+  has the hand near, and goes with the clip otherwise, so one target does for all clips.
+- New: `LimbIK.Keep` keeps a limb at a named target for as long as nothing else holds it.
+- Changed: a limb that holds something on the own body no longer pulls at the hips, which could never bring it nearer. What the
+  arm does not reach is let go.
+- Fixed: a hand that held something which is dropped or destroyed leaves from its place on the body, not from the thing.
+
 ## [0.27.0] - 2026-12-29
 
 - New: **Clips…** in the row of an attack in the Data Catalog: other clips and times for one that exists, in the window in which

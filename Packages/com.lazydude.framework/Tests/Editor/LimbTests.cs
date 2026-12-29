@@ -178,6 +178,175 @@ namespace LazyDude.Tests
             Assert.Throws<System.InvalidOperationException>(() => hold.Target = default);
         }
 
+        #region The second hand on what the first one holds
+        Transform stick;
+
+        // The clip has the right hand there with a stick along its thumb, and the left palm beside the stick.
+        void Grip(float beside, float below = 0.15f, float reach = 0.22f)
+        {
+            Vector3 right = Bone(HumanBodyBones.Chest).position + new Vector3(0.05f, -0.1f, reach);
+            ik.Hold(Limb.RightHand, new LimbTarget(right, Quaternion.LookRotation(Vector3.left, Vector3.forward)), 0f);
+            ik.Hold(Limb.LeftHand, new LimbTarget(right + new Vector3(-beside, -below, 0.02f), Quaternion.LookRotation(new Vector3(1f, 0f, 0.4f), Vector3.forward)), 0f);
+            Frame();
+            foreach (var bone in clip.Keys.ToList()) clip[bone] = (bone.localPosition, bone.localRotation);
+            Clean(Limb.RightHand);
+            Clean(Limb.LeftHand);
+            if (!stick) stick = new GameObject("Stick").transform;
+            made.Add(stick.gameObject);
+            stick.SetPositionAndRotation(right + Vector3.back * 0.03f, Quaternion.identity);
+            stick.SetParent(Hand, true);
+            Frame();
+            Aim();
+            void Clean(Limb limb) { ik.Hold(limb, "nothing", 0f).Release(0f); Frame(); }
+        }
+
+        void Aim() => ik.SetTarget("Grip", ik.SecondHand(Limb.RightHand, stick, Vector3.down * 0.1f, Vector3.down * 0.2f, 0.25f));
+
+        Vector3 LeftPalm => Bone(HumanBodyBones.LeftHand).position + Bone(HumanBodyBones.LeftHand).rotation * new Vector3(-0.08f, -0.03f, 0f);
+        // Beside the axis of the stick, and below its middle.
+        (float beside, float below) OnStick(Vector3 palm) { var at = stick.InverseTransformPoint(palm); return (new Vector2(at.x, at.z).magnitude, -at.y); }
+
+        [Test] public void The_second_hand_lies_on_the_grip_as_the_first_one([Values(0f, 130f)] float turned)
+        {
+            human.transform.SetPositionAndRotation(new Vector3(3f, 1f, -2f), Quaternion.Euler(0f, turned, 0f));
+            Grip(0.12f);
+            Vector3 hips = Hips.position, right = Hand.position;
+            var before = OnStick(LeftPalm);
+            Assert.AreEqual(0.12f, before.beside, 0.02f);
+            ik.Keep(Limb.LeftHand, "Grip");
+            Frames(0.2f);
+            var after = OnStick(LeftPalm);
+            Assert.AreEqual(OnStick(Palm).beside, after.beside, 1e-3f, "as deep in the hand as in the other one");
+            Assert.AreEqual(before.below, after.below, 1e-3f, "at the height at which the clip has it");
+            Near(hips, Hips.position, 1e-5f);
+            Near(right, Hand.position, 1e-5f);
+            Assert.AreEqual(1f, ik.ShareOf(Limb.LeftHand));
+        }
+
+        [Test] public void On_the_stretch_that_may_be_held([Values(0.02f, 0.3f)] float below)
+        {
+            Grip(0.05f, below);
+            ik.Keep(Limb.LeftHand, "Grip");
+            Frames(0.2f);
+            Assert.AreEqual(1f, ik.ShareOf(Limb.LeftHand));
+            Assert.AreEqual(Mathf.Clamp(below, 0.1f, 0.2f), OnStick(LeftPalm).below, 2e-3f);
+        }
+
+        [Test] public void Where_the_clip_has_the_hand_elsewhere_it_stays()
+        {
+            Grip(0.45f);
+            Vector3 was = LeftPalm;
+            ik.Keep(Limb.LeftHand, "Grip");
+            Frames(0.3f);
+            Near(was, LeftPalm, 1e-5f);
+            Assert.AreEqual(0f, ik.ShareOf(Limb.LeftHand));
+        }
+
+        [Test] public void The_hand_lets_go_of_what_the_arm_does_not_reach()
+        {
+            Grip(0.05f);
+            ik.Keep(Limb.LeftHand, "Grip");
+            Frames(0.2f);
+            // The clip turns the right arm away, and the left one follows only so far.
+            var arm = Bone(HumanBodyBones.RightUpperArm);
+            var (place, turn) = clip[arm];
+            Vector3 last = LeftPalm, hips = Hips.position;
+            float most = 0f;
+            bool left = false;
+            for (float angle = 0f; angle < 90f; angle += 1f)
+            {
+                clip[arm] = (place, Quaternion.AngleAxis(-angle, Vector3.forward) * turn);
+                Frame();
+                most = Mathf.Max(most, (LeftPalm - last).magnitude);
+                last = LeftPalm;
+                left |= ik.ShareOf(Limb.LeftHand) <= 0f;
+            }
+            Assert.IsTrue(left);
+            Assert.Less(most, 0.05f, "without a jump");
+            Near(hips, Hips.position, 1e-5f);
+        }
+
+        [Test] public void The_hand_does_not_follow_what_falls_or_is_gone([Values] bool destroyed)
+        {
+            Grip(0.15f);
+            ik.Keep(Limb.LeftHand, "Grip");
+            Frames(0.2f);
+            Vector3 held = LeftPalm, hips = Hips.position;
+            if (destroyed) Object.DestroyImmediate(stick.gameObject);
+            else
+            {
+                stick.SetParent(null, true);
+                stick.position += Vector3.down * 5f;
+                ik.RemoveTarget("Grip");
+            }
+            Vector3 last = held;
+            for (int i = 0; i < 10; i++)
+            {
+                Frame();
+                Assert.Less((LeftPalm - last).magnitude, 0.06f);
+                last = LeftPalm;
+                Near(hips, Hips.position, 1e-5f);
+            }
+            Assert.AreEqual(0f, ik.ShareOf(Limb.LeftHand));
+        }
+
+        [Test] public void The_wrist_is_not_turned_too_far()
+        {
+            Grip(0.05f);
+            var hand = Bone(HumanBodyBones.LeftHand);
+            var (place, turn) = clip[hand];
+            clip[hand] = (place, turn * Quaternion.Euler(0f, 100f, 0f));
+            Frame();
+            Quaternion was = hand.rotation;
+            float beside = OnStick(Palm).beside;
+            ik.Keep(Limb.LeftHand, "Grip");
+            Frames(0.2f);
+            Assert.LessOrEqual(Quaternion.Angle(was, hand.rotation), 60.1f);
+            Assert.AreEqual(beside, OnStick(LeftPalm).beside, 2e-3f, "the palm is on the grip all the same");
+        }
+
+        [Test] public void The_hand_slides_along_the_grip_without_a_jump()
+        {
+            Grip(0.05f, 0.1f);
+            var arm = Bone(HumanBodyBones.LeftUpperArm);
+            var there = clip[arm];
+            Grip(0.05f, 0.2f);
+            var here = clip[arm];
+            ik.Keep(Limb.LeftHand, "Grip");
+            Frames(0.2f);
+            float was = OnStick(LeftPalm).below;
+            clip[arm] = there;
+            for (int i = 0; i < 15; i++)
+            {
+                Frame();
+                float now = OnStick(LeftPalm).below;
+                Assert.LessOrEqual(Mathf.Abs(now - was), 0.6f * Dt + 1e-3f);
+                was = now;
+            }
+            Assert.AreNotEqual(here, there);
+        }
+
+        [Test] public void Another_hold_goes_first_and_then_the_hand_comes_back()
+        {
+            Grip(0.05f);
+            var kept = ik.Keep(Limb.LeftHand, "Grip");
+            Frames(0.2f);
+            Vector3 grip = LeftPalm, place = grip + new Vector3(-0.1f, 0.1f, 0f);
+            var other = ik.Hold(Limb.LeftHand, new LimbTarget(place));
+            Frames(0.2f);
+            Near(place, LeftPalm);
+            Assert.IsFalse(kept.IsActive);
+            other.Release();
+            Assert.IsTrue(kept.IsActive);
+            Frames(0.3f);
+            Near(grip, LeftPalm);
+            kept.Release();
+            Frames(0.3f);
+            Assert.AreEqual(0f, ik.ShareOf(Limb.LeftHand));
+            Assert.AreEqual(0.05f, OnStick(LeftPalm).beside, 0.03f);
+        }
+        #endregion
+
         [Test] public void Without_weight_the_clip_stays()
         {
             Vector3 hand = Hand.position;

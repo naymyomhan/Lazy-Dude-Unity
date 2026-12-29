@@ -28,14 +28,18 @@ namespace LazyDude.Animation
         public Quaternion? rotation;
         /// <summary>Where elbow or knee point, in world space or relative to <see cref="follow"/>; null keeps the one of the clip.</summary>
         public Vector3? bend;
-        /// <summary>Object the target moves with; null for a fixed place.</summary>
+        /// <summary>Object the target moves with; null for a fixed place. What the character carries itself never pulls at its hips.</summary>
         public Transform follow;
+        // For a hand around a bar: the ends of the stretch of its axis that may be held, relative to follow. The position is then
+        // the palm of a hand that holds the first end. And how near the clip has to bring the palm to the axis, in metres.
+        internal Vector3 barFrom, barTo;
+        internal float within;
 
         /// <summary>A place in the world.</summary>
-        public LimbTarget(Vector3 position, Quaternion? rotation = null, Vector3? bend = null) => (this.position, this.rotation, this.bend, follow) = (position, rotation, bend, null);
+        public LimbTarget(Vector3 position, Quaternion? rotation = null, Vector3? bend = null) => (this.position, this.rotation, this.bend, follow, barFrom, barTo, within) = (position, rotation, bend, null, default, default, 0f);
 
         /// <summary>A place on an object that may move.</summary>
-        public LimbTarget(Transform follow, Vector3 position, Quaternion? rotation = null, Vector3? bend = null) => (this.position, this.rotation, this.bend, this.follow) = (position, rotation, bend, follow);
+        public LimbTarget(Transform follow, Vector3 position, Quaternion? rotation = null, Vector3? bend = null) => (this.position, this.rotation, this.bend, this.follow, barFrom, barTo, within) = (position, rotation, bend, follow, default, default, 0f);
 
         /// <summary>The place now.</summary>
         public Vector3 Position => follow ? follow.TransformPoint(position) : position;
@@ -66,7 +70,7 @@ namespace LazyDude.Animation
             get => target;
             set => target = Name == null ? value : throw new InvalidOperationException($"This hold uses the target '{Name}'; move it with LimbIK.SetTarget.");
         }
-        /// <summary>The limb still belongs to this hold.</summary>
+        /// <summary>The limb belongs to this hold now.</summary>
         public bool IsActive => owner.Holds(this);
         internal float BlendIn { get; }
 

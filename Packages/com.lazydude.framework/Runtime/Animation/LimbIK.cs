@@ -5,8 +5,9 @@ namespace LazyDude.Animation
 {
     /// <summary>
     /// Puts hands and feet exactly where they touch something, on top of what the clip does: a ledge, a rung, a door
-    /// handle. The clip gives the posture, this the contact. When something is out of reach, the hips give way first and
-    /// the limb then stretches as far as it can. Sits next to the Animator of a Humanoid.
+    /// handle, the second hand on the grip of a weapon. The clip gives the posture, this the contact. When something is out of
+    /// reach, the hips give way first and the limb then stretches as far as it can; something that the character carries itself
+    /// is let go instead. Sits next to the Animator of a Humanoid.
     /// </summary>
     [DefaultExecutionOrder(-38)]   // after the inertializer, which would drag the hand along; before a hit shakes the body
     [RequireComponent(typeof(Animator)), DisallowMultipleComponent, AddComponentMenu("LazyDude/Limb IK")]
@@ -21,6 +22,13 @@ namespace LazyDude.Animation
 
         // A limb that is stretched completely has no bend left to work with, and looks like a stick.
         const float Straightest = 0.998f;
+        // Metres that an arm may be too short for something that the character carries, until the hand is back in the clip.
+        const float LetsGo = 0.08f;
+        // A second hand is as in the clip when the clip has it so many times as far away as it may be to hold on.
+        const float Leaves = 1.5f;
+        // Metres a second hand slides along a grip in a second, and degrees that it turns away from the clip at most: beyond that
+        // the wrist would look broken.
+        const float Slides = 0.6f, Turns = 60f;
 
         internal class Chain
         {
@@ -28,8 +36,12 @@ namespace LazyDude.Animation
             public Transform upper, lower, end;
             public Quaternion toBone;      // from the directions of a LimbTarget to those of the bone
             public Vector3 contact;        // from the joint to what touches, in the directions of a LimbTarget
-            public LimbHold hold, shownHold;
+            public LimbHold hold, standing, shownHold;   // the standing one is for when there is no other
             public LimbTarget target;
+            public bool holds;             // there is a target in this frame
+            public bool isCarried;         // it hangs, or hung at last, on the own body
+            public Pose onBody;            // where it was there, seen from the hips
+            public float along;            // metres along the bar that it holds
             public float weight, fade;     // share before smoothing; seconds of the change that goes on
             public Vector3 shownPosition, carriedPosition;
             public Quaternion shownRotation, carriedRotation;
@@ -41,6 +53,7 @@ namespace LazyDude.Animation
             public float share;
 
             public float Reach => ((lower.position - upper.position).magnitude + (end.position - lower.position).magnitude) * Straightest;
+            public LimbHold Now => hold ?? standing;
         }
 
         readonly Chain[] chains = new Chain[4];
@@ -101,16 +114,54 @@ namespace LazyDude.Animation
         /// <summary>Moves a limb to a named target. While there is none of that name, the limb follows the clip.</summary>
         public LimbHold Hold(Limb limb, string target, float blendIn = 0.1f) => chains[(int)limb].hold = new LimbHold(this, limb, target, default, blendIn);
 
+        /// <summary>
+        /// Keeps a limb at a named target for as long as nothing else holds it: any other hold goes first, and after that one the
+        /// limb comes back. For what lasts, such as a weapon that is held with both hands.
+        /// </summary>
+        public LimbHold Keep(Limb limb, string target, float blendIn = 0.15f) => chains[(int)limb].standing = new LimbHold(this, limb, target, default, blendIn);
+
+        /// <summary>
+        /// A target for the second hand on something that the first one holds, such as a weapon. The second hand lies on it as the
+        /// first one does, mirrored; how far it is turned around it, and where on the stretch it holds, comes from the clip as far
+        /// as the arm reaches. While the clip has the hand somewhere else, or the arm is too short, it stays in the clip. So one
+        /// target does for all clips, whatever length arms and grip have. It stays valid for as long as the first hand does not
+        /// change its hold.
+        /// </summary>
+        /// <param name="first">The hand that holds it.</param>
+        /// <param name="item">What it holds.</param>
+        /// <param name="from">One end of the stretch for the second hand, on the axis of the grip, in the space of the item.</param>
+        /// <param name="to">The other end.</param>
+        /// <param name="within">Metres from the axis at which the clip has the palm of a hand that is meant to hold it.</param>
+        public LimbTarget SecondHand(Limb first, Transform item, Vector3 from, Vector3 to, float within)
+        {
+            var palmOf = PalmOf(chains[(int)first]);
+            Vector3 axis = (to - from).normalized, place = item.InverseTransformPoint(palmOf.position) - from;
+            Quaternion turn = Quaternion.Inverse(item.rotation) * palmOf.rotation;
+            // The plane of the mirror goes through the axis; which one it is does not matter, since the hand is turned around the axis.
+            Vector3 normal = Vector3.Cross(axis, Mathf.Abs(axis.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
+            Vector3 Mirrored(Vector3 v) => Vector3.Reflect(v, normal);
+            return new LimbTarget(item, from + Mirrored(Vector3.ProjectOnPlane(place, axis)), Quaternion.LookRotation(Mirrored(turn * Vector3.forward), Mirrored(turn * Vector3.up))) { barFrom = from, barTo = to, within = within };
+        }
+
+        // The palm of a hand or the ball of a foot, with the directions of a LimbTarget.
+        Pose PalmOf(Chain chain)
+        {
+            Quaternion rotation = chain.end.rotation * Quaternion.Inverse(chain.toBone);
+            return new Pose(chain.end.position + rotation * chain.contact * transform.lossyScale.y, rotation);
+        }
+
         /// <summary>How much a limb is at its target now: 0 is the clip.</summary>
         public float ShareOf(Limb limb) => Mathf.SmoothStep(0f, 1f, chains[(int)limb].weight) * Mathf.Clamp01(Weight);
 
-        internal bool Holds(LimbHold hold) => chains[(int)hold.Limb].hold == hold;
+        internal bool Holds(LimbHold hold) => chains[(int)hold.Limb].Now == hold;
 
         internal void Release(LimbHold hold, float blendOut)
         {
             var chain = chains[(int)hold.Limb];
-            if (chain.hold != hold) return;
-            (chain.hold, chain.fade, chain.letGo) = (null, blendOut, true);
+            bool isShown = chain.Now == hold;
+            if (chain.hold == hold) chain.hold = null;
+            else if (chain.standing == hold) chain.standing = null;
+            if (isShown) (chain.fade, chain.letGo) = (blendOut, true);
         }
         #endregion
 
@@ -118,55 +169,109 @@ namespace LazyDude.Animation
 
         internal void Reach(float dt)
         {
+            HipShift = Vector3.zero;
             bool any = false;
-            foreach (var chain in chains) any |= Aim(chain, dt);
-            HipShift = any ? Shift() : Vector3.zero;
-            if (!any) return;
-            hips.position += HipShift;
             foreach (var chain in chains)
             {
-                if (chain.share <= 0f) continue;
-                Solve(chain.upper, chain.lower, chain.end, chain.goal, chain.bend, chain.share, Fallback(chain.limb));
-                chain.end.rotation = chain.goalRotation;
+                Choose(chain);
+                if (!chain.isCarried) any |= Aim(chain, dt);
             }
+            if (any)
+            {
+                HipShift = Shift();
+                hips.position += HipShift;
+                foreach (var chain in chains) if (!chain.isCarried) Go(chain);
+            }
+            // What the character carries moves with all of this, so its place is only known now.
+            foreach (var chain in chains) if (chain.isCarried && Aim(chain, dt)) Go(chain);
+        }
+
+        void Go(Chain chain)
+        {
+            if (chain.share <= 0f) return;
+            Solve(chain.upper, chain.lower, chain.end, chain.goal, chain.bend, chain.share, Fallback(chain.limb));
+            chain.end.rotation = chain.goalRotation;
+        }
+
+        void Choose(Chain chain)
+        {
+            LimbTarget target = default;
+            chain.holds = chain.Now is { } hold && (hold.Name == null || targets.TryGetValue(hold.Name, out target));
+            if (chain.holds)
+            {
+                chain.target = chain.Now.Name == null ? chain.Now.Target : target;
+                chain.fade = chain.Now.BlendIn;
+            }
+            // What it hung on is gone: the limb leaves from where it was.
+            if (chain.target.follow is not null && !chain.target.follow) (chain.holds, chain.target) = (false, new LimbTarget(chain.shownPosition, chain.shownRotation));
+            if (chain.holds) chain.isCarried = chain.target.follow && chain.target.follow.IsChildOf(hips);
         }
 
         // Where the joint at the end of a limb has to go in this frame. False when the clip keeps it.
         bool Aim(Chain chain, float dt)
         {
-            bool holds = false;
-            LimbTarget target = default;
-            if (chain.hold is { } hold) holds = hold.Name == null || targets.TryGetValue(hold.Name, out target);
-            if (holds)
-            {
-                chain.target = chain.hold.Name == null ? chain.hold.Target : target;
-                chain.fade = chain.hold.BlendIn;
-            }
+            bool holds = chain.holds;
+            Quaternion clip = chain.end.rotation * Quaternion.Inverse(chain.toBone), rotation = chain.target.Rotation ?? clip;
+            Vector3 position = chain.target.Position;
+            // The thing may lie on the ground by now: the hand leaves from where it held it on the body.
+            if (chain.isCarried && !holds) (position, rotation) = (hips.TransformPoint(chain.onBody.position), hips.rotation * chain.onBody.rotation);
+            float wanted = holds ? 1f : 0f;
+            if (holds && chain.target.within > 0f) wanted *= Around(chain, clip, dt, ref position, ref rotation);
+            if (chain.isCarried && holds) wanted *= Mathf.Clamp01(1f - Short(chain, position, rotation) / (LetsGo * transform.lossyScale.y));
             // A window that follows directly on another one may only open in the next frame; the limb does not twitch in between.
-            if (!chain.letGo || holds) chain.weight = Toward(chain.weight, holds ? 1f : 0f, dt, chain.fade);
+            if (!chain.letGo || holds) chain.weight = Toward(chain.weight, wanted, dt, chain.fade);
             chain.letGo = false;
             chain.share = ShareOf(chain.limb);
             if (chain.weight <= 0f) { chain.shownHold = null; chain.carried = 0f; }
             if (chain.share <= 0f) return false;
 
-            Quaternion clip = chain.end.rotation * Quaternion.Inverse(chain.toBone), rotation = chain.target.Rotation ?? clip;
-            Vector3 position = chain.target.Position;
-            if (holds && chain.shownHold != chain.hold)
+            if (holds && chain.shownHold != chain.Now)
             {
                 // From one hold to the next: the limb goes from where it was, not by way of the clip.
                 if (chain.shownHold != null)
                     (chain.carried, chain.carriedPosition, chain.carriedRotation) = (1f, chain.shownPosition - position, chain.shownRotation * Quaternion.Inverse(rotation));
-                chain.shownHold = chain.hold;
+                chain.shownHold = chain.Now;
             }
             chain.carried = Toward(chain.carried, 0f, dt, chain.fade);
             float left = Mathf.SmoothStep(0f, 1f, chain.carried);
             if (left > 0f) (position, rotation) = (position + chain.carriedPosition * left, Quaternion.Slerp(Quaternion.identity, chain.carriedRotation, left) * rotation);
             (chain.shownPosition, chain.shownRotation) = (position, rotation);
+            if (chain.isCarried) chain.onBody = new Pose(hips.InverseTransformPoint(position), Quaternion.Inverse(hips.rotation) * rotation);
 
             chain.goal = Vector3.Lerp(chain.end.position, position - rotation * chain.contact * transform.lossyScale.y, chain.share);
             chain.goalRotation = Quaternion.Slerp(clip, rotation, chain.share) * chain.toBone;
             chain.bend = chain.target.Bend;
             return true;
+        }
+
+        // Metres that the limb is too short for a place.
+        float Short(Chain chain, Vector3 position, Quaternion rotation) => Mathf.Max(0f, (position - rotation * chain.contact * transform.lossyScale.y - chain.upper.position).magnitude - chain.Reach);
+
+        // How a hand lies around a bar: turned as in the clip, and at the place nearest to it that the arm reaches. Gives how much
+        // it holds on: all of it while the clip has the palm near, nothing when it is somewhere else.
+        float Around(Chain chain, Quaternion clip, float dt, ref Vector3 position, ref Quaternion rotation)
+        {
+            var target = chain.target;
+            Vector3 from = target.follow.TransformPoint(target.barFrom), way = target.follow.TransformPoint(target.barTo) - from;
+            float length = way.magnitude;
+            Vector3 axis = way / length, palmOfClip = chain.end.position + clip * chain.contact * transform.lossyScale.y;
+
+            Quaternion turn = clip * Quaternion.Inverse(rotation);
+            float around = Vector3.Dot(new Vector3(turn.x, turn.y, turn.z), axis);
+            if (around * around + turn.w * turn.w > 1e-6f) turn = new Quaternion(axis.x * around, axis.y * around, axis.z * around, turn.w).normalized;
+            else turn = Quaternion.identity;
+            (position, rotation) = (from + turn * (position - from), Quaternion.RotateTowards(clip, turn * rotation, Turns));
+
+            // The wrist moves along a line, and the arm reaches the part of it that lies in a sphere around the shoulder.
+            Vector3 wrist = position - rotation * chain.contact * transform.lossyScale.y - chain.upper.position;
+            float nearest = -Vector3.Dot(wrist, axis), reach = chain.Reach, aside = (wrist + axis * nearest).sqrMagnitude;
+            float half = Mathf.Sqrt(Mathf.Max(0f, reach * reach - aside)), at = Vector3.Dot(palmOfClip - from, axis);
+            float along = Mathf.Clamp(Mathf.Clamp(at, nearest - half, nearest + half), 0f, length);
+            chain.along = chain.weight > 0f ? Mathf.MoveTowards(chain.along, along, Slides * transform.lossyScale.y * dt) : along;
+            position += axis * chain.along;
+
+            float apart = Vector3.Distance(palmOfClip, from + axis * Mathf.Clamp(at, 0f, length)) / transform.lossyScale.y;
+            return Mathf.InverseLerp(target.within * Leaves, target.within, apart);
         }
 
         static float Toward(float value, float end, float dt, float seconds) => seconds <= 0f ? end : Mathf.MoveTowards(value, end, dt / seconds);
@@ -180,7 +285,7 @@ namespace LazyDude.Animation
                 bool pulled = false;
                 foreach (var chain in chains)
                 {
-                    if (chain.share <= 0f) continue;
+                    if (chain.share <= 0f || chain.isCarried) continue;
                     Vector3 way = chain.goal - chain.upper.position - shift;
                     float missing = way.magnitude - chain.Reach;
                     if (missing <= 1e-4f) continue;
@@ -259,7 +364,7 @@ namespace LazyDude.Animation
             {
                 if (chain == null || chain.share <= 0f) continue;
                 float missing = (chain.goal - chain.end.position).magnitude;
-                page.Row(chain.limb.ToString(), $"{chain.hold?.Name ?? (chain.hold != null ? "a place" : "lets go")}, {chain.share * 100f:0}%{(missing > 0.01f ? $", {missing * 100f:0} cm short" : "")}", missing > 0.01f ? DebugPage.Quiet : DebugPage.Good);
+                page.Row(chain.limb.ToString(), $"{(chain.Now == null ? "lets go" : chain.Now.Name ?? "a place")}, {chain.share * 100f:0}%{(missing > 0.01f ? $", {missing * 100f:0} cm short" : "")}", missing > 0.01f ? DebugPage.Quiet : DebugPage.Good);
                 page.Path(DebugPage.Good, chain.end.position, chain.shownPosition);
             }
             if (HipShift.sqrMagnitude > 1e-6f) page.Row("Hips moved", $"{HipShift.magnitude * 100f:0} cm");
