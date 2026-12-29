@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace LazyDude.Tests
 {
-    /// <summary>Movesets: M1 to M34 of the test table.</summary>
+    /// <summary>Movesets: M1 to M50 of the test table.</summary>
     [NoAutoStaticsCleanup]
     public class MovesetTests
     {
@@ -1217,6 +1217,104 @@ namespace LazyDude.Tests
             Results["Walk"] = TaskResult.Succeeded;
             Play(1f);
             Assert.That(run.Moves.Space, Is.EqualTo(1.5f));
+        }
+
+        // Walks nine times of ten, and strikes for half a second.
+        void RestsAndStrikes(float longest)
+        {
+            Add(set, "Walk");
+            Add(set, "Strike", MoveKind.Attack);
+            When(set, "Usual", Band(4f, ("Walk", 1f), ("Strike", 0.0001f)), Band(9f, ("Walk", 1f)));
+            (set.longestRest, set.restWithin) = (longest, 3f);
+            fighter.gap = 2f;
+            Begin();
+        }
+
+        // Seconds until it strikes, 20 at most.
+        float UntilItStrikes()
+        {
+            for (float t = 0f; t < 20f; t += Frame) { Step(); if (Now == "Strike") return t; }
+            return 20f;
+        }
+
+        [Test] public void DoesNotRestForever()   // M48
+        {
+            RestsAndStrikes(1.5f);
+            Assert.That(UntilItStrikes(), Is.EqualTo(1.5f).Within(0.2f), "the walk is cut short");
+            Assert.That(run.Moves.Decisions[run.Moves.Decisions.Count - 2].End, Is.EqualTo(MoveEnd.RestIsOver));
+            Assert.That(run.Moves.Decision.Options.First(o => o.move == "Walk").whyNot, Is.EqualTo("it has rested enough"));
+            // An attack that does not come to its blow is no attack: the next one follows at once.
+            Results["Strike"] = TaskResult.Failed;
+            Step();
+            Results.Remove("Strike");
+            Step();
+            Assert.That(Now, Is.EqualTo("Strike"));
+            // One that does is what counts, and the time begins anew when it is over.
+            Committed.Add("Strike");
+            Play(1f);
+            Assert.That(run.Moves.Rested, Is.Zero);
+            Committed.Clear();
+            Results["Strike"] = TaskResult.Succeeded;
+            Step();
+            Results.Remove("Strike");
+            Assert.That(Now, Is.EqualTo("Walk"));
+            Assert.That(UntilItStrikes(), Is.EqualTo(1.5f).Within(0.2f));
+
+            // Several short walks count together, and what would follow a move does not come first.
+            Committed.Add("Strike"); Step(); Committed.Clear();
+            Results["Strike"] = Results["Walk"] = TaskResult.Succeeded;
+            var after = When(set, "Goes on", Band(9f, ("Walk", 1f)));
+            (after.when, after.afterMoves) = (SituationTrigger.AfterMove, new List<string> { "Walk" });
+            set.Changed();
+            Step();
+            Assert.That(UntilItStrikes(), Is.EqualTo(1.5f).Within(0.2f));
+        }
+
+        [Test] public void RestsWhereItIsNotTheTimeToStrike()   // M49
+        {
+            RestsAndStrikes(1.5f);
+            // Too far away: the time stands still.
+            fighter.gap = 3.5f;
+            Assert.That(UntilItStrikes(), Is.EqualTo(20f));
+            Assert.That(run.Moves.Rested, Is.Zero);
+            // The attack cannot be done yet: the same walk goes on until it can.
+            fighter.gap = 2f;
+            Objections["Strike"] = "not its turn";
+            Log.Clear();
+            Play(5f);
+            Assert.That(Log, Is.Empty);
+            Objections.Clear();
+            Assert.That(UntilItStrikes(), Is.LessThan(0.2f));
+
+            // Another situation decides, and that one has no attack: the ones after it are not asked.
+            Results["Strike"] = TaskResult.Failed;
+            var waits = When(set, "Waits", Band(9f, ("Walk", 1f)));
+            set.situations.Remove(waits);
+            set.situations.Insert(0, waits);
+            waits.conditions.Add(new Flag { flag = "waits" });
+            Flags.Add("waits");
+            set.Changed();
+            Play(0.5f);
+            Results.Clear();
+            Assert.That(UntilItStrikes(), Is.EqualTo(20f));
+            Flags.Clear();
+            Assert.That(UntilItStrikes(), Is.LessThan(0.2f));
+        }
+
+        [Test] public void TheLimitForRestingIsInherited()   // M50
+        {
+            RestsAndStrikes(0f);
+            Assert.That(UntilItStrikes(), Is.EqualTo(20f), "0: no limit");
+            var child = NewSet(set);
+            (set.longestRest, child.longestRest) = (2f, 5f);
+            Assert.That(child.WithRest, Is.EqualTo(set));
+            child.ownRest = true;
+            Assert.That(child.WithRest, Is.EqualTo(child));
+            Assert.That(NewSet(child).WithRest, Is.EqualTo(child));
+            var problems = new List<string>();
+            child.restWithin = 0f;
+            child.Validate(problems);
+            Assert.That(problems, Has.Some.Contains("within 0 m"));
         }
 
         #region Combos

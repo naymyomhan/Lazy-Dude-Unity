@@ -26,8 +26,8 @@ namespace LazyDude.AI.EditorTools
         MovesetRuler ruler;
         VisualElement content, empty, moves, heirs, without, withoutBox, problems, live, log;
         ScrollView details;
-        Toggle ownSpace;
-        FloatField wider, keepsFrom, keepsTo;
+        Toggle ownSpace, ownRest;
+        FloatField wider, keepsFrom, keepsTo, rest, restWithin;
         VisualElement keeps;
         FloatField space;
         Button follow;
@@ -102,13 +102,20 @@ namespace LazyDude.AI.EditorTools
             keepsFrom = Seconds("Changes after (s)", (range, v) => new FloatRange(v, Mathf.Max(v, range.max)));
             keepsTo = Seconds("to", (range, v) => new FloatRange(Mathf.Min(v, range.min), v));
             keeps = EditorUi.Box("tool__toolbar", keepsFrom, keepsTo);
+            ownRest = new Toggle { tooltip = "Its own one, instead of the inherited one." };
+            ownRest.RegisterValueChangedCallback(e => { MovesetEdit.Change(set, "Change Longest Rest", () => (set.longestRest, set.restWithin, set.ownRest) = (set.WithRest.longestRest, set.WithRest.restWithin, e.newValue)); Rebuild(); });
+            rest = EditorUi.Number("Longest Rest (s)", 0f, v => { MovesetEdit.Change(set, "Change Longest Rest", () => set.longestRest = Mathf.Max(0f, v)); Rebuild(); });
+            rest.tooltip = "Seconds in total that it goes without an attack while its target is near. Then only the attacks of its situation count, and a walk is over as soon as one of them can be done. 0: there is no limit.";
+            rest.AddToClassList("tool__grow");
+            restWithin = EditorUi.Number("within (m)", 0f, v => { MovesetEdit.Change(set, "Change Longest Rest", () => set.restWithin = Mathf.Max(0f, v)); Rebuild(); });
+            restWithin.tooltip = "Metres. The time counts while the target is this near.";
             moves = new ScrollView();
             moves.AddToClassList("tool__list");
             without = EditorUi.Box("chips");
             withoutBox = EditorUi.Box("", EditorUi.Hint("Does without:"), without);
             Button addMove = null;
             addMove = EditorUi.Button("+ Move", "Adds something that it can do.", () => AddMove(addMove));
-            var left = EditorUi.Box("tool__pane moveset__moves", basedOn, heirs, EditorUi.Box("tool__toolbar", ownSpace, space, wider), keeps, EditorUi.Heading("Moves"), moves, withoutBox, EditorUi.Row(addMove));
+            var left = EditorUi.Box("tool__pane moveset__moves", basedOn, heirs, EditorUi.Box("tool__toolbar", ownSpace, space, wider), keeps, EditorUi.Box("tool__toolbar", ownRest, rest, restWithin), EditorUi.Heading("Moves"), moves, withoutBox, EditorUi.Row(addMove));
 
             ruler = new MovesetRuler((s, b) => Select("", s.name, b), SituationMenu, Turn, Rebuild);
             log = new VisualElement();
@@ -185,6 +192,12 @@ namespace LazyDude.AI.EditorTools
             keepsTo.SetValueWithoutNotify(from.spaceKeeps.max);
             EditorUi.Show(keeps, from.widerSpace > from.personalSpace);
             foreach (var field in new VisualElement[] { space, wider, keeps }) field.SetEnabled(set.ownSpace || !set.basedOn);
+            EditorUi.Show(ownRest, set.basedOn);
+            ownRest.SetValueWithoutNotify(set.ownRest);
+            rest.SetValueWithoutNotify(set.WithRest.longestRest);
+            restWithin.SetValueWithoutNotify(set.WithRest.restWithin);
+            EditorUi.Show(restWithin, set.WithRest.longestRest > 0f);
+            foreach (var field in new VisualElement[] { rest, restWithin }) field.SetEnabled(set.ownRest || !set.basedOn);
             heirs.Clear();
             foreach (var one in MovesetEdit.Descendants(set).Where(d => d.basedOn == set)) heirs.Add(EditorUi.Button(one.name, "It is based on this one. Click to open it.", () => Load(one)).Also(b => b.AddToClassList("chip__add")));
             if (heirs.childCount > 0) heirs.Insert(0, EditorUi.Hint("Based on this:"));

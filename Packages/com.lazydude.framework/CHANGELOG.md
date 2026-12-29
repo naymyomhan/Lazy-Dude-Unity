@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.0] - 2026-12-30
+
+- New: **Longest Rest** of a `Moveset`: the seconds in total that a character goes without an attack while its target is near.
+  Then only the attacks of the situation that decides count, and a walk is over as soon as one of them can be done. Where that
+  situation has none, for example because it is not its turn, it goes on as usual. 0, as in every moveset until now: no limit.
+- New: `MovesetInstance.Rested` says how long it has gone without one, and `MoveEnd.RestIsOver` that this ended a move.
+
 ## [0.32.0] - 2026-12-29
 
 - New: `SavedAssets`, the list of assets that save games can name, such as the weapon that a character carries into the next

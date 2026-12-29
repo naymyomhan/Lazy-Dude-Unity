@@ -25,6 +25,8 @@ namespace LazyDude.AI
         Event,
         /// <summary>The state of the tree ended.</summary>
         Stopped,
+        /// <summary>It had rested long enough beside its target, and an attack could be done.</summary>
+        RestIsOver,
     }
 
     /// <summary>A move that could have been chosen, and what spoke against it.</summary>
@@ -78,6 +80,7 @@ namespace LazyDude.AI
             MoveEnd.SituationOver => $"{Seconds:0.0} s, its situation was over",
             MoveEnd.Interrupted => $"{Seconds:0.0} s, it was hit or kept busy",
             MoveEnd.Event => $"{Seconds:0.0} s, it answered an event",
+            MoveEnd.RestIsOver => $"{Seconds:0.0} s, it had rested enough",
             _ => $"{Seconds:0.0} s, the fight was over",
         };
 
@@ -144,7 +147,8 @@ namespace LazyDude.AI
         int builtFor;
         Move current;
         MoveDecision decision;
-        float endOfBand, begunAt, lookAgainAt, wideness, changesSpaceAt;
+        float endOfBand, begunAt, lookAgainAt, wideness, changesSpaceAt, strikesAgainAt;
+        bool onlyAttacks, couldRest;   // while it chooses: nothing else counts, and there would have been something else
         bool spaceArmed, interrupted, accompanied, wasCommitted;
         Sequel afterAttack, afterMove;   // what follows a move that is no attack comes first, then the rest of what follows the attack before it
         Situation pending;
@@ -168,6 +172,8 @@ namespace LazyDude.AI
         public MoveEnd LastEnd { get; private set; }
         /// <summary>Name of the last move that ended.</summary>
         public string LastMove { get; private set; }
+        /// <summary>Seconds it has gone without an attack while its target was near; see <see cref="Moveset.longestRest"/>.</summary>
+        public float Rested { get; private set; }
 
         internal MovesetInstance(StateTreeInstance tree, StateTreeState state, IFighter fighter, MoveMemory memory)
             => (this.tree, this.state, this.fighter, this.memory) = (tree, state, fighter, memory);
@@ -226,7 +232,7 @@ namespace LazyDude.AI
         internal void Start(Moveset asset)
         {
             Asset = asset;
-            changesSpaceAt = 0f;
+            (changesSpaceAt, strikesAgainAt, Rested) = (0f, 0f, 0f);
             (current, decision, pending) = (null, null, null);
             (afterAttack, afterMove, Reacts, interrupted) = (default, default, false, false);
             lookAgainAt = 0f;
@@ -256,12 +262,13 @@ namespace LazyDude.AI
             if (!fighter.Target) return TaskResult.Failed;
             barred.Clear();
             ChangeSpace();
+            CountRest(dt);
             var why = current == null ? MoveEnd.None : WhyOver();
             bool cameClose = why == MoveEnd.TargetCameClose;
             // Something that could not be cut short until now is perhaps done, whatever happened meanwhile: it is asked first.
             if (why != MoveEnd.None && !wasCommitted) End(why);
             if (pending != null && TryToReact()) (why, cameClose) = (MoveEnd.None, false);
-            if (!oneAttack && Obey()) return TaskResult.Running;
+            if (!oneAttack && (Obey() || TryToStrike())) return TaskResult.Running;
             if (current != null)
             {
                 if (fighter.IsBusy && !current.IsCommitted) { interrupted = true; return TaskResult.Running; }
@@ -311,6 +318,28 @@ namespace LazyDude.AI
             bool wasOutside = fighter.TargetGap >= Space;
             (wideness, changesSpaceAt) = (Random.value, tree.Time + copy.WithSpace.spaceKeeps.Random());
             if (wasOutside && fighter.TargetGap < Space) spaceArmed = false;   // it grew over the target, who did not come close
+        }
+
+        void CountRest(float dt)
+        {
+            if (current is { Kind: MoveKind.Attack, IsCommitted: true }) Rested = 0f;
+            else if (copy && !fighter.IsBusy && fighter.TargetGap <= copy.WithRest.restWithin) Rested += dt;
+        }
+
+        bool HasRestedEnough => copy.WithRest is var set && set.longestRest > 0f && Rested >= set.longestRest && fighter.TargetGap <= set.restWithin;
+
+        // True: it has rested enough, and an attack has begun in the place of what it did.
+        bool TryToStrike()
+        {
+            if (current == null || current.Kind == MoveKind.Attack || current.IsCommitted || fighter.IsBusy || tree.Time < strikesAgainAt || !HasRestedEnough) return false;
+            strikesAgainAt = tree.Time + LooksAgain;
+            var (running, choice, end) = (current, decision, endOfBand);
+            if (!ChooseStrike(fighter.TargetGap)) return false;
+            var (next, why, nextEnd) = (current, decision, endOfBand);
+            (current, decision, endOfBand) = (running, choice, end);
+            End(MoveEnd.RestIsOver);
+            (current, decision, endOfBand) = (next, why, nextEnd);
+            return Begin();
         }
 
         // False: it was over as soon as it began, and the next one is looked for at once.
@@ -388,10 +417,26 @@ namespace LazyDude.AI
         {
             TakeOver();
             float gap = fighter.TargetGap;
+            if (HasRestedEnough && ChooseStrike(gap)) return true;
             if (Follow(ref afterMove, gap) || Follow(ref afterAttack, gap)) return true;
             foreach (var situation in copy.AllSituations)
                 if (situation.when == SituationTrigger.NextMove && Holds(situation, gap) && Draw(situation, gap)) return true;
             return false;
+        }
+
+        // One of the attacks of the situation that decides now. When that one only has other things to do, it is not the time for one.
+        bool ChooseStrike(float gap)
+        {
+            (onlyAttacks, couldRest) = (true, false);
+            bool chosen = false;
+            foreach (var situation in copy.AllSituations)
+            {
+                if (situation.when != SituationTrigger.NextMove || !Holds(situation, gap)) continue;
+                chosen = Draw(situation, gap);
+                if (chosen || couldRest) break;
+            }
+            onlyAttacks = false;
+            return chosen;
         }
 
         // The situations that follow a move, one after the other.
@@ -489,6 +534,7 @@ namespace LazyDude.AI
             if (weight <= 0f) return;
             if (memory.CooldownLeft(move.name, tree.Time) > 0f) weight *= whileCooling * 0.01f;
             string whyNot = weight <= 0f ? "cools down" : barred.Contains(move.name) ? "was over at once" : (move.does as IMoveTask)?.WhyNot();
+            if (onlyAttacks && whyNot == null && move.Kind != MoveKind.Attack) (couldRest, whyNot) = (true, "it has rested enough");
             options.Add(new MoveOption(move.name, move.Kind, whyNot == null ? weight : 0f, whyNot));
             if (whyNot == null) hat.Add((move, weight));
         }

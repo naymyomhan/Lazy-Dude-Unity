@@ -173,6 +173,14 @@ namespace LazyDude.AI
         /// <summary>Seconds until the personal space changes, with <see cref="widerSpace"/>.</summary>
         [Tooltip("Seconds until it changes.")]
         public FloatRange spaceKeeps = new FloatRange(4f, 7f);
+        /// <summary>It has a limit of its own for how long it rests, instead of the inherited one.</summary>
+        public bool ownRest;
+        /// <summary>Seconds in total that it goes without an attack while its target is near. 0: as long as the table says.</summary>
+        [Tooltip("Seconds in total that it goes without an attack while its target is near. Then only the attacks of its situation count, and a walk is over as soon as one of them can be done. Where the situation has none, for example because it is not its turn, it goes on as usual. 0: there is no limit.")]
+        [Min(0f)] public float longestRest;
+        /// <summary>Metres: the time counts while the target is this near.</summary>
+        [Tooltip("Metres between the two bodies. The time counts while the target is this near.")]
+        [Min(0f)] public float restWithin = 3f;
         /// <summary>The moves it adds, or has in its own way.</summary>
         public List<Move> moves = new List<Move>();
         /// <summary>The situations it adds, or answers in its own way. The first one that fits is taken.</summary>
@@ -217,6 +225,9 @@ namespace LazyDude.AI
         public float Space => WithSpace.personalSpace;
         /// <summary>The one whose personal space counts: this one, or one that it is based on.</summary>
         public Moveset WithSpace { get { var set = this; for (int depth = 0; !set.ownSpace && set.basedOn && depth < MaxAncestors; depth++) set = set.basedOn; return set; } }
+
+        /// <summary>The one whose limit for resting counts: this one, or one that it is based on.</summary>
+        public Moveset WithRest { get { var set = this; for (int depth = 0; !set.ownRest && set.basedOn && depth < MaxAncestors; depth++) set = set.basedOn; return set; } }
 
         /// <summary>A move by name, also an inherited one; null when there is none.</summary>
         public Move FindMove(string move) { foreach (var known in AllMoves) if (known.name == move) return known; return null; }
@@ -275,6 +286,8 @@ namespace LazyDude.AI
                 if (!basedOn || basedOn.FindMove(name) == null && basedOn.FindSituation(name) == null) problems.Add($"It goes without '{name}', but inherits nothing with that name. Take it back.");
             foreach (string name in off)
                 if (FindSituation(name) == null) problems.Add($"It switches '{name}' off, but has no situation with that name. Take it back.");
+
+            if ((ownRest || !basedOn) && longestRest > 0f && restWithin <= 0f) problems.Add("It has a Longest Rest, but counts it within 0 m, so never. Say within how many metres.");
 
             var names = new HashSet<string>();
             foreach (var move in moves)
