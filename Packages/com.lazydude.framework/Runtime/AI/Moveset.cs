@@ -25,6 +25,9 @@ namespace LazyDude.AI
         /// <summary>Per cent of its weight that is left while it cools down.</summary>
         [Tooltip("Per cent of its weight that is left while it cools down. 0: it is not chosen at all.")]
         [Range(0f, 100f)] public float whileCooling;
+        /// <summary>It belongs to the attack that follows it, so the longest rest counts it as one.</summary>
+        [Tooltip("It belongs to the attack that follows it, for example a step back with the guard up before a rush. Longest Rest then takes it for an attack: it can be chosen when only attacks can, it is not cut short, and what follows it comes first.")]
+        public bool announces;
 
         /// <summary>What it does, in one word.</summary>
         public MoveKind Kind => does is IMoveTask task ? task.Kind : MoveKind.Other;
@@ -97,12 +100,18 @@ namespace LazyDude.AI
         /// <summary>Per cent of the times that it answers to an event or follows a move of its own.</summary>
         [Tooltip("Per cent of the times. When it does not, an event passes: no other situation is asked instead. After a move the next one is asked.")]
         [Range(0f, 100f)] public float chance = 100f;
-        /// <summary>So much is added to the chance every time it lets an event pass; when it has answered, it begins anew.</summary>
-        [Tooltip("Per cent that are added every time it lets the event pass, for example for a guard that is struck again and again: 50 and 25 more answer to the third blow at the latest. When it has answered, it begins anew.")]
+        /// <summary>So much is added to the chance every time it lets an event pass or does not follow a move of its own; when it has answered, it begins anew.</summary>
+        [Tooltip("Per cent that are added every time it lets the event pass, or does not follow the move, for example for a guard that is struck again and again: 50 and 25 more answer to the third blow at the latest. When it has answered, it begins anew.")]
         [Range(0f, 100f)] public float moreEachTime;
+        /// <summary>Seconds after which it forgets what it let pass, and the chance begins anew. 0: never.</summary>
+        [Tooltip("Seconds. When the last time it let pass is longer ago, the chance begins anew: it answers to blows that come one after the other, not to one now and one much later. 0: it never forgets.")]
+        [Min(0f)] public float forgetsAfter;
         /// <summary>It hears the event also while it is busy, with an attack of its own or because it reels, and answers as soon as it is free, if that is within <see cref="triesFor"/>.</summary>
         [Tooltip("It hears the event also while it is busy, with an attack of its own or because it reels, and answers as soon as it is free, if that is within Tries For. What it does at that moment goes on as it is. Off: an event that finds it busy passes.")]
         public bool evenWhileBusy;
+        /// <summary>It hears the event while something keeps the character busy, such as a blow that makes it reel, and does not wait until that is over. The move decides whether it can be done then; one of its own that is past the point goes on.</summary>
+        [Tooltip("It hears the event also while something keeps it busy that is no move of its own, for example because it reels from a blow, and does not wait until that is over: the move cuts it short, if it can be done then. For an ability its tags say so. A move of its own that is past the point goes on.")]
+        public bool breaksFree;
         /// <summary>Only after these moves of its own; empty: after every attack. A move that is no attack has to be done to its end: nothing follows one that was cut short.</summary>
         [Tooltip("Only after these moves of its own. None: after every attack. A move that is no attack has to be done to its end: nothing follows one that was cut short.")]
         public List<string> afterMoves = new List<string>();
@@ -339,7 +348,7 @@ namespace LazyDude.AI
             if (situation.sides == 0) problems.Add(at + "it holds for no side. Choose at least one.");
             if (situation.when == SituationTrigger.Event && !situation.eventTag.IsValid) problems.Add(at + "it waits for an event without a tag.");
             if (situation.when == SituationTrigger.Event && situation.evenWhileBusy && situation.triesFor <= 0f) problems.Add(at + "it hears the event even while busy, but Tries For is 0, so it never waits until it is free.");
-            if (situation.when != SituationTrigger.NextMove && situation.chance <= 0f) problems.Add(at + "its Chance is 0, so it never does anything.");
+            if (situation.when != SituationTrigger.NextMove && situation.chance <= 0f && situation.moreEachTime <= 0f) problems.Add(at + "its Chance is 0, so it never does anything.");
             if (situation.conditions.Contains(null)) problems.Add(at + "a condition has lost its class. Remove it.");
             foreach (var condition in situation.conditions) if (condition != null) Tell(at, condition.Validate, problems);
             if (basedOn && situation.before != "" && situations.Contains(situation) && basedOn.FindSituation(situation.before) == null) problems.Add(at + $"it comes before '{situation.before}', but inherits no such situation.");

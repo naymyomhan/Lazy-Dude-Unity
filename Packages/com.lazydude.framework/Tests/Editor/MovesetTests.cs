@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace LazyDude.Tests
 {
-    /// <summary>Movesets: M1 to M50 of the test table.</summary>
+    /// <summary>Movesets: M1 to M56 of the test table.</summary>
     [NoAutoStaticsCleanup]
     public class MovesetTests
     {
@@ -1187,6 +1187,185 @@ namespace LazyDude.Tests
             Assert.That(problems, Has.Some.Contains("Tries For is 0"));
         }
 
+        [Test] public void ForgetsWhatItLetPass()   // M51
+        {
+            Add(set, "Walk"); Add(set, "Counter", MoveKind.Attack);
+            var held = When(set, "Held", Band(4f, ("Counter", 1f)));
+            (held.when, held.eventTag, held.chance, held.moreEachTime, held.forgetsAfter) = (SituationTrigger.Event, Swings, 0f, 100f, 1.5f);
+            When(set, "Usual", Band(4f, ("Walk", 1f)));
+            Results["Counter"] = TaskResult.Succeeded;
+            Begin();
+            Step();
+            bool Answers(float before)
+            {
+                Play(before);
+                Log.Clear();
+                run.SendEvent(Swings);
+                Step(); Step();
+                return Log.Contains("+Counter");
+            }
+            Assert.That(Answers(0f), Is.False, "never to the first one");
+            Assert.That(Answers(1.3f), Is.True, "to the second one in a row");
+            Assert.That(Answers(0.5f), Is.False, "it has answered, so it begins anew");
+            Assert.That(Answers(1.6f), Is.False, "the one before is forgotten");
+            Assert.That(Answers(0.5f), Is.True);
+            var problems = new List<string>();
+            set.Validate(problems);
+            Assert.That(problems, Has.None.Contains("never does anything"));
+            held.moreEachTime = 0f;
+            set.Validate(problems);
+            Assert.That(problems, Has.Some.Contains("never does anything"));
+        }
+
+        [Test] public void BreaksFree()   // M52
+        {
+            Add(set, "Walk"); Add(set, "Hop"); Add(set, "Strike", MoveKind.Attack);
+            var hit = When(set, "It was hit", Band(4f, ("Hop", 1f)));
+            (hit.when, hit.eventTag, hit.delay, hit.breaksFree) = (SituationTrigger.Event, Swings, 0.2f, true);
+            var usual = When(set, "Usual", Band(4f, ("Walk", 1f)));
+            Begin();
+            Step();
+            fighter.IsBusy = true;
+            run.SendEvent(Swings);
+            Play(0.15f);
+            Assert.That(Log, Has.None.EqualTo("+Hop"), "not before its time");
+            Play(0.1f);
+            Assert.That(Log, Has.Some.EqualTo("+Hop"), "while it is busy");
+
+            // The move itself has something against it: for an ability its tags.
+            Log.Clear();
+            Objections["Hop"] = "not from here";
+            run.SendEvent(Swings);
+            Play(0.5f);
+            Assert.That(Log, Has.None.EqualTo("+Hop"));
+            Objections.Clear();
+
+            // Its own blow goes on.
+            fighter.IsBusy = false;
+            usual.bands[0].choices[0].move = "Strike";
+            Committed.Add("Strike");
+            Results["Hop"] = Results["Walk"] = TaskResult.Succeeded;
+            set.Changed();
+            Step(); Step();
+            Log.Clear();
+            fighter.IsBusy = true;
+            run.SendEvent(Swings);
+            Play(0.5f);
+            Assert.That(Log, Has.None.EqualTo("+Hop"));
+        }
+
+        [Test] public void FollowsSoonerEachTime()   // M53
+        {
+            Add(set, "Hop", MoveKind.Retreat); Add(set, "Strike", MoveKind.Attack);
+            var back = After(When(set, "Comes back", Band(4f, ("Strike", 1f))), 30f, "Hop");
+            back.moreEachTime = 35f;
+            When(set, "Usual", Band(4f, ("Hop", 1f)));
+            Results["Hop"] = Results["Strike"] = TaskResult.Succeeded;
+            Begin();
+            var hops = new int[4];
+            var strikes = new int[4];
+            int inARow = 0, seen = 0;
+            for (int i = 0; i < 6000; i++)
+            {
+                Step();
+                for (; seen < Log.Count; seen++)
+                {
+                    if (Log[seen] == "+Hop") hops[inARow++]++;
+                    else if (Log[seen] == "+Strike") (strikes[inARow - 1], inARow) = (strikes[inARow - 1] + 1, 0);
+                }
+            }
+            Assert.That(strikes[0] / (float)hops[0], Is.EqualTo(0.3f).Within(0.04f));
+            Assert.That(strikes[1] / (float)hops[1], Is.EqualTo(0.65f).Within(0.05f));
+            Assert.That(hops[2] - strikes[2], Is.InRange(0, 1), "after the third one for certain");
+            Assert.That(hops[3], Is.Zero);
+        }
+
+        [Test] public void TheHigherAnswerIsKept()   // M54
+        {
+            Add(set, "Walk"); Add(set, "Parry"); Add(set, "Drink");
+            var parries = When(set, "Parries", Band(4f, ("Parry", 1f)));
+            (parries.when, parries.eventTag, parries.delay) = (SituationTrigger.Event, Swings, 0.2f);
+            var drinks = When(set, "Drinks too", Band(4f, ("Drink", 1f)));
+            (drinks.when, drinks.eventTag) = (SituationTrigger.Event, Drinks);
+            When(set, "Usual", Band(4f, ("Walk", 1f)));
+            Begin();
+            Step();
+            run.SendEvent(Swings);
+            Play(0.1f);
+            run.SendEvent(Drinks);
+            Play(0.2f);
+            Assert.That(Log.FindAll(l => l is "+Parry" or "+Drink"), Is.EqualTo(new[] { "+Parry" }), "what stands below does not take its place");
+
+            Results["Parry"] = TaskResult.Succeeded;
+            Step(); Step();
+            Log.Clear();
+            Results.Clear();
+            drinks.delay = 0.2f;
+            set.Changed();
+            run.SendEvent(Drinks);
+            Play(0.1f);
+            run.SendEvent(Swings);
+            Play(0.4f);
+            Assert.That(Log.FindAll(l => l is "+Parry" or "+Drink"), Is.EqualTo(new[] { "+Parry" }), "what stands above does");
+        }
+
+        [Test] public void ADefenceIsNotCutShort()   // M55
+        {
+            foreach (var kind in new[] { MoveKind.Other, MoveKind.Defend })
+            {
+                set = NewSet();
+                fighter.moveset = set;
+                fighter.gap = 3f;
+                (set.personalSpace, set.longestRest, set.restWithin) = (1.5f, 1f, 4f);
+                Add(set, "Guard", kind); Add(set, "Strike", MoveKind.Attack); Add(set, "Parry");
+                When(set, "Usual", Band(4f, ("Guard", 1f), ("Strike", 0.0001f)));
+                var parries = When(set, "Parries", Band(4f, ("Parry", 1f)));
+                (parries.when, parries.eventTag) = (SituationTrigger.Event, Swings);
+                Log.Clear();
+                Begin();
+                Step();
+                Assume.That(Log, Is.EqualTo(new[] { "+Guard" }));
+                fighter.gap = 1f;
+                Step(); Step();
+                Assert.That(Log.Contains("-Guard"), Is.EqualTo(kind == MoveKind.Other), $"{kind}: somebody comes close");
+                Log.Clear();
+                Play(1.5f);
+                Assert.That(Log.Contains("+Strike"), Is.EqualTo(kind == MoveKind.Other), $"{kind}: a long rest");
+                Log.Clear();
+                run.SendEvent(Swings);
+                Step();
+                if (kind == MoveKind.Defend) Assert.That(Log, Has.Some.EqualTo("+Parry"), "an event takes its place");
+                run.Dispose();
+            }
+            run = null;
+        }
+
+        [Test] public void NothingFollowsWhatAnEventCameAfter()   // M56
+        {
+            Add(set, "Strike", MoveKind.Attack); Add(set, "Hop"); Add(set, "Back");
+            var hit = When(set, "It was hit", Band(4f, ("Hop", 1f)));
+            (hit.when, hit.eventTag, hit.breaksFree) = (SituationTrigger.Event, Swings, true);
+            After(When(set, "Takes its distance", Band(4f, ("Back", 1f))), 100f);
+            When(set, "Usual", Band(4f, ("Strike", 1f)));
+            Begin();
+            Step();
+            Assume.That(Log, Is.EqualTo(new[] { "+Strike" }));
+            // A blow cuts its attack short: that is over, but it reels.
+            Committed.Add("Strike");
+            fighter.IsBusy = true;
+            Results["Strike"] = TaskResult.Succeeded;
+            Step();
+            Assume.That(Log, Has.Some.EqualTo("-Strike"));
+            run.SendEvent(Swings);
+            Step();
+            Assert.That(Log, Has.Some.EqualTo("+Hop"));
+            fighter.IsBusy = false;
+            Results["Hop"] = TaskResult.Succeeded;
+            Results.Remove("Strike");
+            Step(); Step();
+            Assert.That(Log, Is.EqualTo(new[] { "+Strike", "-Strike", "+Hop", "-Hop", "+Strike" }), "it does not take its distance as well");
+        }
+
         [Test] public void ThePersonalSpaceChanges()   // M34
         {
             Add(set, "Walk");
@@ -1235,6 +1414,28 @@ namespace LazyDude.Tests
         {
             for (float t = 0f; t < 20f; t += Frame) { Step(); if (Now == "Strike") return t; }
             return 20f;
+        }
+
+        [Test] public void WhatAnnouncesAnAttackIsNoRest()   // M57
+        {
+            RestsAndStrikes(1.5f);
+            var sign = Add(set, "Sign");
+            sign.announces = true;
+            Add(set, "Rush", MoveKind.Attack);
+            set.situations[0].bands[0].choices = new List<MoveChoice> { new MoveChoice { move = "Walk", weight = 1f }, new MoveChoice { move = "Sign", weight = 0.0001f } };
+            var after = When(set, "Rushes in", Band(9f, ("Rush", 1f)));
+            (after.when, after.afterMoves) = (SituationTrigger.AfterMove, new List<string> { "Sign" });
+            set.Changed();
+            float t = 0f;
+            for (; t < 20f && Now != "Sign"; t += Frame) Step();
+            Assert.That(t, Is.EqualTo(1.5f).Within(0.2f), "it is chosen when only attacks can be");
+            Play(3f);
+            Assert.That(Now, Is.EqualTo("Sign"), "and nobody cuts it short");
+            Results["Sign"] = TaskResult.Succeeded;
+            Step();
+            Results.Remove("Sign");
+            Step();
+            Assert.That(Now, Is.EqualTo("Rush"), "the attack that it announced comes before all others");
         }
 
         [Test] public void DoesNotRestForever()   // M48

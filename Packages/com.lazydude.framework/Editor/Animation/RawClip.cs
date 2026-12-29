@@ -74,8 +74,15 @@ namespace LazyDude.Animation.EditorTools
             finally { AssetDatabase.DeleteAsset(TempFolder); }
         }
 
-        // It has all the bones that the import asks for. A root alone says nothing: many skeletons call theirs the same.
-        internal static bool IsOwn(GameObject model, ClipImportSettings settings) => settings.heels.Concat(settings.balls).Append(settings.rootBone).All(name => Find(model, name));
+        // It has all the bones that the import asks for. A root alone says nothing: many skeletons call theirs the same. One of
+        // the other skeletons may use all the names of the project's, for example an older version of it: the limbs decide.
+        internal static bool IsOwn(GameObject model, ClipImportSettings settings)
+        {
+            if (!settings.heels.Concat(settings.balls).Append(settings.rootBone).All(name => Find(model, name))) return false;
+            if (!settings.character || !Fits(model, settings.character)) return true;
+            float off = Difference(model, settings.character);
+            return !settings.otherSkeletons.Any(other => other && Fits(model, other) && Difference(model, other) < off);
+        }
 
         // The bone above the hips, when the clip moves it.
         static string CarrierOf(string path, GameObject skeleton)

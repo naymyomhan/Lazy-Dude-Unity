@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.33.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.34.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -73,7 +73,8 @@ A `Moveset` is a table of what a character does in a fight: at which distance it
    first one that fits draws a move by its weights. A situation is a ruler: drag its edges, and drag between two moves to
    shift the per cent. It can also wait for an event, such as a target that drinks, or follow a move, such as an attack or a
    hop back. With **Even While Busy** it also hears what happens while the character is busy, such as a hit that makes it
-   reel, and answers afterwards.
+   reel, and answers afterwards; with **Breaks Free** it does not even wait until that is over. **More Each Time** lets it
+   answer sooner to what happens again and again, and **Forgets After** says for how long it remembers.
    Take away the check mark of a situation to switch it off: it keeps what it says, but the next one is asked instead.
 4. For the next kind of character create another one and set **Based On**: it only holds what is different. In Play Mode the
    window shows for the selected AI what it chose, from what, and what spoke against the rest.

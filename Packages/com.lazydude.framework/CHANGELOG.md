@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.34.0] - 2026-12-30
+
+- New: **Forgets After** of a situation with **More Each Time**: when the last event that it let pass is longer ago, its chance
+  begins anew. So a character answers to blows that come one after the other, not to one now and one much later.
+- New: **Breaks Free** of a situation that waits for an event: it does not wait until the character is free, but cuts short what
+  keeps it busy, such as reeling from a blow, if its move can be done then. For an ability its tags say so.
+- New: the move kind **Defend**, for a guard or the like: neither a target that comes close nor **Longest Rest** cuts it short.
+- Changed: when a situation is about to answer an event, another event only takes its place with a situation that stands above it
+  or with the same one. Until now the last event won.
+- New: a move can **Announce an Attack**, for example a step back with the guard up before a rush. **Longest Rest** takes it for
+  an attack: it can be chosen when only attacks can, is not cut short, and the attack that follows it comes first.
+- New: **More Each Time** also counts for a situation that follows a move, for example a blow that comes sooner after every hop.
+- Fixed: a clip of one of the **Other Skeletons** whose bones have the same names as those of the project's character was read
+  as one of the project's, and its import failed. Now the length of the limbs decides here too.
+
 ## [0.33.0] - 2026-12-30
 
 - New: **Longest Rest** of a `Moveset`: the seconds in total that a character goes without an attack while its target is near.

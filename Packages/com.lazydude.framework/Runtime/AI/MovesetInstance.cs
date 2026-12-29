@@ -100,20 +100,27 @@ namespace LazyDude.AI
     class MoveMemory
     {
         readonly Dictionary<string, float> movesReadyAt = new Dictionary<string, float>(), situationsReadyAt = new Dictionary<string, float>();
-        readonly Dictionary<string, int> passed = new Dictionary<string, int>();   // how often in a row it let an event pass
+        readonly Dictionary<string, (int times, float at)> passed = new Dictionary<string, (int, float)>();   // how often in a row it did not answer, and when that was
 
         public float CooldownLeft(string move, float now) => movesReadyAt.TryGetValue(move, out float at) ? Mathf.Max(0f, at - now) : 0f;
         public void Use(Move move, float now) => movesReadyAt[move.name] = now + move.cooldown + Random.value * move.cooldownExtra;
         public bool IsReady(Situation situation, float now) => !situationsReadyAt.TryGetValue(situation.name, out float at) || now >= at;
-        public void Use(Situation situation, float now) => situationsReadyAt[situation.name] = now + situation.cooldown;
 
-        /// <summary>It answers this time, by its chance and by how often it did not.</summary>
-        public bool Answers(Situation situation)
+        /// <summary>It has answered: its cooldown begins, and its chance begins anew.</summary>
+        public void Use(Situation situation, float now)
         {
-            passed.TryGetValue(situation.name, out int times);
-            float chance = situation.chance + times * situation.moreEachTime;
+            situationsReadyAt[situation.name] = now + situation.cooldown;
+            passed.Remove(situation.name);
+        }
+
+        /// <summary>It answers this time, by its chance and by how often it did not. Say with <see cref="Use(Situation, float)"/> when it has.</summary>
+        public bool Answers(Situation situation, float now)
+        {
+            passed.TryGetValue(situation.name, out var before);
+            if (situation.forgetsAfter > 0f && now - before.at >= situation.forgetsAfter) before.times = 0;
+            float chance = situation.chance + before.times * situation.moreEachTime;
             bool answers = chance > 0f && Random.value * 100f <= chance;
-            passed[situation.name] = answers ? 0 : times + 1;
+            if (!answers) passed[situation.name] = (before.times + 1, now);
             return answers;
         }
     }
@@ -305,7 +312,7 @@ namespace LazyDude.AI
             if (decision.From is { breaksOff: true } from && !AllHold(from.conditions)) return MoveEnd.SituationOver;
             float gap = fighter.TargetGap, space = Space;
             if (gap >= space + SpaceMargin) spaceArmed = true;
-            if (spaceArmed && gap < space) return MoveEnd.TargetCameClose;
+            if (spaceArmed && gap < space && current.Kind != MoveKind.Defend) return MoveEnd.TargetCameClose;
             return gap > Mathf.Max(endOfBand, (current.does as IMoveTask)?.LeadsTo ?? 0f) + AwayMargin ? MoveEnd.TargetWentAway : MoveEnd.None;
         }
 
@@ -331,7 +338,7 @@ namespace LazyDude.AI
         // True: it has rested enough, and an attack has begun in the place of what it did.
         bool TryToStrike()
         {
-            if (current == null || current.Kind == MoveKind.Attack || current.IsCommitted || fighter.IsBusy || tree.Time < strikesAgainAt || !HasRestedEnough) return false;
+            if (current == null || current.Kind is MoveKind.Attack or MoveKind.Defend || current.announces || current.IsCommitted || fighter.IsBusy || tree.Time < strikesAgainAt || !HasRestedEnough) return false;
             strikesAgainAt = tree.Time + LooksAgain;
             var (running, choice, end) = (current, decision, endOfBand);
             if (!ChooseStrike(fighter.TargetGap)) return false;
@@ -370,6 +377,7 @@ namespace LazyDude.AI
 
         void End(MoveEnd why, bool cameClose = false)
         {
+            if (why == MoveEnd.Event) (afterAttack, afterMove) = (default, default);   // also when what they follow was over already
             if (current == null) return;
             var over = current;
             // Nothing follows an attack that never swung, or another move that was not done to its end. What still was to follow
@@ -417,7 +425,7 @@ namespace LazyDude.AI
         {
             TakeOver();
             float gap = fighter.TargetGap;
-            if (HasRestedEnough && ChooseStrike(gap)) return true;
+            if (HasRestedEnough && !afterMove.Announces && ChooseStrike(gap)) return true;
             if (Follow(ref afterMove, gap) || Follow(ref afterAttack, gap)) return true;
             foreach (var situation in copy.AllSituations)
                 if (situation.when == SituationTrigger.NextMove && Holds(situation, gap) && Draw(situation, gap)) return true;
@@ -447,6 +455,9 @@ namespace LazyDude.AI
 
             public Sequel(Move over) => (this.over, next) = (over, 0);
 
+            /// <summary>What follows is the attack that the move announced.</summary>
+            public bool Announces => over is { announces: true };
+
             public Situation Next(IReadOnlyList<Situation> all)
             {
                 while (over != null && next < all.Count) if (all[next++] is var situation && Follows(situation, over)) return situation;
@@ -468,7 +479,7 @@ namespace LazyDude.AI
         {
             while (sequel.Next(copy.AllSituations) is { } situation)
             {
-                if (!memory.IsReady(situation, tree.Time) || !Holds(situation, gap) || !Luck(situation.chance) || !Draw(situation, gap)) continue;
+                if (!memory.IsReady(situation, tree.Time) || !Holds(situation, gap) || !memory.Answers(situation, tree.Time) || !Draw(situation, gap)) continue;
                 memory.Use(situation, tree.Time);
                 return true;
             }
@@ -534,7 +545,7 @@ namespace LazyDude.AI
             if (weight <= 0f) return;
             if (memory.CooldownLeft(move.name, tree.Time) > 0f) weight *= whileCooling * 0.01f;
             string whyNot = weight <= 0f ? "cools down" : barred.Contains(move.name) ? "was over at once" : (move.does as IMoveTask)?.WhyNot();
-            if (onlyAttacks && whyNot == null && move.Kind != MoveKind.Attack) (couldRest, whyNot) = (true, "it has rested enough");
+            if (onlyAttacks && whyNot == null && move.Kind != MoveKind.Attack && !move.announces) (couldRest, whyNot) = (true, "it has rested enough");
             options.Add(new MoveOption(move.name, move.Kind, whyNot == null ? weight : 0f, whyNot));
             if (whyNot == null) hat.Add((move, weight));
         }
@@ -559,11 +570,10 @@ namespace LazyDude.AI
             decisions.Add(choice);
         }
 
-        static bool Luck(float chance) => chance > 0f && Random.value * 100f <= chance;
         #endregion
 
         #region Reacting
-        /// <summary>Something happened. The first situation that waits for it and holds now decides whether it answers.</summary>
+        /// <summary>Something happened. The first situation that waits for it and holds now decides whether it answers. Those below one that is about to answer already are not asked.</summary>
         internal void Hear(GameplayTag tag)
         {
             if (current != null)
@@ -572,13 +582,17 @@ namespace LazyDude.AI
                 foreach (var task in current.beside) if (task is { Result: TaskResult.Running }) task.OnEvent(tag);
             }
             if (!fighter.Target) return;
-            bool busy = fighter.IsBusy || current is { IsCommitted: true };
+            bool committed = current is { IsCommitted: true }, busy = fighter.IsBusy || committed;
             TakeOver();
             float gap = fighter.TargetGap;
             foreach (var situation in copy.AllSituations)
             {
-                if (situation.when != SituationTrigger.Event || busy && !situation.evenWhileBusy || !tag.Matches(situation.eventTag) || !memory.IsReady(situation, tree.Time) || !Holds(situation, gap)) continue;
-                if (!memory.Answers(situation)) return;
+                if (situation.when != SituationTrigger.Event || busy && !situation.evenWhileBusy && (committed || !situation.breaksFree) || !tag.Matches(situation.eventTag) || !memory.IsReady(situation, tree.Time) || !Holds(situation, gap))
+                {
+                    if (situation == pending) return;
+                    continue;
+                }
+                if (!memory.Answers(situation, tree.Time)) return;
                 memory.Use(situation, tree.Time);
                 (pending, pendingAt) = (situation, tree.Time + situation.delay);
                 pendingUntil = pendingAt + situation.triesFor;
@@ -590,7 +604,7 @@ namespace LazyDude.AI
         bool TryToReact()
         {
             if (tree.Time < pendingAt) return false;
-            bool free = !fighter.IsBusy && !(current is { IsCommitted: true });
+            bool free = (pending.breaksFree || !fighter.IsBusy) && !(current is { IsCommitted: true });
             var (running, choice, end) = (current, decision, endOfBand);
             Reacts = true;
             if (free && Holds(pending, fighter.TargetGap) && Draw(pending, fighter.TargetGap))

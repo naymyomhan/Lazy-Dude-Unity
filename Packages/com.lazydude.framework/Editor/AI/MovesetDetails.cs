@@ -75,6 +75,7 @@ namespace LazyDude.AI.EditorTools
                 EditorUi.Box("section", Name(move.name, n => MovesetEdit.Rename(set, move, n))),
                 EditorUi.Section("Does", Field("does", "")),
                 EditorUi.Section("At the Same Time", new CardList(property.FindPropertyRelative("beside"), "Task", typeof(StateTask))),
+                move.Kind == MoveKind.Attack ? null : EditorUi.Section("Longest Rest", Field("announces", "Announces an Attack")),
                 cooldown);
             this.Bind(serialized);
 
@@ -107,21 +108,21 @@ namespace LazyDude.AI.EditorTools
                 return field;
             }
 
-            PropertyField tag = Field("eventTag", "Event"), chance = Field("chance", "Chance (%)"), more = Field("moreEachTime", "More Each Time (%)"), busy = Field("evenWhileBusy", "Even While Busy"), delay = Field("delay", "After Seconds"), tries = Field("triesFor", "Tries For"), cooldown = Field("cooldown", "Cooldown"), when = Field("when", "Asked");
+            PropertyField tag = Field("eventTag", "Event"), chance = Field("chance", "Chance (%)"), more = Field("moreEachTime", "More Each Time (%)"), forgets = Field("forgetsAfter", "Forgets After"), busy = Field("evenWhileBusy", "Even While Busy"), free = Field("breaksFree", "Breaks Free"), delay = Field("delay", "After Seconds"), tries = Field("triesFor", "Tries For"), cooldown = Field("cooldown", "Cooldown"), when = Field("when", "Asked");
             var after = AfterMoves(situation);
             void ShowAnswers()
             {
                 bool isEvent = situation.when == SituationTrigger.Event, answers = situation.when != SituationTrigger.NextMove;
-                foreach (var field in new[] { tag, more, busy, delay, tries }) EditorUi.Show(field, isEvent);
+                foreach (var field in new[] { tag, busy, free, delay, tries }) EditorUi.Show(field, isEvent);
                 EditorUi.Show(after, situation.when == SituationTrigger.AfterMove);
-                foreach (var field in new[] { chance, cooldown }) EditorUi.Show(field, answers);
+                foreach (var field in new[] { chance, more, forgets, cooldown }) EditorUi.Show(field, answers);
             }
             ShowAnswers();
             when.RegisterValueChangeCallback(_ => ShowAnswers());
             var conditions = new CardList(property.FindPropertyRelative("conditions"), "Condition", typeof(StateCondition));
             Fields(
                 EditorUi.Box("section", Name(situation.name, n => MovesetEdit.Rename(set, situation, n))),
-                EditorUi.Section("Holds When", when, tag, after, chance, more, busy, delay, tries, cooldown, Field("sides", "Target Is"), conditions, Field("breaksOff", "Walks End With It")));
+                EditorUi.Section("Holds When", when, tag, after, chance, more, forgets, busy, free, delay, tries, cooldown, Field("sides", "Target Is"), conditions, Field("breaksOff", "Walks End With It")));
             this.Bind(serialized);
 
             for (int i = 0; i < situation.bands.Count; i++) Fields(Band(situation, i, i == selected));

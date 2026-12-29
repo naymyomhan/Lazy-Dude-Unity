@@ -55,6 +55,17 @@ namespace LazyDude.Tests
             Assert.IsFalse(RawClip.IsOwn(human, settings));
         }
 
+        [Test] public void AnotherBodyMayUseAllTheNamesOfTheProject()
+        {
+            var settings = new ClipImportSettings { rootBone = "File", heels = new[] { "LeftFoot", "RightFoot" }, balls = new[] { "LeftToes", "RightToes" }, character = Human("Project", 1f), otherSkeletons = new[] { null, Human("Older", 1.1f) } };
+            Assert.IsTrue(RawClip.IsOwn(Human("Clip of the project", 1f), settings));
+            var older = Human("Clip of the older one", 1.1f);
+            Assert.IsFalse(RawClip.IsOwn(older, settings));
+            Assert.AreSame(settings.otherSkeletons[1], RawClip.SkeletonOf(older, settings.otherSkeletons));
+            settings.otherSkeletons = new GameObject[0];
+            Assert.IsTrue(RawClip.IsOwn(older, settings), "nobody else it could belong to");
+        }
+
         void Keep(Object item) => made.Add(item);
 
         [Test] public void TheFeetStandWhereTheClipHadThem()

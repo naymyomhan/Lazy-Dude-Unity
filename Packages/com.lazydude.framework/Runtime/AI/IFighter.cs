@@ -26,6 +26,8 @@ namespace LazyDude.AI
         Retreat,
         /// <summary>Anything else, such as turning around or a shout.</summary>
         Other,
+        /// <summary>It defends itself, for example behind a shield. Neither a target that comes close nor a rest that was long enough cuts it short; an event does.</summary>
+        Defend,
     }
 
     /// <summary>
