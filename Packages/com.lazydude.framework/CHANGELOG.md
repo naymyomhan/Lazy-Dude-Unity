@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.36.0] - 2026-12-30
+
+- New: `CameraShake`, next to a camera. It only turns the picture and turns it back before the next frame, so whatever moves or
+  aims the camera notices nothing. Several shakes do not add up, and `Limit` is never passed.
+- New: `Rumble`, on a player's character: `Tremble(low, high, seconds)`. It stops at once when the game is paused, loses the
+  focus or ends, which the Input System leaves to the game.
+- New: the cues **Shake** and **Rumble** for the cue library, with a choice of who feels them (who is hit, who strikes, both, or
+  everybody near) and curves over the new `EffectContext.strength`.
+- New: `HitReaction.Strength`, `Frequency`, `Damping` and `MaxAngle` can be set by code.
+- Changed: `HitReaction` lets the trunk lean the way it is pushed, by the same angle wherever the blow meets the body. Until now
+  it turned around the point of contact like a loose stick: the same blow bent it by 1 or by 40 degrees, and one below the
+  waist tipped it over towards the one who struck.
+- Changed: `HitReaction` now runs before `LimbIK`, not after it: a second hand stays on the grip while a blow shakes the arms.
+
 ## [0.35.0] - 2026-12-30
 
 - New: `MontagePlayer.JumpToSection` can begin in the middle of a section, for one that takes the place of another while it plays,

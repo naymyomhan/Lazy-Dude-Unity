@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LazyDude.Gameplay;
 using LazyDude.Tags;
 using UnityEngine;
 
@@ -93,6 +94,87 @@ namespace LazyDude.Abilities
 
         /// <inheritdoc/>
         public override void OnRemove(in CueContext context, object state) => OneShot.Stop(state as ParticleSystem);
+    }
+
+    /// <summary>Whom a cue is meant for that goes to the eyes or the hands of a player.</summary>
+    public enum CueFeeler
+    {
+        /// <summary>The one it is shown on, for example who is hit.</summary>
+        Target,
+        /// <summary>The one who caused it, for example who strikes.</summary>
+        Instigator,
+        /// <summary>Both of them.</summary>
+        Both,
+        /// <summary>Everybody who is near, for example when something huge stamps on the ground.</summary>
+        Near,
+    }
+
+    /// <summary>What a player does not see or hear, but feels.</summary>
+    [Serializable] public abstract class FeltCue : CueAction
+    {
+        /// <summary>Who feels it.</summary>
+        public CueFeeler who;
+        /// <summary>For those who are near.</summary>
+        [Tooltip("Only for Near. Metres from the place: full up to the first number, nothing any more from the second on.")]
+        public FloatRange fade = new FloatRange(4f, 12f);
+
+        /// <summary>How much of it somebody feels: 0 nothing, 1 all of it.</summary>
+        /// <param name="feeler">The character.</param>
+        /// <param name="place">Where he is, or his camera.</param>
+        protected float ShareOf(in CueContext context, GameObject feeler, Vector3 place)
+        {
+            if (who == CueFeeler.Near) return 1f - Mathf.InverseLerp(fade.min, fade.max, Vector3.Distance(place, context.Position));
+            if (!feeler) return 0f;
+            bool target = context.Target && context.Target.gameObject == feeler, instigator = context.Effect.instigator && context.Effect.instigator.gameObject == feeler;
+            return who != CueFeeler.Instigator && target || who != CueFeeler.Target && instigator ? 1f : 0f;
+        }
+    }
+
+    /// <summary>Shakes the picture of whoever feels it. His camera needs a <see cref="CameraShake"/>.</summary>
+    [Serializable] public class ShakeCue : FeltCue
+    {
+        /// <summary>How far.</summary>
+        [Tooltip("Degrees the first swing goes, for every Strength of the context. 0.1 is just felt, 1 is a lot.")]
+        public AnimationCurve degrees = AnimationCurve.Constant(0f, 1f, 0.3f);
+        /// <summary>How long.</summary>
+        [Tooltip("Seconds until the picture stands still, for every Strength of the context.")]
+        public AnimationCurve seconds = AnimationCurve.Constant(0f, 1f, 0.2f);
+        /// <summary>How fast.</summary>
+        [Tooltip("Swings per second: 12 for a blow, less for something huge.")]
+        [Range(2f, 30f)] public float frequency = 12f;
+
+        /// <inheritdoc/>
+        public override void OnExecute(in CueContext context)
+        {
+            float strength = context.Effect.strength;
+            foreach (var camera in CameraShake.All)
+                camera.Shake(degrees.Evaluate(strength) * ShareOf(context, camera.Owner, camera.transform.position), seconds.Evaluate(strength), frequency);
+        }
+    }
+
+    /// <summary>Lets the gamepad of whoever feels it tremble. The character needs a <see cref="Rumble"/>.</summary>
+    [Serializable] public class RumbleCue : FeltCue
+    {
+        /// <summary>The heavy motor.</summary>
+        [Tooltip("The heavy motor, 0 to 1, for every Strength of the context. It is felt as a thud.")]
+        public AnimationCurve low = AnimationCurve.Constant(0f, 1f, 0.5f);
+        /// <summary>The light motor.</summary>
+        [Tooltip("The light motor, 0 to 1, for every Strength of the context. It is felt as a buzz.")]
+        public AnimationCurve high = AnimationCurve.Constant(0f, 1f, 0.3f);
+        /// <summary>How long.</summary>
+        [Tooltip("Seconds, for every Strength of the context. Less than 0.05 is hardly felt.")]
+        public AnimationCurve seconds = AnimationCurve.Constant(0f, 1f, 0.1f);
+
+        /// <inheritdoc/>
+        public override void OnExecute(in CueContext context)
+        {
+            float strength = context.Effect.strength;
+            foreach (var hand in Rumble.All)
+            {
+                float share = ShareOf(context, hand.gameObject, hand.transform.position);
+                hand.Tremble(low.Evaluate(strength) * share, high.Evaluate(strength) * share, seconds.Evaluate(strength));
+            }
+        }
     }
 
     /// <summary>A lasting cue that is shown now.</summary>

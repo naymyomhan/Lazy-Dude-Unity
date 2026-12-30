@@ -21,6 +21,8 @@ namespace LazyDude.Abilities
         public Collider collider;
         /// <summary>What the thing that was hit is made of. When it is not set, the collider decides, or without one the character.</summary>
         public GameplayTag surface;
+        /// <summary>How strong it is, for cues that grow with it, such as a shake of the camera. Your game says in what: newton seconds of a blow, for example.</summary>
+        public float strength = 1f;
         /// <summary>Anything else your game needs to know.</summary>
         public object data;
     }

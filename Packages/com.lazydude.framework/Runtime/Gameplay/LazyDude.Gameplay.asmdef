@@ -3,8 +3,16 @@
     "rootNamespace": "LazyDude",
     "references": [
         "LazyDude.Core",
-        "LazyDude.Tags"
+        "LazyDude.Tags",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
-    "autoReferenced": true
+    "autoReferenced": true,
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.0.0",
+            "define": "LAZYDUDE_INPUT_SYSTEM"
+        }
+    ]
 }

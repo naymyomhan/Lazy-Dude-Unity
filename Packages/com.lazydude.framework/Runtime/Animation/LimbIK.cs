@@ -9,7 +9,7 @@ namespace LazyDude.Animation
     /// reach, the hips give way first and the limb then stretches as far as it can; something that the character carries itself
     /// is let go instead. Sits next to the Animator of a Humanoid.
     /// </summary>
-    [DefaultExecutionOrder(-38)]   // after the inertializer, which would drag the hand along; before a hit shakes the body
+    [DefaultExecutionOrder(-38)]   // after the inertializer, which would drag the hand along, and after a hit has shaken the body
     [RequireComponent(typeof(Animator)), DisallowMultipleComponent, AddComponentMenu("LazyDude/Limb IK")]
     public class LimbIK : MonoBehaviour, IPoseModifier, IDebugInfo
     {

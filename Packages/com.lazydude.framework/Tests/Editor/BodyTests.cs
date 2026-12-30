@@ -108,6 +108,33 @@ namespace LazyDude.Tests
             Assert.Greater(LazyMath.Yaw(Bone(HumanBodyBones.Chest).forward), 1f);
         }
 
+        [Test] public void The_trunk_leans_the_same_wherever_it_is_hit()
+        {
+            float usual = 0f;
+            foreach (var push in new[] { Vector3.back, Vector3.right, new Vector3(-1f, 0f, 1f).normalized })
+                foreach (var point in new[] { new Vector3(0f, 1.3f, 0.1f), new Vector3(0f, 0.7f, 0.1f), new Vector3(0.1f, 1.2f, -0.1f), new Vector3(-0.6f, 1.4f, 0.3f), new Vector3(0f, 1.7f, 0f) })
+                {
+                    var hit = human.GetComponent<HitReaction>();
+                    if (!hit) hit = human.gameObject.AddComponent<HitReaction>().Wake();
+                    hit.AddHit(point, push * 25f);
+                    Swing(hit, 0.07f, 0.01f);
+                    Vector3 up = Bone(HumanBodyBones.Chest).up;
+                    float angle = Vector3.Angle(up, Vector3.up);
+                    if (usual == 0f) usual = angle;
+                    Assert.Greater(angle, 3f);
+                    Assert.AreEqual(usual, angle, usual * 0.05f, $"hit at {point}, pushed to {push}");
+                    Assert.Less(Vector3.Angle(LazyMath.Flat(up), push), 10f, $"hit at {point}, pushed to {push}");
+                    hit.Call("OnDisable");
+                    Straighten();
+                }
+        }
+
+        [Test] public void A_blow_shakes_the_body_before_the_hands_take_hold()
+        {
+            static int Order<T>() => ((DefaultExecutionOrder)System.Attribute.GetCustomAttribute(typeof(T), typeof(DefaultExecutionOrder))).order;
+            Assert.That(Order<HitReaction>(), Is.GreaterThan(Order<PoseInertializer>()).And.LessThan(Order<LimbIK>()));
+        }
+
         [Test] public void Swings_the_same_at_any_frame_rate()
         {
             var hit = Hit(new Vector3(0f, 1.3f, 0.1f), Vector3.back * 20f);
@@ -117,6 +144,30 @@ namespace LazyDude.Tests
             hit.AddHit(new Vector3(0f, 1.3f, 0.1f), Vector3.back * 20f);
             Swing(hit, 0.2f, 0.01f);
             Assert.Less(Quaternion.Angle(once, Bone(HumanBodyBones.Chest).rotation), 0.2f);
+        }
+
+        [Test] public void A_stiffer_body_gives_way_less_and_sooner()
+        {
+            (float most, float when) Peak(float frequency)
+            {
+                var hit = human.GetComponent<HitReaction>();
+                if (!hit) hit = human.gameObject.AddComponent<HitReaction>().Wake();
+                hit.Frequency = frequency;
+                hit.AddHit(new Vector3(0f, 1.3f, 0.1f), Vector3.back * 25f);
+                float most = 0f, when = 0f;
+                for (int i = 1; i <= 100; i++)
+                {
+                    Swing(hit, 0.005f, 0.005f);
+                    float angle = Quaternion.Angle(Bone(HumanBodyBones.Chest).rotation, human.transform.rotation);
+                    if (angle > most) (most, when) = (angle, i * 0.005f);
+                }
+                hit.Call("OnDisable");
+                return (most, when);
+            }
+            var (soft, stiff) = (Peak(2.5f), Peak(5f));
+            Assert.AreEqual(0.074f, soft.when, 0.006f);
+            Assert.AreEqual(0.037f, stiff.when, 0.006f);
+            Assert.AreEqual(soft.most / 2f, stiff.most, soft.most * 0.03f);
         }
 
         [Test] public void Comes_to_rest_and_never_breaks_the_neck()

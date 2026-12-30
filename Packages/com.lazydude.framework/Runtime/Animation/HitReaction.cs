@@ -8,7 +8,7 @@ namespace LazyDude.Animation
     /// springs. The push is worked out from where and how hard it was, so every hit looks different. Sits next to the
     /// Animator of a Humanoid.
     /// </summary>
-    [DefaultExecutionOrder(-35)]   // on top of the finished pose
+    [DefaultExecutionOrder(-39)]   // after the inertializer, which would smooth the push away; before LimbIK, so that a hand still holds what it holds
     [RequireComponent(typeof(Animator)), DisallowMultipleComponent, AddComponentMenu("LazyDude/Hit Reaction")]
     public class HitReaction : MonoBehaviour, IPoseModifier
     {
@@ -28,10 +28,14 @@ namespace LazyDude.Animation
             (HumanBodyBones.LeftUpperArm, 4f, 0.35f), (HumanBodyBones.LeftLowerArm, 2f, 0.25f), (HumanBodyBones.RightUpperArm, 4f, 0.35f), (HumanBodyBones.RightLowerArm, 2f, 0.25f),
         };
 
+        // Farther from the middle of the trunk a blow does not take hold of it: what meets a stretched arm arrives at the shoulder.
+        const float HalfWidth = 0.2f;
+
         class Joint
         {
             public Transform bone, end;
-            public float inertia;
+            public float reach, inertia;
+            public bool trunk;
             public Vector3 offset, speed;   // rotation vectors in the space of the character, in radians
         }
 
@@ -39,6 +43,14 @@ namespace LazyDude.Animation
         ActorClock clock;
         bool active;
 
+        /// <summary>Makes all pushes stronger or weaker.</summary>
+        public float Strength { get => strength; set => strength = Mathf.Max(0f, value); }
+        /// <summary>Swings per second. High is stiff: the body gives way less, and is back sooner.</summary>
+        public float Frequency { get => frequency; set => frequency = Mathf.Max(0.1f, value); }
+        /// <summary>How fast the swinging ends. Low swings several times, 1 not at all.</summary>
+        public float Damping { get => damping; set => damping = Mathf.Clamp(value, 0.1f, 0.99f); }
+        /// <summary>Farthest a bone may be bent, in degrees.</summary>
+        public float MaxAngle { get => maxAngle; set => maxAngle = Mathf.Clamp(value, 0f, 90f); }
         /// <summary>The body still swings.</summary>
         public bool IsActive => active;
 
@@ -48,7 +60,7 @@ namespace LazyDude.Animation
             var animator = GetComponent<Animator>();
             if (!animator.isHuman) { Debug.LogError($"{name}: Hit Reaction needs a Humanoid.", this); enabled = false; return; }
             foreach (var (part, mass, reach) in Parts)
-                if (animator.GetBoneTransform(part) is { } bone) joints.Add(new Joint { bone = bone, inertia = mass * reach * reach });
+                if (animator.GetBoneTransform(part) is { } bone) joints.Add(new Joint { bone = bone, reach = reach, inertia = mass * reach * reach, trunk = part is HumanBodyBones.Spine or HumanBodyBones.Chest or HumanBodyBones.UpperChest });
             foreach (var joint in joints)
                 joint.end = joints.Find(j => j != joint && j.bone.IsChildOf(joint.bone))?.bone ?? (joint.bone.childCount > 0 ? joint.bone.GetChild(0) : joint.bone);
         }
@@ -59,7 +71,10 @@ namespace LazyDude.Animation
             active = false;
         }
 
-        /// <summary>Pushes the body.</summary>
+        /// <summary>
+        /// Pushes the body. The trunk always goes along with the push, by the same angle wherever the blow meets it; a blow beside its middle
+        /// turns it as well. A head or an arm that is hit is flung on top of that.
+        /// </summary>
         /// <param name="point">Where it was hit.</param>
         /// <param name="impulse">Direction and strength in N·s; a sword blow has about 20 to 40.</param>
         public void AddHit(Vector3 point, Vector3 impulse)
@@ -72,13 +87,22 @@ namespace LazyDude.Animation
                 float distance = DistanceTo(point, joint.bone.position, joint.end.position);
                 if (distance < best) (best, nearest) = (distance, joint);
             }
+            var (first, last) = (joints.Find(j => j.trunk), joints.FindLast(j => j.trunk));
+            Vector3 along = (last.end.position - first.bone.position).normalized;
             float highest = maxAngle * Mathf.Deg2Rad * frequency * 2f * Mathf.PI;
             foreach (var joint in joints)
             {
-                // The hit part and everything it hangs on; each turns around its own joint.
-                if (joint != nearest && !nearest.bone.IsChildOf(joint.bone)) continue;
-                Vector3 spin = Vector3.Cross(point - joint.bone.position, impulse * strength) / joint.inertia;
-                joint.speed = Vector3.ClampMagnitude(joint.speed + transform.InverseTransformDirection(spin), highest);
+                Vector3 spin, arm = point - joint.bone.position;
+                if (joint.trunk)
+                {
+                    // The legs and muscles hold it, so it does not spin around like a loose stick, which a blow below a joint would tip over towards the one who strikes.
+                    Vector3 side = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(arm, along), HalfWidth);
+                    spin = Vector3.Cross(along * joint.reach, impulse) + Vector3.Project(Vector3.Cross(side, impulse), along);
+                }
+                // The hit part and what it hangs on; each turns around its own joint.
+                else if (joint == nearest || nearest.bone.IsChildOf(joint.bone)) spin = Vector3.Cross(arm, impulse);
+                else continue;
+                joint.speed = Vector3.ClampMagnitude(joint.speed + transform.InverseTransformDirection(spin) * (strength / joint.inertia), highest);
             }
             active = true;
         }
