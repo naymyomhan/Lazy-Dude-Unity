@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.36.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.37.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -241,6 +241,7 @@ touch does. `Projectile.Launch` lets one go without a montage.
 
 For more, next to the Animator of a Humanoid:
 
+- `TrunkBalance`: keeps the trunk upright while only the upper body plays something and the legs walk.
 - `LookAt`: set `Target` and the character looks at it.
 - `HitReaction`: `AddHit(point, impulse)` lets the body give way to a blow, on top of any animation. The trunk leans the way it is
   pushed, by the same angle wherever the blow meets it; 25 N·s, a light sword blow, is about 14 degrees.

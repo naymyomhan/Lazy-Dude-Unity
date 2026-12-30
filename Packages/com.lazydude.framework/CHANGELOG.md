@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.0] - 2026-12-30
+
+- New: `TrunkBalance`, next to the `AnimatorGraph`. While only the upper body plays something (a montage with a mask, such as
+  drinking or a raised shield) and the legs walk on, the trunk no longer swings along with the hips like a board: it is held as
+  its own clip has it, seen from the character, and the chest keeps the small movement of the walk. Add it to every Humanoid
+  that plays such montages.
+
 ## [0.36.0] - 2026-12-30
 
 - New: `CameraShake`, next to a camera. It only turns the picture and turns it back before the next frame, so whatever moves or
