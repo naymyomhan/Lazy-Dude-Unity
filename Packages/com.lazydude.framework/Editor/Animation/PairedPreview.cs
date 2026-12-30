@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
-using UnityEngine.Animations;
-using UnityEngine.Playables;
 
 namespace LazyDude.Animation.EditorTools
 {
@@ -14,20 +12,10 @@ namespace LazyDude.Animation.EditorTools
         const float DiscRadius = 0.3f;
         static readonly Color[] Colors = { new Color(0.95f, 0.55f, 0.35f), new Color(0.45f, 0.75f, 1f), new Color(0.6f, 0.9f, 0.5f), new Color(0.9f, 0.6f, 0.95f) };
 
-        class Actor
-        {
-            public PairedRole role;
-            public GameObject body;
-            public Animator animator;
-            public PlayableGraph graph;
-            public AnimationPlayableOutput output;
-            public AnimationClipPlayable playable;
-            public AnimationDatabase database;
-            public Pose now;
-        }
-
         readonly PairedAnimation scene;
-        readonly List<Actor> actors = new List<Actor>();
+        readonly List<PairedActor> actors = new List<PairedActor>();   // one per role; null without a character
+        readonly Dictionary<PairedRole, Pose> now = new Dictionary<PairedRole, Pose>();
+        Dictionary<PairedContact, HeldLine> held = new Dictionary<PairedContact, HeldLine>();
         int dragged = -1;
         float time;
 
@@ -42,111 +30,100 @@ namespace LazyDude.Animation.EditorTools
             CanGrab = mouse => PlaceAt(mouse) >= 0;
             Grab = mouse => dragged = PlaceAt(mouse);
             Drag = mouse => { if (OnPlane(mouse, scene.roles[dragged].position.y, out var place) && place.sqrMagnitude < 100f) Moved?.Invoke(dragged, place); };
-            LooksAt = () => (actors.Count == 0 ? Vector3.zero : actors.Aggregate(Vector3.zero, (sum, a) => sum + a.now.position) / actors.Count) + Vector3.up * 0.9f;
+            LooksAt = () => (now.Count == 0 ? Vector3.zero : now.Values.Aggregate(Vector3.zero, (sum, pose) => sum + pose.position) / now.Count) + Vector3.up * 0.9f;
         }
 
         public static Color ColorOf(int role) => Colors[role % Colors.Length];
 
         /// <summary>Seconds until everybody is done.</summary>
-        public float Length => scene.roles.Max(r => Sections(r).Sum(s => s.Length / s.rate));
+        public float Length => scene.roles.Max(r => PairedActor.Sections(r).Sum(s => s.Length / s.rate));
 
-        /// <summary>The sections that a role plays one after the other.</summary>
-        public static IEnumerable<MontageSection> Sections(PairedRole role)
-            => role.FirstSection is { } first ? role.montage.PlayedFrom(first.name).Select(p => p.Section) : Enumerable.Empty<MontageSection>();
+        /// <summary>How big the one is that stays in place, to see what the contacts make of it.</summary>
+        public float AnchorSize { get; set; } = 1f;
+
+        float SizeOf(int role) => role == scene.anchor ? AnchorSize : 1f;
+
+        Pose PlaceOf(int role) => scene.PlaceIn(role, SizeOf, c => held.TryGetValue(c, out var line) ? line : (HeldLine?)null);
+
+        /// <summary>The contacts say where it stands, so it cannot be dragged.</summary>
+        public static bool IsPlaced(PairedAnimation scene, int role) => role != scene.anchor && scene.contacts.Exists(c => c.IsRecorded && (c.role == role && c.other == scene.anchor || c.other == role && c.role == scene.anchor));
+
+        /// <summary>How a contact fits, in words.</summary>
+        public string Describe(PairedContact contact, out bool isBad) => ContactChecks.Describe(scene, contact, held, SizeOf, out isBad);
 
         /// <summary>Puts the characters on the stage; call it when a montage has changed.</summary>
         public void Rebuild()
         {
             Dispose();
-            foreach (var role in scene.roles)
-            {
-                if (role.FirstSection == null) continue;
-                var prefab = role.montage.previewCharacter ? role.montage.previewCharacter : MontageChecks.Users(role.montage).FirstOrDefault();
-                var database = MontageChecks.DatabaseOf(role.montage, prefab);
-                if (!prefab && database) prefab = database.import.character;
-                if (!prefab) continue;
-                var actor = new Actor { role = role, body = Add(prefab), database = database };
-                actor.animator = actor.body.GetComponentInChildren<Animator>();
-                actor.animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-                actor.graph = PlayableGraph.Create("PairedPreview");
-                actor.graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
-                actor.output = AnimationPlayableOutput.Create(actor.graph, "Pose", actor.animator);
-                actors.Add(actor);
-            }
+            foreach (var role in scene.roles) actors.Add(PairedActor.Make(role, Add, true));
+            ReadHeld();
             Show(time);
+        }
+
+        /// <summary>Asks again what the hands hold; call it when a contact has changed.</summary>
+        public void ReadHeld()
+        {
+            held = scene.contacts.Where(c => c.role < actors.Count && actors[c.role] is { } who && who.Animator.isHuman).ToDictionary(c => c, c =>
+            {
+                actors[c.role].Show(0f, Pose.identity);
+                return actors[c.role].Held(c.limb);
+            });
         }
 
         /// <summary>Shows a moment of the scene.</summary>
         public void Show(float moment)
         {
             time = moment;
-            foreach (var actor in actors)
-            {
-                var path = actor.role.Place;
-                float left = moment;
-                foreach (var section in Sections(actor.role).ToArray())
-                {
-                    bool last = left <= section.Length / section.rate || section == Sections(actor.role).Last();
-                    float at = Mathf.Clamp(section.start + left * section.rate, section.start, section.end);
-                    var info = actor.database ? actor.database.Find(section.clip) : null;
-                    if (info != null)
-                    {
-                        info.RootDelta(section.start, at, out var step, out float turn);
-                        path = new Pose(path.position + path.rotation * step, path.rotation * Quaternion.Euler(0f, turn, 0f));
-                    }
-                    left -= section.Length / section.rate;
-                    if (!last) continue;
-                    ShowClip(actor, section.clip, at);
-                    break;
-                }
-                actor.now = path;
-                actor.body.transform.SetPositionAndRotation(path.position, path.rotation);
-                actor.animator.transform.SetPositionAndRotation(path.position, path.rotation);
-            }
+            now.Clear();
+            for (int i = 0; i < actors.Count; i++) if (actors[i] != null) now[actors[i].Role] = actors[i].Show(moment, PlaceOf(i), SizeOf(i));
             Refresh();
-        }
-
-        static void ShowClip(Actor actor, AnimationClip clip, float at)
-        {
-            if (!actor.playable.IsValid() || actor.playable.GetAnimationClip() != clip)
-            {
-                if (actor.playable.IsValid()) actor.playable.Destroy();
-                actor.playable = ClipPose.Create(actor.graph, clip);
-                actor.output.SetSourcePlayable(actor.playable);
-            }
-            // Setting the time twice leaves no time step, so nothing is extracted as movement.
-            actor.playable.SetTime(at);
-            actor.playable.SetTime(at);
-            actor.graph.Evaluate(0f);
         }
 
         void DrawPlaces()
         {
             for (int i = 0; i < scene.roles.Count; i++)
             {
-                var place = scene.roles[i].Place;
+                var place = PlaceOf(i);
                 Handles.color = ColorOf(i);
                 Handles.DrawWireDisc(place.position, Vector3.up, DiscRadius, i == dragged ? 4f : 2.5f);
                 Handles.DrawAAPolyLine(4f, place.position, place.position + place.rotation * Vector3.forward * DiscRadius * 1.8f);
             }
+            foreach (var contact in scene.contacts) DrawContact(contact);
+        }
+
+        // The place on the body, and what the hand brings there: as the clip has it, and as the hand will hold it.
+        void DrawContact(PairedContact contact)
+        {
+            if (!held.TryGetValue(contact, out var line) || contact.other >= actors.Count || actors[contact.other]?.Place(contact.bone) is not { } bone) return;
+            float size = SizeOf(contact.other), own = SizeOf(contact.role);
+            Vector3 point = bone.position + bone.rotation * contact.offset * size, slide = bone.rotation * Vector3.up * (contact.slack * size);
+            Handles.color = Color.yellow;
+            Handles.DrawAAPolyLine(3f, point - slide, point + slide);
+            Handles.DrawWireDisc(point, Vector3.up, 0.03f, 3f);
+            bool touches = scene.WindowsOf(contact).Any(w => time >= w.played.TimeOf(w.window.time) + w.window.blendIn && time <= w.played.TimeOf(w.window.End));
+            line = line.On(actors[contact.role].Wrist(contact.limb));
+            Handles.color = new Color(1f, 1f, 1f, 0.5f);
+            Handles.DrawAAPolyLine(2f, line.at, line.at + line.way);
+            if (!touches) return;
+            line.Reach(point, slide, contact.Nearest, contact.maxShift * own, contact.maxTurn, out var shift, out var turn);
+            line = new HeldLine { at = line.at + shift, way = turn * line.way };
+            Handles.color = line.Miss(point, slide, contact.Nearest).magnitude < 0.03f ? Color.green : Color.red;
+            Handles.DrawAAPolyLine(4f, line.at, line.at + line.way);
         }
 
         int PlaceAt(Vector2 mouse)
         {
             if (!IsOpen) return -1;
             for (int i = 0; i < scene.roles.Count; i++)
-                if (OnPlane(mouse, scene.roles[i].position.y, out var point) && Vector3.Distance(point, scene.roles[i].position) < DiscRadius * 1.2f) return i;
+                if (!IsPlaced(scene, i) && OnPlane(mouse, scene.roles[i].position.y, out var point) && Vector3.Distance(point, scene.roles[i].position) < DiscRadius * 1.2f) return i;
             return -1;
         }
 
         public override void Dispose()
         {
-            foreach (var actor in actors)
-            {
-                if (actor.graph.IsValid()) actor.graph.Destroy();
-                if (actor.body) UnityEngine.Object.DestroyImmediate(actor.body);
-            }
+            foreach (var actor in actors) actor?.Dispose();
             actors.Clear();
+            now.Clear();
             base.Dispose();
         }
     }

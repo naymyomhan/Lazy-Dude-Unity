@@ -34,12 +34,18 @@ namespace LazyDude.Animation
         // the palm of a hand that holds the first end. And how near the clip has to bring the palm to the axis, in metres.
         internal Vector3 barFrom, barTo;
         internal float within;
+        // For a hand that brings a line it holds through the position: the line, half the stretch on which the position may slide,
+        // relative to follow, how far the hand may leave the clip for it, in metres and degrees, and how near to the hand it may touch.
+        internal HeldLine line;
+        internal Vector3 slide;
+        internal float maxShift, maxTurn, nearest;
+        internal bool isLine;
 
         /// <summary>A place in the world.</summary>
-        public LimbTarget(Vector3 position, Quaternion? rotation = null, Vector3? bend = null) => (this.position, this.rotation, this.bend, follow, barFrom, barTo, within) = (position, rotation, bend, null, default, default, 0f);
+        public LimbTarget(Vector3 position, Quaternion? rotation = null, Vector3? bend = null) => (this.position, this.rotation, this.bend, follow, barFrom, barTo, within, line, slide, maxShift, maxTurn, nearest, isLine) = (position, rotation, bend, null, default, default, 0f, default, default, 0f, 0f, 0f, false);
 
         /// <summary>A place on an object that may move.</summary>
-        public LimbTarget(Transform follow, Vector3 position, Quaternion? rotation = null, Vector3? bend = null) => (this.position, this.rotation, this.bend, this.follow, barFrom, barTo, within) = (position, rotation, bend, follow, default, default, 0f);
+        public LimbTarget(Transform follow, Vector3 position, Quaternion? rotation = null, Vector3? bend = null) => (this.position, this.rotation, this.bend, this.follow, barFrom, barTo, within, line, slide, maxShift, maxTurn, nearest, isLine) = (position, rotation, bend, follow, default, default, 0f, default, default, 0f, 0f, 0f, false);
 
         /// <summary>The place now.</summary>
         public Vector3 Position => follow ? follow.TransformPoint(position) : position;

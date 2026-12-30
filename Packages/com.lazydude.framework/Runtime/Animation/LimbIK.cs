@@ -16,7 +16,7 @@ namespace LazyDude.Animation
         [Tooltip("Farthest the hips move so that a limb reaches its target, in metres.")]
         [SerializeField, Min(0f)] float maxHipShift = 0.35f;
         [Tooltip("Middle of the palm seen from the wrist: right, up (the back of the hand), along the fingers.")]
-        [SerializeField] Vector3 palm = new Vector3(0f, -0.03f, 0.08f);
+        [SerializeField] Vector3 palm = UsualPalm;
         [Tooltip("Ball of the foot in front of the ankle, in metres. Its height comes from the model.")]
         [SerializeField] float ballOfFoot = 0.1f;
 
@@ -29,6 +29,9 @@ namespace LazyDude.Animation
         // Metres a second hand slides along a grip in a second, and degrees that it turns away from the clip at most: beyond that
         // the wrist would look broken.
         const float Slides = 0.6f, Turns = 60f;
+
+        internal static readonly Vector3 UsualPalm = new Vector3(0f, -0.03f, 0.08f);
+        internal Vector3 Palm => palm;
 
         internal class Chain
         {
@@ -82,13 +85,19 @@ namespace LazyDude.Animation
             Chain Make(Limb limb, HumanBodyBones upper, HumanBodyBones lower, HumanBodyBones end)
             {
                 var chain = new Chain { limb = limb, upper = animator.GetBoneTransform(upper), lower = animator.GetBoneTransform(lower), end = animator.GetBoneTransform(end) };
-                Pose joint = rest.Of(chain.end), middle = rest.Of(chain.lower);
                 bool hand = limb == Limb.LeftHand || limb == Limb.RightHand;
-                Vector3 forward = hand ? Vector3.ProjectOnPlane(joint.position - middle.position, Vector3.up) : Vector3.forward;
-                chain.toBone = Quaternion.Inverse(Quaternion.LookRotation(forward, Vector3.up)) * joint.rotation;
-                chain.contact = hand ? palm : new Vector3(0f, -joint.position.y, ballOfFoot);
+                chain.toBone = ToBone(rest, chain.lower, chain.end, hand);
+                chain.contact = hand ? palm : new Vector3(0f, -rest.Of(chain.end).position.y, ballOfFoot);
                 return chain;
             }
+        }
+
+        // From the directions of a LimbTarget to those of the bone at the end of a limb.
+        internal static Quaternion ToBone(RestPose rest, Transform lower, Transform end, bool hand)
+        {
+            Pose joint = rest.Of(end);
+            Vector3 forward = hand ? Vector3.ProjectOnPlane(joint.position - rest.Of(lower).position, Vector3.up) : Vector3.forward;
+            return Quaternion.Inverse(Quaternion.LookRotation(forward, Vector3.up)) * joint.rotation;
         }
 
         void OnDisable()
@@ -142,6 +151,9 @@ namespace LazyDude.Animation
             Vector3 Mirrored(Vector3 v) => Vector3.Reflect(v, normal);
             return new LimbTarget(item, from + Mirrored(Vector3.ProjectOnPlane(place, axis)), Quaternion.LookRotation(Mirrored(turn * Vector3.forward), Mirrored(turn * Vector3.up))) { barFrom = from, barTo = to, within = within };
         }
+
+        /// <summary>What a hand holds now, see <see cref="IHeldLine"/>.</summary>
+        internal HeldLine LineIn(Limb limb) => HeldLine.In(chains[(int)limb].end, PalmOf(chains[(int)limb]));
 
         // The palm of a hand or the ball of a foot, with the directions of a LimbTarget.
         Pose PalmOf(Chain chain)
@@ -217,6 +229,7 @@ namespace LazyDude.Animation
             if (chain.isCarried && !holds) (position, rotation) = (hips.TransformPoint(chain.onBody.position), hips.rotation * chain.onBody.rotation);
             float wanted = holds ? 1f : 0f;
             if (holds && chain.target.within > 0f) wanted *= Around(chain, clip, dt, ref position, ref rotation);
+            if (chain.target.isLine) Through(chain, clip, ref position, ref rotation);
             if (chain.isCarried && holds) wanted *= Mathf.Clamp01(1f - Short(chain, position, rotation) / (LetsGo * transform.lossyScale.y));
             // A window that follows directly on another one may only open in the next frame; the limb does not twitch in between.
             if (!chain.letGo || holds) chain.weight = Toward(chain.weight, wanted, dt, chain.fade);
@@ -242,6 +255,17 @@ namespace LazyDude.Animation
             chain.goalRotation = Quaternion.Slerp(clip, rotation, chain.share) * chain.toBone;
             chain.bend = chain.target.Bend;
             return true;
+        }
+
+        // How a hand is held so that the line in it goes through the position; the palm of that hand comes back.
+        void Through(Chain chain, Quaternion clip, ref Vector3 position, ref Quaternion rotation)
+        {
+            var target = chain.target;
+            var line = target.line.On(new Pose(chain.end.position, clip));
+            Vector3 slide = target.follow ? target.follow.TransformVector(target.slide) : target.slide;
+            line.Reach(position, slide, target.nearest, target.maxShift * transform.lossyScale.y, target.maxTurn, out var shift, out var turn);
+            rotation = turn * clip;
+            position = line.at + shift + turn * (chain.end.position - line.at) + rotation * chain.contact * transform.lossyScale.y;
         }
 
         // Metres that the limb is too short for a place.
@@ -285,7 +309,8 @@ namespace LazyDude.Animation
                 bool pulled = false;
                 foreach (var chain in chains)
                 {
-                    if (chain.share <= 0f || chain.isCarried) continue;
+                    // A line that passes a little beside its place is better than a body that slides.
+                    if (chain.share <= 0f || chain.isCarried || chain.target.isLine) continue;
                     Vector3 way = chain.goal - chain.upper.position - shift;
                     float missing = way.magnitude - chain.Reach;
                     if (missing <= 1e-4f) continue;

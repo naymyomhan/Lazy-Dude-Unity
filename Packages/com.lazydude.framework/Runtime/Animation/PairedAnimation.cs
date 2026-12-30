@@ -29,13 +29,17 @@ namespace LazyDude.Animation
     /// <summary>
     /// A scene for several characters that touch each other: a backstab, a grab, a handshake. Every role has its montage
     /// and its place. While it plays, the characters follow the way of their clips exactly and stay in step, also when one
-    /// of them is slowed down. The way of a clip grows with the scale of its character, the places at the start do not.
+    /// of them is slowed down. The way of a clip grows with the scale of its character. Where a hand touches somebody else is a
+    /// <see cref="PairedContact"/>: the places are then worked out for the characters and the weapon that play it. Without one they
+    /// stand at the places of the roles, whatever their size.
     /// </summary>
     [CreateAssetMenu(menuName = "LazyDude/Paired Animation")]
     public class PairedAnimation : ScriptableObject, IValidated
     {
         /// <summary>The characters.</summary>
         public List<PairedRole> roles = new List<PairedRole> { new PairedRole { name = "Attacker", position = Vector3.back }, new PairedRole { name = "Victim" } };
+        /// <summary>Where they touch each other.</summary>
+        public List<PairedContact> contacts = new List<PairedContact>();
         /// <summary>Number of the role that stays where it is; the others come to it.</summary>
         [Tooltip("The role that stays where it is when the scene starts. The others come to it.")]
         [Min(0)] public int anchor = 1;
@@ -60,8 +64,50 @@ namespace LazyDude.Animation
             return new Pose(anchorActor.position - rotation * place.position, rotation);
         }
 
-        /// <summary>Where a role starts, when the anchor stands here.</summary>
-        public Pose PlaceOf(int role, Pose anchorActor) => roles[role].Place.GetTransformedBy(SceneFor(anchorActor));
+        /// <summary>Where a role starts so that these characters touch each other as they should.</summary>
+        /// <param name="role">Number of the role.</param>
+        /// <param name="actors">One character per role, in order.</param>
+        public Pose PlaceOf(int role, params MontagePlayer[] actors)
+            => PlaceIn(role, i => actors[i].AnimatedRoot.lossyScale.y, contact => LineOf(contact, actors)).GetTransformedBy(SceneFor(PairedPlayback.MoverOf(actors[anchor]).WorldPose()));
+
+        internal static LimbIK LimbsOf(MontagePlayer actor) => actor.Animator.TryGetComponent(out LimbIK limbs) && limbs.isActiveAndEnabled ? limbs : null;
+
+        static HeldLine? LineOf(PairedContact contact, MontagePlayer[] actors) => LimbsOf(actors[contact.role]) is { } limbs ? limbs.LineIn(contact.limb) : (HeldLine?)null;
+
+        /// <summary>Where a role starts, in the scene.</summary>
+        /// <param name="role">Number of the role.</param>
+        /// <param name="sizeOf">Size of each role.</param>
+        /// <param name="heldIn">What the hand of a contact holds; null leaves it out.</param>
+        internal Pose PlaceIn(int role, Func<int, float> sizeOf, Func<PairedContact, HeldLine?> heldIn)
+        {
+            var place = roles[role].Place;
+            if (role == anchor || contacts.Count == 0) return place;
+            Vector3 way = Vector3.zero;
+            float back = 0f;
+            // How far each place slides along the body depends on where they stand, so it takes some rounds.
+            for (int round = 0; round < PlaceFit.Rounds; round++)
+            {
+                var fit = new PlaceFit();
+                foreach (var contact in contacts)
+                {
+                    bool moves = contact.role == role && contact.other == anchor;
+                    if (!contact.IsRecorded || !moves && !(contact.other == role && contact.role == anchor) || heldIn(contact) is not { } held) continue;
+                    back = Mathf.Max(back, contact.keepBack * sizeOf(contact.role));
+                    fit.Add(contact, roles[contact.role].Place, sizeOf(contact.role), held, roles[contact.other].Place, sizeOf(contact.other), way, moves ? 1f : -1f);
+                }
+                way = Vector3.Lerp(way, fit.Way, round == 0 ? 1f : 0.5f);
+            }
+            return new Pose(place.position + way + LazyMath.Flat(place.position + way - roles[anchor].position).normalized * back, place.rotation);
+        }
+
+        /// <summary>The windows in which a contact touches, with the moment of the scene at which their section starts.</summary>
+        internal IEnumerable<(LimbIKWindow window, PlayedSection played)> WindowsOf(PairedContact contact)
+        {
+            if (contact.role >= roles.Count || roles[contact.role].FirstSection is not { } first) yield break;
+            foreach (var played in roles[contact.role].montage.PlayedFrom(first.name))
+            foreach (var notify in played.Section.notifies)
+                if (notify is LimbIKWindow window && window.target == contact.name) yield return (window, played);
+        }
 
         /// <summary>Everybody stands close enough to its place and looks in about the right direction.</summary>
         /// <param name="actors">One character per role, in order.</param>
@@ -69,10 +115,9 @@ namespace LazyDude.Animation
         {
             if (actors.Length != roles.Count || anchor >= roles.Count) return false;
             foreach (var actor in actors) if (!actor || !actor.isActiveAndEnabled) return false;
-            var fixedPlace = PairedPlayback.MoverOf(actors[anchor]).WorldPose();
             for (int i = 0; i < roles.Count; i++)
             {
-                Pose now = PairedPlayback.MoverOf(actors[i]).WorldPose(), place = PlaceOf(i, fixedPlace);
+                Pose now = PairedPlayback.MoverOf(actors[i]).WorldPose(), place = PlaceOf(i, actors);
                 if (Vector3.Distance(now.position, place.position) > maxDistance) return false;
                 if (Mathf.Abs(Mathf.DeltaAngle(now.rotation.eulerAngles.y, place.rotation.eulerAngles.y)) > maxAngle) return false;
             }
@@ -93,6 +138,14 @@ namespace LazyDude.Animation
                 if (!role.montage) problems.Add($"{role.name}: choose a montage.");
                 else if (role.FirstSection == null) problems.Add($"{role.name}: '{role.montage.name}' has no section '{role.section}'.");
                 else if (!role.montage.IsFullBody) problems.Add($"{role.name}: '{role.montage.name}' has a mask. Only montages of the whole body can move a character.");
+            foreach (var contact in contacts)
+            {
+                if (contact.role >= roles.Count || contact.other >= roles.Count || contact.role == contact.other) { problems.Add($"{contact.name}: choose two different roles."); continue; }
+                using var windows = WindowsOf(contact).GetEnumerator();
+                if (!windows.MoveNext()) problems.Add($"{contact.name}: nothing says when it touches. Add a Limb IK window with the target '{contact.name}' to what {roles[contact.role].name} plays.");
+                else if (windows.Current.window.limb is Limb.LeftFoot or Limb.RightFoot) problems.Add($"{contact.name}: only a hand can touch somebody.");
+                else if (!contact.IsRecorded) problems.Add($"{contact.name}: the clips were not read yet. Import this asset again.");
+            }
         }
     }
 
@@ -136,10 +189,9 @@ namespace LazyDude.Animation
             if (players.Length != scene.roles.Count) throw new ArgumentException($"{scene.name} has {scene.roles.Count} roles, but {players.Length} characters were given.");
             for (int i = 0; i < players.Length; i++) if (scene.roles[i].FirstSection == null) { Debug.LogError($"{scene.name}: the role {scene.roles[i].name} has nothing to play.", scene); return null; }
             var run = new PairedPlayback(scene);
-            var fixedPlace = MoverOf(players[scene.anchor]).WorldPose();
             for (int i = 0; i < players.Length; i++)
             {
-                Pose now = MoverOf(players[i]).WorldPose(), place = scene.PlaceOf(i, fixedPlace);
+                Pose now = MoverOf(players[i]).WorldPose(), place = scene.PlaceOf(i, players);
                 run.actors.Add(new Actor
                 {
                     player = players[i], warping = players[i].AnimatedRoot.GetComponent<MotionWarping>(), clock = ActorClock.Of(players[i]), path = place,
@@ -147,6 +199,7 @@ namespace LazyDude.Animation
                 });
             }
             run.IgnoreCollisions();
+            run.Touch();
             for (int i = 0; i < players.Length; i++)
             {
                 var actor = run.actors[i];
@@ -156,6 +209,29 @@ namespace LazyDude.Animation
                 if (actor.warping) actor.warping.Follow(spans => run.Advance(actor, spans), scene.height);
             }
             return run;
+        }
+
+        // Tells every hand what it will touch; the windows of its montage say when.
+        void Touch()
+        {
+            foreach (var contact in Scene.contacts)
+            {
+                if (!contact.IsRecorded) continue;
+                MontagePlayer who = actors[contact.role].player, other = actors[contact.other].player;
+                var bone = other.Animator.GetBoneTransform(contact.bone);
+                if (PairedAnimation.LimbsOf(who) is not { } limbs || !bone)
+                {
+                    Debug.LogError($"{Scene.name}, {contact.name}: {(bone ? $"{who.name} needs a Limb IK next to its Animator" : $"{other.name} has no bone {contact.bone}")}.", Scene);
+                    continue;
+                }
+                var straight = bone.rotation * Quaternion.Inverse(new RestPose(other.Animator).Of(bone).rotation);
+                float size = other.AnimatedRoot.lossyScale.y;
+                limbs.SetTarget(contact.name, new LimbTarget(bone, bone.InverseTransformVector(straight * contact.offset * size))
+                {
+                    isLine = true, line = limbs.LineIn(contact.limb), maxShift = contact.maxShift, maxTurn = contact.maxTurn, nearest = contact.Nearest,
+                    slide = bone.InverseTransformVector(straight * Vector3.up * (contact.slack * size)),
+                });
+            }
         }
 
         /// <summary>Ends the scene for everybody.</summary>
@@ -213,6 +289,7 @@ namespace LazyDude.Animation
             foreach (var other in actors) if (!other.done) return;
             if (!IsPlaying) return;
             IsPlaying = false;
+            foreach (var contact in Scene.contacts) if (actors[contact.role].player && PairedAnimation.LimbsOf(actors[contact.role].player) is { } limbs) limbs.RemoveTarget(contact.name);
             foreach (var (a, b) in ignored) if (a && b) Physics.IgnoreCollision(a, b, false);
             Ended?.Invoke(interrupted);
         }

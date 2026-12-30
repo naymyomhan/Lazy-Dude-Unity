@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.37.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.38.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -261,6 +261,10 @@ For more, next to the Animator of a Humanoid:
 - `Ragdoll`: press **Build** in its Inspector, then call `Fall` and `GetUp`. Switch off what moves the character meanwhile.
 - **Create > LazyDude > Paired Animation**: a backstab or a grab. Set the places of both characters in its Inspector,
   then `if (scene.CanPlay(a, b)) scene.Play(a, b);`
+  To bring a blade into a body whatever the sizes and the weapon, add a **Contact** under **Where They Touch**: it says which bone
+  is meant, and a **Limb IK** window of the same name in the montage says when; **Suggest** reads both from the clips. The scene
+  then works out where they stand, and the hand makes up the rest. What is held implements `IHeldLine` to say where its line
+  runs, and the character has a `LimbIK`.
 
 While the game runs, `AnimatorGraph` takes the Animator Controller over: play states and set parameters through
 `AnimatorGraph.Controller` instead of the Animator.

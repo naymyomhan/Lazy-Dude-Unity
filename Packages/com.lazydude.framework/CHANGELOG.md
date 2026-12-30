@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.38.0] - 2026-12-30
+
+- New: a `PairedAnimation` can say where its characters touch (**Where They Touch**, `PairedContact`): what a hand holds goes
+  through a place on a bone of the other. The scene works out from the clips, the sizes of both and the line of what is really
+  held (`IHeldLine`) where they stand, and `LimbIK` moves the hand by what is left, never farther than **Max Shift** and
+  **Max Turn**. How deep it goes stays with the clip. A **Limb IK** window whose target has the name of the contact says when.
+- New: the Inspector shows the place and the line in the picture, for every size of the one who stays, and says how far the hand
+  has to move. **Suggest** reads from the clips which bone and which moments could be meant. A clip that does not go there is
+  reported, in the Inspector and by the data validation.
+- Changed, breaking: `PairedAnimation.PlaceOf(role, anchor)` is now `PlaceOf(role, actors)`: the place depends on who takes part.
+
 ## [0.37.0] - 2026-12-30
 
 - New: `TrunkBalance`, next to the `AnimatorGraph`. While only the upper body plays something (a montage with a mask, such as

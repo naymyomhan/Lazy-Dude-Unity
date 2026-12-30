@@ -135,7 +135,8 @@ namespace LazyDude.Tests
 
         [Test] public void Places_turn_with_the_anchor()
         {
-            var place = scene.PlaceOf(0, new Pose(new Vector3(5f, 0f, 5f), Quaternion.Euler(0f, 90f, 0f)));
+            victim.transform.SetPositionAndRotation(new Vector3(5f, 0f, 5f), Quaternion.Euler(0f, 90f, 0f));
+            var place = scene.PlaceOf(0, attacker, victim);
             Assert.Less(Vector3.Distance(place.position, new Vector3(4f, 0f, 5f)), 1e-4f);
             Assert.AreEqual(90f, place.rotation.eulerAngles.y, 1e-3f);
         }
