@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.47.0] - 2027-01-01
+
+- New: every page of the **Data Catalog** begins with a map of the files that the entry is made of: what each is for, which one leads
+  to it, and who else uses it. A click opens it. Files that most entries share are only counted until you ask for them.
+- New: `[assembly: DataPurpose(typeof(X), "Name", "what it is for")]` says in one line what a kind of asset is for. The kinds of
+  this package have one.
+- New: override `Measure` of a `DataCatalog<T>` to show a picture of an entry with a few bars, on the scale of all entries, beside
+  another one to compare, or all of them on the page of all.
+- New: `.Times(prefab)` gives a table of attacks a strip for each: when it winds up, hits and is open, all on one scale.
+
 ## [0.46.0] - 2027-01-01
 
 - New: the **Moveset** window shows a map from above. The character stands in the middle, the colours say how often it attacks, or

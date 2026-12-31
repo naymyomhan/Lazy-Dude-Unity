@@ -17,11 +17,13 @@ namespace LazyDude.EditorTools
         abstract class Column { public string title, tooltip = ""; public float width; }
         sealed class FieldColumn : Column { public string path; }
         sealed class TextColumn : Column { public Func<T, string> text; }
+        sealed class PictureColumn : Column { public Func<T, string> shape; public Func<T, VisualElement> draw; }
         sealed class ButtonColumn : Column { public Action<T> click; }
 
         readonly List<T> assets;
         readonly List<Column> columns = new List<Column>();
         readonly List<(Label label, T asset, int column)> texts = new List<(Label, T, int)>();
+        readonly List<(VisualElement at, T asset, int column)> pictures = new List<(VisualElement, T, int)>();
         readonly HashSet<T> unfolded = new HashSet<T>();
         readonly Dictionary<T, VisualElement> rows = new Dictionary<T, VisualElement>();
         readonly Dictionary<T, Button> owns = new Dictionary<T, Button>();
@@ -76,6 +78,14 @@ namespace LazyDude.EditorTools
             return this;
         }
 
+        /// <summary>A column with a small picture that is drawn from the asset.</summary>
+        /// <param name="shape">It is drawn anew when this changes.</param>
+        internal CatalogTable<T> Picture(string title, Func<T, string> shape, Func<T, VisualElement> draw, string tooltip, float width)
+        {
+            columns.Add(new PictureColumn { title = title, shape = shape, draw = draw, tooltip = tooltip, width = width });
+            return this;
+        }
+
         /// <summary>A column with a button, for example to open the editor of something that belongs to the asset.</summary>
         public CatalogTable<T> Button(string text, string tooltip, Action<T> click)
         {
@@ -93,6 +103,7 @@ namespace LazyDude.EditorTools
         public override VisualElement Build()
         {
             texts.Clear();
+            pictures.Clear();
             owns.Clear();
             rows.Clear();
             now = this;
@@ -155,6 +166,7 @@ namespace LazyDude.EditorTools
                 if (column.width > 0f) row.Add(Cell(column, column switch
                 {
                     FieldColumn field => data.FindProperty(field.path) is { } property ? Edit(property) : null,
+                    PictureColumn picture => Drawn(picture, asset, i),
                     ButtonColumn button => EditorUi.Button(button.title, button.tooltip, () => button.click(asset)),
                     _ => Written(asset, i)
                 }));
@@ -209,6 +221,27 @@ namespace LazyDude.EditorTools
             return label;
         }
 
+        VisualElement Drawn(PictureColumn column, T asset, int at)
+        {
+            var place = new VisualElement();
+            pictures.Add((place, asset, at));
+            Draw(place, asset, column);
+            return place;
+        }
+
+        static void Draw(VisualElement place, T asset, PictureColumn column)
+        {
+            try
+            {
+                string shape = column.shape(asset) ?? "";
+                if (place.childCount > 0 && shape.Equals(place.userData)) return;
+                place.Clear();
+                place.userData = shape;
+                place.Add(column.draw(asset));
+            }
+            catch (Exception e) { place.Clear(); place.Add(new Label("?") { tooltip = "It could not be drawn: " + e.Message }); }
+        }
+
         static void Write(Label label, T asset, TextColumn column)
         {
             try { (label.text, label.tooltip) = (column.text(asset) ?? "", column.tooltip); }
@@ -229,6 +262,7 @@ namespace LazyDude.EditorTools
             // The new one has the same columns and rows, but may have taken other values along in its functions.
             var table = this.now = (CatalogTable<T>)now;
             foreach (var (label, asset, column) in texts) if (asset) Write(label, asset, (TextColumn)table.columns[column]);
+            foreach (var (place, asset, column) in pictures) if (asset) Draw(place, asset, (PictureColumn)table.columns[column]);
             for (int i = 0; i < columns.Count; i++) if (columns[i] is ButtonColumn button) button.click = ((ButtonColumn)table.columns[i]).click;
         }
     }

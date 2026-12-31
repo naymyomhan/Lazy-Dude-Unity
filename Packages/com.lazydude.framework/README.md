@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.46.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.47.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -141,6 +141,19 @@ class EnemyCatalog : DataCatalog<Enemy>          // a component on the root of a
         page.Answers("What They Answer", enemies, e => e.moveset);       // each enemy against everything that can happen
         page.Table("Bodies", enemies.Select(e => e.stats)).Fields("health", "speed");
     }
+}
+```
+
+At the top of the page is a map of all files that the enemy is made of: what each is for, which leads to it, and who else uses it.
+Say it for your own classes in an editor assembly, with `[assembly: DataPurpose(typeof(EnemyStats), "Stats", "Health and speed")]`.
+Two more things make an enemy easy to grasp: `Measure` puts a picture with a few bars beside another enemy, and `.Times` after a
+table of attacks shows which one is quick and which is slow.
+
+```csharp
+protected override void Measure(CatalogMeasures measures, Enemy enemy)
+{
+    measures.Bar("Health", enemy.stats.health);          // a full bar is the most that any enemy has
+    measures.Bar("Speed", enemy.stats.speed, " m/s");
 }
 ```
 

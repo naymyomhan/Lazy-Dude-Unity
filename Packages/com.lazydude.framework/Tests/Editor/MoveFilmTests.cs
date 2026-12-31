@@ -8,6 +8,7 @@ using LazyDude.Gameplay;
 using LazyDude.Tags;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
 namespace LazyDude.Tests
@@ -79,6 +80,15 @@ namespace LazyDude.Tests
         static EventNotify Sends(GameplayTag tag, float at) => new EventNotify { tag = tag, time = at };
         MoveFilm Of(StateTask move) => MoveFilm.Of(move, fighter, new MoveFilms[] { films });
         static string Told(MoveFilm film) => string.Join(", ", film.Phases.Select(p => FormattableString.Invariant($"{p.phase} {p.to:0.00}")));
+
+        [Test] public void AttacksInATableAreOnOneScale()
+        {
+            var table = new LazyDude.EditorTools.CatalogTable<AttackAsset>("Attacks", new AttackAsset[] { Blow("Short", 1f, 1f, Cuts(0.4f, 0.1f)), Blow("Long", 2f, 1f, Cuts(1f, 0.2f)) }, null);
+            var strips = table.Times().Build().Query(className: "move-strip").ToList();
+            float[] Ends(int strip) => strips[strip].Children().Select(p => p.style.left.value.value + p.style.width.value.value).ToArray();
+            Assert.That(Ends(0), Is.EqualTo(new[] { 20f, 25f, 50f }).Within(0.1f), "wound up, hit, open");
+            Assert.That(Ends(1), Is.EqualTo(new[] { 50f, 60f, 100f }).Within(0.1f));
+        }
 
         [Test] public void VW3_ItWindsUpHitsAndIsOpen([Values(0.5f, 1f, 2f)] float rate)
         {

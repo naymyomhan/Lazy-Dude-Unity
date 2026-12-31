@@ -22,27 +22,55 @@ namespace LazyDude.EditorTools
 
         readonly Dictionary<Object, List<Object>> names = new Dictionary<Object, List<Object>>(), leads = new Dictionary<Object, List<Object>>();
         readonly Dictionary<Object, List<(DataCatalog catalog, Object entry)>> users = new Dictionary<Object, List<(DataCatalog, Object)>>();
-        readonly HashSet<Object> entries;
+        // One that is in two lists is still one.
+        readonly Dictionary<Object, (DataCatalog catalog, Object entry)> entries;
 
-        public CatalogGraph(IEnumerable<DataCatalog> catalogs)
+        public CatalogGraph(IEnumerable<DataCatalog> catalogs) : this(EntriesOf(catalogs)) { foreach (var _ in LookThrough()) { } }
+
+        CatalogGraph(Dictionary<Object, (DataCatalog, Object)> entries) => this.entries = entries;
+
+        static Dictionary<Object, (DataCatalog, Object)> EntriesOf(IEnumerable<DataCatalog> catalogs)
+            => catalogs.SelectMany(c => c.Entries().Select(e => (catalog: c, entry: e))).GroupBy(e => Main(e.entry)).ToDictionary(g => g.Key, g => g.First());
+
+        /// <summary>Makes one in small steps, so that the editor stays usable. The last one that it gives is ready, the others are null.</summary>
+        public static IEnumerable<CatalogGraph> InSteps(IEnumerable<DataCatalog> catalogs)
         {
-            var all = catalogs.SelectMany(c => c.Entries().Select(e => (catalog: c, entry: e, main: Main(e)))).ToList();
-            entries = all.Select(e => e.main).ToHashSet();
-            // One that is in two lists is still one.
-            foreach (var (catalog, entry, main) in all.GroupBy(e => e.main).Select(g => g.First()))
+            var graph = new CatalogGraph(EntriesOf(catalogs));
+            foreach (var _ in graph.LookThrough()) yield return null;
+            yield return graph;
+        }
+
+        IEnumerable<bool> LookThrough()
+        {
+            foreach (var (main, who) in entries)
+            {
+                if (!main) continue;
+                // To read the files is what takes time; each is read once.
+                var near = new List<Object> { main };
+                for (int i = 0; i < near.Count; i++)
+                {
+                    if (i > 0 && IsEntry(near[i])) continue;
+                    if (!leads.ContainsKey(near[i])) { LeadsTo(near[i]); yield return true; }
+                    foreach (var next in LeadsTo(near[i])) if (!near.Contains(next)) near.Add(next);
+                }
                 foreach (var (asset, _, _) in From(main))
                 {
                     if (!users.TryGetValue(asset, out var some)) users[asset] = some = new List<(DataCatalog, Object)>();
-                    some.Add((catalog, entry));
+                    some.Add(who);
                 }
+                yield return true;
+            }
         }
 
         /// <summary>It is in a list itself.</summary>
-        public bool IsEntry(Object main) => entries.Contains(main);
+        public bool IsEntry(Object main) => entries.ContainsKey(main);
+
+        /// <summary>The page of an asset; null when it is in no list.</summary>
+        public (DataCatalog catalog, Object entry)? EntryOf(Object main) => entries.TryGetValue(main, out var found) ? found : null;
 
         /// <summary>The entries that lead to an asset, except for that one.</summary>
         public IEnumerable<(DataCatalog catalog, Object entry)> UsersOf(Object asset, Object except)
-            => users.TryGetValue(asset, out var some) ? some.Where(u => Main(u.entry) != except) : Enumerable.Empty<(DataCatalog, Object)>();
+            => users.TryGetValue(asset, out var some) ? some.Where(u => u.entry && Main(u.entry) != except) : Enumerable.Empty<(DataCatalog, Object)>();
 
         /// <summary>
         /// All assets that something leads to, each once and below the one that leads to it on the shortest way.
@@ -62,6 +90,7 @@ namespace LazyDude.EditorTools
                 var above = all ? new List<Object>() : BasesOf(at);
                 foreach (var asset in atBase ? above : LeadsTo(at))
                 {
+                    if (!asset) continue;   // deleted since it was looked through
                     bool isBase = above.Contains(asset);
                     if (!below.ContainsKey(asset))
                     {

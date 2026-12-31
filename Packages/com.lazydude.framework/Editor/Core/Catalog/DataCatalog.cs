@@ -48,6 +48,8 @@ namespace LazyDude.EditorTools
         internal abstract bool Has(Object entry);
         internal abstract void Fill(CatalogPage page);
         internal abstract void FillAll(CatalogPage page, IReadOnlyList<Object> entries);
+        /// <summary>The bars of one entry.</summary>
+        internal abstract CatalogMeasures MeasureOf(Object entry);
 
         /// <summary>All lists of the project, in their order.</summary>
         internal static List<DataCatalog> All() => TypeCache.GetTypesDerivedFrom<DataCatalog>()
@@ -68,6 +70,8 @@ namespace LazyDude.EditorTools
         protected abstract void Describe(CatalogPage page, T entry);
         /// <summary>Says what is on the page about all entries together, to compare them. Nothing: there is no such page.</summary>
         protected virtual void DescribeAll(CatalogPage page, IReadOnlyList<T> entries) { }
+        /// <summary>Gives the few numbers that say at first sight what one is like, such as its health. The page shows them as bars beside its picture, on the scale of all entries.</summary>
+        protected virtual void Measure(CatalogMeasures measures, T entry) { }
         /// <summary>False leaves an entry out of the list.</summary>
         protected virtual bool Shows(T entry) => true;
         /// <summary>Its name in the list.</summary>
@@ -76,6 +80,13 @@ namespace LazyDude.EditorTools
         internal override string Name(Object entry) => NameOf((T)entry);
         internal override bool Has(Object entry) => Shows((T)entry);
         internal override void Fill(CatalogPage page) => Describe(page, (T)page.Entry);
+        internal override CatalogMeasures MeasureOf(Object entry)
+        {
+            var measures = new CatalogMeasures();
+            try { Measure(measures, (T)entry); }
+            catch (Exception e) { Debug.LogException(e, entry); }   // one that is not finished yet
+            return measures;
+        }
         internal override void FillAll(CatalogPage page, IReadOnlyList<Object> entries) => DescribeAll(page, entries.Cast<T>().ToList());
     }
 }

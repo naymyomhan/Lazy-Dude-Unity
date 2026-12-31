@@ -19,6 +19,9 @@ namespace LazyDude.EditorTools
         HashSet<Object> mains = new HashSet<Object>();
         IEnumerator<bool> work;
 
+        /// <summary>Which files each entry is made of; null until everything was looked through once.</summary>
+        public CatalogGraph Graph { get; private set; }
+
         /// <summary>There is something left to do.</summary>
         public bool IsWorking => work != null;
 
@@ -71,6 +74,11 @@ namespace LazyDude.EditorTools
             }
             (users, mains) = (found, entries.Where(e => e.entry).Select(e => CatalogGraph.Main(e.entry)).ToHashSet());
             yield return true;
+            foreach (var graph in CatalogGraph.InSteps(catalogs))
+            {
+                if (graph != null) Graph = graph;
+                yield return graph != null;
+            }
 
             // Many share an asset, so each file is only checked once.
             var known = new Dictionary<string, List<string>>();

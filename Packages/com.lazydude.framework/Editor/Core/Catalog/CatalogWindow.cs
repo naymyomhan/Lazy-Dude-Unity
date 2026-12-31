@@ -21,6 +21,7 @@ namespace LazyDude.EditorTools
 
         [SerializeField] string chosenCatalog = "";
         [SerializeField] Object entry;
+        [SerializeField] Object beside;   // compared with the entry at a glance
         [SerializeField] bool all;
         [SerializeField] List<CatalogMade> made = new List<CatalogMade>();
 
@@ -31,6 +32,8 @@ namespace LazyDude.EditorTools
         readonly List<CatalogMade> unused = new List<CatalogMade>();
         readonly HashSet<CatalogCard> built = new HashSet<CatalogCard>();
         CatalogPage page;
+        FilesCard files;
+        GlanceCard glance;
         DataCatalog catalog;
         readonly Dictionary<CatalogCard, Foldout> folds = new Dictionary<CatalogCard, Foldout>();
         HashSet<Object> borders;
@@ -168,7 +171,7 @@ namespace LazyDude.EditorTools
             shares.Clear();
             built.Clear();
             folds.Clear();
-            (page, stale) = (null, false);
+            (page, files, glance, stale) = (null, null, null, false);
             if (!entry) { content.Add(EditorUi.Empty(entries.Count == 0 ? $"There is nothing of the kind {catalog.EntryType.Name} in the project." : "Choose one on the left.")); return; }
 
             page = Describe();
@@ -177,6 +180,14 @@ namespace LazyDude.EditorTools
             content.Add(usedBy = EditorUi.Box("chips"));
             content.Add(leftOver = new VisualElement());
             content.Add(problems = new VisualElement());
+            if (catalog.MeasureOf(entry).Bars.Count > 0)
+                content.Add(Card(glance = new GlanceCard(catalog, all ? shown : new List<Object> { entry }, all, beside != entry && entries.Contains(beside) ? beside : null, one => Select(catalog, one), one => { beside = one; ShowPage(); })));
+            if (!all)
+            {
+                files = new FilesCard(catalog, entry, (where, who) => Select(where, who));
+                files.Take(index.Graph);
+                content.Add(Card(files));
+            }
             content.Add(madeOf = EditorUi.Box("catalog__parts"));
             foreach (var card in page.Cards) content.Add(Card(card));
             ShowParts();
@@ -247,6 +258,7 @@ namespace LazyDude.EditorTools
         void Say()
         {
             if (page == null) return;
+            files?.Take(index.Graph);
             problems.Clear();
             var wrong = all ? Array.Empty<string>() : index.ProblemsOf(entry);
             if (page.Error != null && !wrong.Contains(page.Error)) problems.Add(CatalogCard.Problem(page.Error));
@@ -388,6 +400,7 @@ namespace LazyDude.EditorTools
             if (now.Shape == page.Shape)
             {
                 for (int i = 0; i < page.Cards.Count; i++) if (built.Contains(page.Cards[i])) page.Cards[i].Refresh(now.Cards[i]);
+                glance?.Follow();
                 (stale, edits) = (false, page.Edits);
                 ShowParts();
             }

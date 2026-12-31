@@ -402,3 +402,46 @@
 .parts__fact > #text { flex-grow: 1; flex-shrink: 1; flex-basis: 0; white-space: normal; }
 .parts__use { margin: 1px 0; padding: 2px 4px; }
 .parts__use > Label { flex-shrink: 1; }
+
+/* The files of an entry as a map. */
+.files { margin-top: 4px; }
+.files__legend { flex-direction: row; flex-wrap: wrap; align-items: center; font-size: 11px; }
+.files__key { flex-direction: row; align-items: center; margin-right: 14px; }
+.files__key-text { padding: 1px 0; opacity: 0.8; }
+.files__mark { width: 4px; height: 12px; margin-right: 5px; border-radius: 2px; }
+.files__mark--own { background-color: rgb(94, 160, 224); }
+.files__mark--shared { background-color: rgb(220, 145, 60); }
+.files__mark--page { background-color: rgb(120, 188, 130); }
+.files__legend > Toggle { margin: 0; opacity: 0.9; }
+.files__branch { flex-direction: row; align-items: flex-start; }
+.files__box { width: 158px; min-height: 40px; flex-shrink: 0; margin: 0 0 6px 0; padding: 3px 6px 4px 7px; align-items: stretch; justify-content: flex-start; -unity-text-align: upper-left; border-radius: 4px; border-left-width: 4px; }
+.files__box--root { border-left-color: rgb(150, 150, 150); }
+.files__box--own { border-left-color: rgb(94, 160, 224); }
+.files__box--shared { border-left-color: rgb(220, 145, 60); }
+.files__box--page { border-left-color: rgb(120, 188, 130); }
+.files__name { -unity-font-style: bold; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files__purpose { padding: 0; font-size: 10px; white-space: normal; opacity: 0.85; }
+.files__uses { padding: 1px 0 0 0; font-size: 10px; opacity: 0.6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files__out { width: 9px; height: 1px; margin-top: 16px; flex-shrink: 0; background-color: rgb(136, 136, 136); }
+.files__child { padding-left: 10px; }
+.files__trunk { position: absolute; left: 0; top: 16px; bottom: -16px; width: 1px; background-color: rgb(136, 136, 136); }
+.files__stem { position: absolute; left: 0; top: 16px; width: 10px; height: 1px; background-color: rgb(136, 136, 136); }
+.files__more { margin: 6px 0 0 5px; padding: 1px 6px; font-size: 11px; flex-shrink: 0; }
+
+/* An entry at a glance. */
+.glance { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+.glance__one { flex-direction: row; width: 392px; margin: 2px 12px 6px 0; }
+.glance__picture { width: 112px; height: 132px; flex-shrink: 0; margin-right: 10px; border-radius: 4px; background-color: rgb(82, 82, 82); }
+.glance__rows { flex-grow: 1; flex-shrink: 1; }
+.glance__name { margin: 0 0 4px 0; font-size: 13px; -unity-font-style: bold; -unity-text-align: middle-left; }
+.glance__name--this { padding: 2px 0; }
+.glance__row { flex-direction: row; align-items: center; height: 19px; }
+.glance__label { width: 92px; flex-shrink: 0; padding: 0; }
+.glance__bar { flex-grow: 1; height: 9px; border-radius: 3px; background-color: rgba(128, 128, 128, 0.25); overflow: hidden; }
+.glance__fill { height: 9px; border-radius: 3px; background-color: rgb(94, 160, 224); }
+.glance__number { width: 52px; flex-shrink: 0; padding: 0 0 0 6px; -unity-text-align: middle-right; }
+.glance__side { align-items: flex-start; }
+
+/* The phases of an attack in a table. */
+.move-strip { height: 11px; border-radius: 2px; background-color: rgba(128, 128, 128, 0.18); overflow: hidden; }
+.move-strip__piece { position: absolute; top: 0; bottom: 0; }
