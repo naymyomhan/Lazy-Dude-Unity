@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.41.0] - 2026-12-31
+
+- New: **areas**. An Area asset (`AreaAsset`) strikes the ground around: a sector of any angle, a ring or a strip, at once or as
+  a wave that grows, once, again and again, or as long as it lasts. It starts at the character, at its weapon or under its
+  target, which it can follow until a fixed time before it strikes. Walls shelter. An **Area** window of a montage begins it;
+  a projectile can leave one where it ends (**Area**). The character implements `IAreaOwner`, `IAreaHandler` decides what a
+  touch does. The inspector shows it from above and says in words what it does.
+- New: an **Area Look** (`AreaLook`) says how areas are seen: a mark that fills up, a wave, dust, stone spikes that come up as
+  the wave reaches them, cracks that stay, light, sound, shake. It holds no sizes: what is seen is what strikes. Everything is
+  pooled. Two shaders come with it, `LazyDude/Area Mark` (lies on stairs and slopes; needs **Depth Texture** in the URP asset)
+  and `LazyDude/Glow`.
+- New: **weapon trails**. `WeaponTrail` draws the way of a blade while it strikes, a **Weapon Trail** asset (`TrailLook`) says how.
+
 ## [0.40.0] - 2026-12-31
 
 - New: **hovering projectiles**. A Hovering Projectiles asset (`HoverAsset`) says how many appear around a character, in which

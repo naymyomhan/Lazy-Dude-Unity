@@ -52,6 +52,9 @@ namespace LazyDude.Gameplay
         /// <summary>Heard where something stops it.</summary>
         [Tooltip("Heard where something stops it.")]
         public OneShotSound impactSound = new OneShotSound();
+        /// <summary>An area that begins where it ends, such as an explosion. Its handler has to be an <see cref="IAreaSource"/> too.</summary>
+        [Tooltip("An area that begins where it ends, for example an explosion or burning ground. The Place of the area does not count.")]
+        public AreaAsset area;
 
         /// <summary>The direction to start in, so that it gets from one place to another: straight, or higher when it falls on its way. What is too far away is aimed at with the longest shot.</summary>
         public Vector3 Aim(Vector3 from, Vector3 to)

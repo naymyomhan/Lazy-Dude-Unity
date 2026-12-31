@@ -300,6 +300,7 @@ namespace LazyDude.Gameplay
         void End(Vector3 place, Vector3 normal)
         {
             PlayImpact(Asset, place, normal);
+            if (Asset.area && launch.handler is IAreaSource source) AreaWave.Begin(Asset.area, transform, source, place);
             Rest();
         }
 

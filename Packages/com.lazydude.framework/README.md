@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.40.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.41.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -244,6 +244,12 @@ arrives: that is the moment to dodge. **Aims Ahead** aims at where a target that
 A **Hover** window calls projectiles that hover around the character first and then go one after the other, whatever it does
 meanwhile. How many, in which shape and in which order is in a **Hovering Projectiles** asset. The character implements
 `IHoverOwner`; it can `Break` the group, for example when its stance breaks.
+
+An **Area** window strikes the ground: a half circle of wind, a ring, a quake, a row of spikes. Shape, place and time are in an
+**Area** asset, how it is seen in an **Area Look**. The character implements `IAreaOwner`, an `IAreaHandler` decides what a touch
+does. The marks on the ground read the depth: switch **Depth Texture** on in the URP asset.
+
+`WeaponTrail.Of(weapon, guard, tip).Open(look)` draws the way of a blade until `Close()`; a **Weapon Trail** asset says how.
 
 For more, next to the Animator of a Humanoid:
 
