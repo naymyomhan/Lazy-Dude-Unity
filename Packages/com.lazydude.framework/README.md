@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.45.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.46.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -79,6 +79,10 @@ A `Moveset` is a table of what a character does in a fight: at which distance it
    Take away the check mark of a situation to switch it off: it keeps what it says, but the next one is asked instead.
 4. For the next kind of character create another one and set **Based On**: it only holds what is different. In Play Mode the
    window shows for the selected AI what it chose, from what, and what spoke against the rest.
+
+The map at the top of the window shows the moveset from above: drag the target to see what is chosen there. Beside it a move is
+played with the character that does it. What your characters hold and play for moves that are no attacks, tell it once with a
+class that derives from `MoveFilms`, in an editor assembly.
 
 The moves of a fight are ready too. Each asks the script of the AI through one interface, so implement only what your
 characters do:

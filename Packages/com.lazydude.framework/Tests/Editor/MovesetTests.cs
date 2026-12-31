@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using LazyDude.AI;
+using LazyDude.AI.EditorTools;
 using LazyDude.Tags;
 using NUnit.Framework;
 using Unity.Scripting.LifecycleManagement;
@@ -1682,6 +1683,99 @@ namespace LazyDude.Tests
             fighter.IsBusy = false;
             Step(); Step();
             Assert.AreEqual("Slam", run.Moves.Current);
+        }
+        #endregion
+
+        #region The map
+        // Everything that a moveset may say about a place: sides, a near end, something special, a gap where nothing is chosen.
+        void Many()
+        {
+            foreach (string name in new[] { "Cut", "Kick", "Leap" }) Add(set, name, MoveKind.Attack);
+            foreach (string name in new[] { "Round", "Come", "Turn", "Rage" }) Add(set, name);
+            var behind = When(set, "Behind", Band(2f, ("Turn", 30f), ("Kick", 10f)));
+            (behind.sides, behind.endless) = (TargetSides.Behind, false);
+            var angry = When(set, "Angry", Band(3f, ("Rage", 1f), ("Leap", 3f)));
+            (angry.from, angry.endless) = (1f, false);
+            angry.conditions.Add(new Flag { flag = "angry" });
+            When(set, "Usual", Band(1.5f, ("Cut", 70f), ("Kick", 20f), ("Round", 10f)), Band(6f, ("Leap", 25f), ("Come", 75f))).endless = false;
+            set.Changed();
+        }
+
+        [Test] public void VW1_TheMapSaysWhatTheGameChooses([Values(false, true)] bool angry, [Values(0f, 90f, 180f, 270f)] float degrees, [Values(0.5f, 1.8f, 4f, 9f)] float gap)
+        {
+            Many();
+            if (angry) Flags.Add("angry");
+            fighter.gap = gap;
+            fighter.transform.rotation = Quaternion.Euler(0f, -degrees, 0f);
+            Begin();
+            Step();
+            var odds = MovesetOdds.At(set, angry ? set.FindSituation("Angry") : null, gap, MovesetOdds.SideOf(degrees));
+            Assert.That(MovesetOdds.SideOf(degrees), Is.EqualTo(run.Moves.SideOfTarget));
+            if (Now == null) { Assert.That(odds, Is.Null); return; }
+            var game = run.Moves.Decision;
+            Assert.That((odds.Situation.name, odds.Band), Is.EqualTo((game.Situation, game.Band)));
+            Assert.That(odds.Shares.Sum(s => s.percent), Is.EqualTo(100f).Within(0.01f));
+            Assert.That(odds.Shares.Single(s => s.move.name == game.Move).percent, Is.EqualTo(game.Share).Within(0.01f));
+            Assert.That(odds.Shares.Select(s => s.move.name), Is.EquivalentTo(game.Options.Where(o => o.whyNot == null).Select(o => o.move)));
+        }
+
+        [Test] public void VW1_WhatAnswersToSomethingIsShownOnlyWhenAsked()
+        {
+            Many();
+            var drinks = When(set, "It drinks", Band(9f, ("Leap", 1f)));
+            (drinks.when, drinks.eventTag) = (SituationTrigger.Event, Drinks);
+            set.Changed();
+            Assert.That(MovesetOdds.At(set, null, 4f, TargetSides.Front).Situation.name, Is.EqualTo("Usual"));
+            Assert.That(MovesetOdds.At(set, drinks, 4f, TargetSides.Front).Situation.name, Is.EqualTo("It drinks"));
+        }
+
+        [Test] public void VW1_ASelectedMoveIsAskedForWhereItIsChosen()
+        {
+            Many();
+            Add(set, "Spare");
+            string For(string asked, string move) => MovesetOdds.AskFor(set, set.FindSituation(asked), set.FindMove(move))?.name;
+            Assert.That((For("", "Rage"), For("", "Cut"), For("Angry", "Cut"), For("Angry", "Rage"), For("", "Spare")), Is.EqualTo(("Angry", (string)null, "Angry", "Angry", (string)null)));
+        }
+
+        [Test] public void VW1_ItsEdgesAreWhereSomethingElseIsChosen()
+        {
+            Many();
+            Assert.That(MovesetOdds.Edges(set, null, TargetSides.Front), Is.EqualTo(new[] { 1.5f, 6f }));
+            Assert.That(MovesetOdds.Edges(set, null, TargetSides.Behind), Is.EqualTo(new[] { 2f, 6f }), "1.5 m lies inside the one that comes first");
+            Assert.That(MovesetOdds.Edges(set, set.FindSituation("Angry"), TargetSides.Left), Is.EqualTo(new[] { 1f, 3f, 6f }));
+        }
+
+        [Test] public void VW2_TheMapDragsAnEdgeAsTheRulerDoes_AndLeavesInheritedOnes()
+        {
+            Many();
+            var heir = NewSet(set);
+            When(heir, "Beside", Band(3f, ("Round", 1f))).sides = TargetSides.Left;
+            heir.situations[0].endless = false;
+            heir.Changed();
+            string before = JsonUtility.ToJson(set);
+            int told = 0;
+            var window = ScriptableObject.CreateInstance<UnityEditor.EditorWindow>();
+            window.minSize = new Vector2(600f, 400f);
+            window.Show();
+            try
+            {
+                var map = new MovesetMap(_ => { }, (_, _) => { }, _ => { }, () => told++);
+                map.style.width = 560f;
+                map.style.height = 360f;
+                window.rootVisualElement.Add(map);
+                map.Show(heir, null, null, 8f);
+                Assert.That(map.EdgeNear(270f, 3f), Is.EqualTo((heir.situations[0], 1)));
+                Assert.That(map.EdgeNear(0f, 1.5f), Is.Null, "the one that it is based on is not changed here");
+                UnityEditor.Undo.IncrementCurrentGroup();
+                map.DragEdge((heir.situations[0], 1), 4.23f);
+                map.Drop();
+                Assert.That(heir.situations[0].EndOf(0), Is.EqualTo(4.2f).Within(1e-4f), "in steps, as on the ruler");
+                Assert.That(told, Is.EqualTo(1));
+                UnityEditor.Undo.PerformUndo();
+                Assert.That(heir.situations[0].EndOf(0), Is.EqualTo(3f).Within(1e-4f));
+                Assert.That(JsonUtility.ToJson(set), Is.EqualTo(before));
+            }
+            finally { window.Close(); }
         }
         #endregion
     }

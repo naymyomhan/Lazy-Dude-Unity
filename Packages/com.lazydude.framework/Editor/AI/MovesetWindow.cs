@@ -11,9 +11,10 @@ using UnityEngine.UIElements;
 namespace LazyDude.AI.EditorTools
 {
     /// <summary>
-    /// Edits a <see cref="Moveset"/>: its moves on the left, what is chosen at which distance on a ruler in the middle, and the
-    /// settings of what is selected on the right. While the game runs it follows a character: where its target is, what it
-    /// chooses and why. Every change counts from its next choice on.
+    /// Edits a <see cref="Moveset"/>: its moves on the left; in the middle what it does where its target stands, on a map and
+    /// below it as a table on a ruler of distance; on the right a move as the character plays it, and the settings of what is
+    /// selected. While the game runs it follows a character: where its target is, what it chooses and why. Every change counts
+    /// from its next choice on.
     /// </summary>
     public class MovesetWindow : EditorWindow
     {
@@ -21,9 +22,17 @@ namespace LazyDude.AI.EditorTools
         // What is selected, by name, so that it outlives Undo and a new start of the editor.
         [SerializeField] string move = "", situation = "";
         [SerializeField] int band = -1;
+        // The situation that the map is asked about; empty for none.
+        [SerializeField] string asked = "";
+        // The character that shows the moves, among those that fight by the moveset.
+        [SerializeField] string shows = "";
 
         ObjectField assetField, basedOn;
         MovesetRuler ruler;
+        MovesetMap map;
+        MoveFilmView film;
+        Button whose;
+        List<GameObject> fighters;
         VisualElement content, empty, moves, heirs, without, withoutBox, problems, live, log;
         ScrollView details;
         Toggle ownSpace, ownRest;
@@ -45,7 +54,7 @@ namespace LazyDude.AI.EditorTools
         public static MovesetWindow Open(Moveset asset)
         {
             var window = GetWindow<MovesetWindow>("Moveset");
-            window.minSize = new Vector2(940f, 340f);
+            window.minSize = new Vector2(1000f, 520f);
             if (asset) window.Load(asset);
             return window;
         }
@@ -67,7 +76,7 @@ namespace LazyDude.AI.EditorTools
         }
 
         void OnEnable() => Undo.undoRedoPerformed += OnUndo;
-        void OnDisable() => Undo.undoRedoPerformed -= OnUndo;
+        void OnDisable() { Undo.undoRedoPerformed -= OnUndo; film?.Dispose(); }
 
         // What the moves lead to may have been changed in another window.
         void OnFocus() { if (ruler != null && set) { parts = null; Rebuild(); } }
@@ -86,6 +95,8 @@ namespace LazyDude.AI.EditorTools
             assetField.RegisterValueChangedCallback(e => Load((Moveset)e.newValue));
             follow = EditorUi.Button("", "Click to follow another character. Selecting one in the scene does the same.", ChooseRunner);
             var heir = EditorUi.Button("New From This", "Makes a moveset that is based on this one: it does everything in the same way, until you change something in it.", () => NewAsset(set));
+
+            whose = EditorUi.Button("", "The character that shows the moves. All that fight by this moveset can be chosen.", ChooseFighter);
 
             basedOn = new ObjectField("Based On") { objectType = typeof(Moveset), tooltip = "It does everything as that one does, except what it says itself." };
             basedOn.RegisterValueChangedCallback(e => { MovesetEdit.Change(set, "Change Based On", () => set.basedOn = (Moveset)e.newValue); Rebuild(); });
@@ -123,17 +134,20 @@ namespace LazyDude.AI.EditorTools
             addMove = EditorUi.Button("+ Move", "Adds something that it can do.", () => AddMove(addMove));
             var left = EditorUi.Box("tool__pane moveset__moves", basedOn, heirs, Setting(ownSpace, "Personal Space (m)", space, wider), keeps, Setting(ownRest, "Longest Rest (s)", rest), within, EditorUi.Heading("Moves"), search, moves, withoutBox, EditorUi.Row(addMove));
 
+            map = new MovesetMap(name => Select(name, "", -1), (s, b) => Select("", s.name, b), Ask, Rebuild);
+            film = new MoveFilmView();
             ruler = new MovesetRuler((s, b) => Select("", s.name, b), SituationMenu, Turn, Rebuild);
             log = new VisualElement();
             live = EditorUi.Box("moveset__live", EditorUi.Text("Its last choices", "section__title"), log);
             problems = new VisualElement();
-            var middle = EditorUi.Box("tool__pane moveset__middle", problems, ruler, EditorUi.Row(EditorUi.Button("+ Situation", "Adds a line to the table. It is asked before the others.", () => Select("", MovesetEdit.AddSituation(set).name, 0))), live);
+            var below = EditorUi.Box("tool__pane", ruler, EditorUi.Row(EditorUi.Button("+ Situation", "Adds a line to the table. It is asked before the others.", () => Select("", MovesetEdit.AddSituation(set).name, 0))), live);
+            var middle = EditorUi.Box("moveset__middle tool__grow", problems, Fill(EditorUi.Split(0, 290f, TwoPaneSplitViewOrientation.Vertical, "moveset-map", EditorUi.Box("tool__pane", map), below)));
             details = new ScrollView();
             details.AddToClassList("tool__side");
             details.style.flexGrow = 1f;
 
-            var table = EditorUi.Split(1, 350f, TwoPaneSplitViewOrientation.Horizontal, "moveset-side", middle, EditorUi.Box("tool__pane moveset__side", details));
-            content = EditorUi.Box("tool__grow", EditorUi.Box("tool__toolbar moveset__head", assetField, heir, follow), EditorUi.Split(0, 260f, TwoPaneSplitViewOrientation.Horizontal, "moveset-list", left, table));
+            var table = EditorUi.Split(1, 350f, TwoPaneSplitViewOrientation.Horizontal, "moveset-side", middle, EditorUi.Box("moveset__side tool__grow", Fill(EditorUi.Split(0, 330f, TwoPaneSplitViewOrientation.Vertical, "moveset-film", film, EditorUi.Box("tool__pane", details)))));
+            content = EditorUi.Box("tool__grow", EditorUi.Box("tool__toolbar moveset__head", assetField, heir, whose, follow), EditorUi.Split(0, 260f, TwoPaneSplitViewOrientation.Horizontal, "moveset-list", left, table));
             empty = EditorUi.Empty("A moveset says how a character fights: what it can do, and how often it does it at which distance. Double-click one in the Project window, or make a new one.", "New Moveset", () => NewAsset(null));
             rootVisualElement.Add(content);
             rootVisualElement.Add(empty);
@@ -165,7 +179,7 @@ namespace LazyDude.AI.EditorTools
         /// <summary>Shows another moveset.</summary>
         public void Load(Moveset asset)
         {
-            if (asset != set) (move, situation, band, parts) = ("", "", -1, null);
+            if (asset != set) (move, situation, band, asked, parts, fighters) = ("", "", -1, "", null, null);
             set = asset;
             Rebuild();
         }
@@ -178,7 +192,17 @@ namespace LazyDude.AI.EditorTools
             Select(isMove ? name : "", isMove ? "" : name, -1);
         }
 
-        void Select(string move, string situation, int band) { (this.move, this.situation, this.band) = (move, situation, band); Rebuild(); }
+        void Select(string move, string situation, int band)
+        {
+            (this.move, this.situation, this.band) = (move, situation, band);
+            // Whoever looks at a situation wants to see it on the map too.
+            if (set && set.FindSituation(situation) is { } one) asked = MovesetOdds.IsUsual(one) ? "" : situation;
+            else if (set && set.FindMove(move) is { } shown) asked = MovesetOdds.AskFor(set, Asked, shown)?.name ?? "";
+            Rebuild();
+        }
+
+        // What the map is asked about; nothing else is selected.
+        void Ask(Situation about) { asked = about?.name ?? ""; ShowPictures(); }
 
         // What the details have done, or where they lead.
         void Go(object to)
@@ -228,6 +252,7 @@ namespace LazyDude.AI.EditorTools
             var row = set.FindSituation(situation);
             ruler.PartsOf = parts.Of;
             ruler.Show(set, row, band, chosen);
+            ShowPictures();
             problems.Clear();
             var found = new List<string>();
             set.Validate(found);
@@ -243,6 +268,43 @@ namespace LazyDude.AI.EditorTools
             logged = null;
         }
 
+        static VisualElement Fill(VisualElement of) { of.AddToClassList("tool__grow"); return of; }
+
+        Situation Asked => set.AllSituations.FirstOrDefault(s => s.name == asked && !MovesetOdds.IsUsual(s));
+
+        void ShowPictures()
+        {
+            map.Show(set, Asked, set.FindMove(move), ruler.Metres);
+            ShowFilm();
+        }
+
+        // The selected move, or the one that it does most often where the target stands.
+        void ShowFilm()
+        {
+            fighters ??= Fighters();
+            var who = fighters.FirstOrDefault(f => f && f.name == shows) ?? fighters.FirstOrDefault(f => f);
+            EditorUi.Show(whose, who);
+            whose.text = who ? $"Shown by {who.name}" : "";
+            whose.SetEnabled(fighters.Count > 1);
+            var chosen = set.FindMove(move) ?? map.Likely;
+            film.Show(set, chosen, who, chosen == null ? 0 : Stamp(chosen));
+        }
+
+        List<GameObject> Fighters() => MovesetGate.Users(set, DataCatalog.All()).Select(CatalogGraph.Main).OfType<GameObject>().Distinct()
+            .ToList();
+
+        // Changes when the move, its attacks or their montages do.
+        int Stamp(Move of)
+        {
+            int stamp = Edits;
+            if (of.does is AttackMove strikes)
+                foreach (var attack in strikes.followUps.Select(f => f.attack).Prepend(strikes.attack).Where(a => a))
+                    stamp = unchecked(stamp * 31 + EditorUtility.GetDirtyCount(attack) + (attack.montage ? EditorUtility.GetDirtyCount(attack.montage) * 7 : 0));
+            return stamp;
+        }
+
+        void ChooseFighter() => EditorUi.DropDown(whose, fighters.Where(f => f).Select(f => (f.name, f.name == shows, (Action)(() => { shows = f.name; ShowFilm(); }))).ToArray());
+
         // Without building the details anew, in which somebody is typing.
         int Edits => MovesetEdit.Chain(set).Sum(EditorUtility.GetDirtyCount);
 
@@ -252,6 +314,7 @@ namespace LazyDude.AI.EditorTools
             ruler.PartsOf = parts.Of;
             foreach (var one in set.AllMoves) if (rows.TryGetValue(one.name, out var known)) Colour(known.row, one);
             ruler.Show(set, set.FindSituation(situation), band, set.FindMove(move));
+            ShowPictures();
             problems.Clear();
             var found = new List<string>();
             set.Validate(found);
@@ -399,6 +462,7 @@ namespace LazyDude.AI.EditorTools
             var fight = runner ? runner.Instance.Moves : null;
             float? gap = runner && runner.Instance.Agent is IFighter { Target: { } } fighter ? fighter.TargetGap : null;
             ruler.ShowTarget(gap, fight?.Decision?.Situation, fight?.Decision?.Band ?? -1);
+            FollowOnMap(fight, gap);
             foreach (var (name, (row, detail)) in rows)
             {
                 float left = fight?.CooldownLeft(name) ?? 0f;
@@ -407,6 +471,20 @@ namespace LazyDude.AI.EditorTools
                 row.EnableInClassList("moveset__move--now", fight?.Current == name);
             }
             if (fight != null) ShowLog(fight);
+        }
+
+        // What it chose from, as it was then: also the situation, whose conditions held.
+        void FollowOnMap(MovesetInstance fight, float? gap)
+        {
+            float off = 0f;
+            if (gap != null && runner.Instance.Agent is IFighter { Target: { } target }) off = Mathf.DeltaAngle(runner.transform.eulerAngles.y, LazyMath.Yaw(target.position - runner.transform.position));
+            if (fight != null && set.FindSituation(fight.Decision?.Situation) is { } now)
+            {
+                string about = MovesetOdds.IsUsual(now) ? "" : now.name;
+                if (about != asked) { asked = about; map.Show(set, about == "" ? null : now, set.FindMove(move), ruler.Metres); }
+            }
+            map.Follow(gap, off, fight?.Current);
+            if (move == "" && !Application.isPlaying) ShowFilm();
         }
 
         void ShowLog(MovesetInstance fight)

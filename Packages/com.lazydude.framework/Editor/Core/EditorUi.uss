@@ -142,7 +142,7 @@
 .moveset__head { padding: 6px 6px 0 6px; }
 .moveset__moves { min-width: 236px; }
 .moveset__moves > .unity-base-field > .unity-base-field__label { min-width: 62px; }
-.moveset__middle { min-width: 370px; }
+.moveset__middle { min-width: 410px; }
 .moveset__side { min-width: 300px; }
 .moveset__setting { flex-direction: row; align-items: center; flex-shrink: 0; min-height: 21px; }
 .moveset__setting > Label { padding: 0; }
@@ -192,6 +192,49 @@
 .ruler__lane--inherited .ruler__name { opacity: 0.6; -unity-font-style: italic; }
 .ruler__lane--inherited .band { opacity: 0.55; }
 .ruler__lane--off .ruler__name, .ruler__lane--off .band { opacity: 0.25; }
+/* The moveset from above */
+.map { flex-direction: row; flex-grow: 1; flex-shrink: 1; min-height: 190px; }
+.map__left { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 190px; }
+.map__field { flex-grow: 1; }
+.map__field--edge { cursor: scale-arrow; }
+.map__key { flex-direction: row; align-items: center; justify-content: center; flex-shrink: 0; height: 18px; }
+.map__legend { font-size: 11px; opacity: 0.75; padding: 0; }
+.map__odds { width: 200px; flex-shrink: 0; margin-left: 6px; }
+.map__when { flex-direction: row; align-items: center; flex-shrink: 0; }
+.map__ask { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin: 0; -unity-text-align: middle-left; overflow: hidden; text-overflow: ellipsis; }
+.map__place { flex-shrink: 0; margin: 6px 0 0 0; -unity-font-style: bold; }
+.map__why { flex-shrink: 0; margin: 0 0 4px 0; padding: 0 0 0 2px; border-width: 0; background-color: rgba(0, 0, 0, 0); -unity-text-align: middle-left; white-space: normal; font-size: 11px; opacity: 0.75; }
+.map__why:hover { opacity: 1; background-color: rgba(128, 128, 128, 0.2); }
+.map__bars { flex-shrink: 1; overflow: hidden; }
+.map__bar { padding: 2px 4px 3px 4px; border-radius: 3px; flex-shrink: 0; }
+.map__bar:hover { background-color: rgba(128, 128, 128, 0.18); }
+.map__bar--selected { background-color: rgba(94, 150, 206, 0.3); }
+.map__bar--now { background-color: rgba(110, 200, 120, 0.3); }
+.map__line { flex-direction: row; }
+.map__name { flex-grow: 1; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; padding: 0; }
+.map__percent { flex-shrink: 0; padding: 0; opacity: 0.85; }
+.map__track { height: 6px; margin-top: 1px; border-radius: 3px; background-color: rgba(128, 128, 128, 0.2); }
+.map__fill { height: 6px; border-radius: 3px; min-width: 2px; }
+
+/* A move as it is played */
+.film { flex-grow: 1; min-height: 180px; padding: 2px 8px 4px 8px; }
+.film__title { -unity-font-style: bold; flex-shrink: 0; padding: 2px 0; }
+.film .clip-preview { min-height: 100px; }
+.film__controls { flex-direction: row; align-items: center; flex-shrink: 0; height: 24px; }
+.film__clock { opacity: 0.75; }
+.film__bar { flex-shrink: 0; height: 34px; }
+.film__strip { flex-direction: row; height: 18px; border-radius: 3px; overflow: hidden; }
+.film__piece { flex-basis: 0; flex-shrink: 1; min-width: 2px; justify-content: center; overflow: hidden; border-right-width: 1px; border-right-color: rgba(0, 0, 0, 0.5); }
+.film__piece > Label { color: rgb(20, 22, 28); font-size: 11px; -unity-text-align: middle-center; padding: 0; white-space: nowrap; }
+.film__piece--windsup { background-color: rgb(226, 178, 84); }
+.film__piece--hits { background-color: rgb(222, 96, 84); }
+.film__piece--open { background-color: rgb(104, 186, 120); }
+.film__piece--free { background-color: rgb(132, 138, 148); }
+.film__ticks { height: 15px; }
+.film__tick { position: absolute; top: 0; padding: 0; font-size: 10px; opacity: 0.7; }
+.film__playhead { position: absolute; top: -2px; width: 2px; height: 22px; margin-left: -1px; background-color: rgb(250, 250, 250); border-left-width: 1px; border-right-width: 1px; border-left-color: rgba(0, 0, 0, 0.6); border-right-color: rgba(0, 0, 0, 0.6); }
+.film__words { flex-shrink: 0; white-space: normal; font-size: 11px; opacity: 0.85; }
+
 .moveset__switch { width: 16px; margin: 0 1px 0 5px; flex-shrink: 0; align-self: center; }
 .ruler__name { width: 175px; flex-shrink: 0; padding: 0 6px 0 4px; justify-content: center; }
 .ruler__name > Label { overflow: hidden; white-space: normal; padding: 0; }

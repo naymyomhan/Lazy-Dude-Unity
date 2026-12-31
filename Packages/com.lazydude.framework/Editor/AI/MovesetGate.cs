@@ -11,8 +11,9 @@ namespace LazyDude.AI.EditorTools
     {
         internal override Func<Type, string> Of(Object asset) => asset is Moveset set ? Of(Users(set, DataCatalog.All())) : null;
 
-        /// <summary>The entries of the Data Catalog that fight by a moveset, or by one that is based on it.</summary>
-        internal static List<Object> Users(Moveset set, IEnumerable<DataCatalog> catalogs) => catalogs.SelectMany(c => c.Entries().Where(e => CatalogPage.Of(c, e).Cards.OfType<MovesetCard>().Any(m => m.Set && (m.Set == set || m.Set.DescendsFrom(set))))).ToList();
+        /// <summary>The entries of the Data Catalog that fight by a moveset, and behind them those that do by one that is based on it.</summary>
+        internal static List<Object> Users(Moveset set, IEnumerable<DataCatalog> catalogs) => catalogs.SelectMany(c => c.Entries().Select(e => (entry: e, sets: CatalogPage.Of(c, e).Cards.OfType<MovesetCard>().Select(m => m.Set).Where(m => m && (m == set || m.DescendsFrom(set))).ToList())))
+            .Where(u => u.sets.Count > 0).OrderBy(u => u.sets.Contains(set) ? 0 : 1).Select(u => u.entry).ToList();
 
         internal static Func<Type, string> Of(IReadOnlyList<Object> users) => type =>
         {

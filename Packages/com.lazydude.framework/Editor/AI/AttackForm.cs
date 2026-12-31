@@ -79,7 +79,8 @@ namespace LazyDude.AI.EditorTools
         protected void ShowRun(MontageAsset montage)
         {
             var character = entry is GameObject body && body.GetComponentInChildren<Animator>() ? body : montage.previewCharacter ? montage.previewCharacter : MontageChecks.Users(montage).FirstOrDefault();
-            View.Show(Draft, character, kind.Item(entry, montage), montage.previewSocket);
+            var (item, socket) = MoveFilms.InHand(entry, kind, montage);
+            View.Show(Draft, character, item, socket);
             reached = View.ReachOf(Draft);
         }
 

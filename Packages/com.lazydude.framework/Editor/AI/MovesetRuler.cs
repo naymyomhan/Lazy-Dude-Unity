@@ -32,6 +32,9 @@ namespace LazyDude.AI.EditorTools
         /// <summary>The parts of a situation that its name is followed by.</summary>
         internal Func<Situation, IReadOnlyList<PartLabel>> PartsOf { get; set; } = _ => Array.Empty<PartLabel>();
 
+        /// <summary>How far it goes.</summary>
+        public float Metres => length;
+
         Moveset set;
         float length = Least;
         VisualElement lit;

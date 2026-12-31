@@ -50,7 +50,8 @@ namespace LazyDude.Animation.EditorTools
         internal Func<float, Pose> Stands { get; set; }
 
         /// <summary>An empty picture.</summary>
-        public ClipPreview()
+        /// <param name="distance">Metres from the camera to the character.</param>
+        public ClipPreview(float distance = 4f) : base(distance: distance)
         {
             pathToggle = new Toggle { text = "Sweep Path", value = showPaths };
             pathToggle.RegisterValueChangedCallback(e => { showPaths = e.newValue; Refresh(); });

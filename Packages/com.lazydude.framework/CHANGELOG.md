@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.46.0] - 2027-01-01
+
+- New: the **Moveset** window shows a map from above. The character stands in the middle, the colours say how often it attacks, or
+  does the selected move, at which distance and on which side. Drag the target to see what is chosen there and how often; drag an
+  edge to change a distance. **When** asks about a situation, such as one after an event. While the game runs, the target is where
+  it is, and the move that is done lights up.
+- New: the window plays the selected move with the character that does it, a combo with the attacks that follow most often, above
+  a strip that says when it winds up, hits, is open and is free. It comes from the montages, nobody has to write it down.
+- New: `MoveFilms` tells the window what the characters of your game hold and what they play for moves that are no attacks, and at
+  which events of a montage a combo goes on and a character is free. Without it only attacks and montages are played.
+- New: `AttackMove.Before` says which attack a follow-up comes after.
+- Fixed: a new attack from clips was shown without the weapon when the preview of the montage named no place for it.
+
 ## [0.45.0] - 2027-01-01
 
 - New: ready-made moves for a moveset. `AttackMove` walks up to the target, strikes and goes on with the attacks that may follow,

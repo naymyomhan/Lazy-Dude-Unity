@@ -221,7 +221,8 @@ namespace LazyDude.AI
             Ai.PressesOn = value;
         }
 
-        AttackAsset Before(int followUp) => followUps[followUp].after ? followUps[followUp].after : followUp == 0 ? attack : followUps[followUp - 1].attack;
+        /// <summary>The attack that one of the <see cref="followUps"/> comes after; null when that one is missing.</summary>
+        public AttackAsset Before(int followUp) => followUps[followUp].after ? followUps[followUp].after : followUp == 0 ? attack : followUps[followUp - 1].attack;
 
         /// <inheritdoc/>
         protected internal override void OnExit()
