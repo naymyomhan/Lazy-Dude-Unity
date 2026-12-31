@@ -100,6 +100,21 @@ namespace LazyDude.EditorTools
             return finds;
         }
 
+        /// <summary>The same, and what is in the files that it leads to, such as the attack of a move.</summary>
+        public List<PartFind> Below(object thing)
+        {
+            var finds = new List<PartFind>();
+            var next = new List<Object>();
+            Walk(thing, "", null, to => Lead(null, to, next), finds, new HashSet<object>(new SameObject()));
+            for (int i = 0; i < next.Count; i++)
+            {
+                var (more, leads) = Read(next[i]);
+                finds.AddRange(more);
+                foreach (var to in leads) if (!next.Contains(to)) next.Add(to);
+            }
+            return finds;
+        }
+
         static void Lead(Object main, Object to, List<Object> leads)
         {
             if (!(to is ScriptableObject || to is GameObject || to is Component)) return;

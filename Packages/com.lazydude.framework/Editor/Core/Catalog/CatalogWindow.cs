@@ -32,7 +32,9 @@ namespace LazyDude.EditorTools
         readonly HashSet<CatalogCard> built = new HashSet<CatalogCard>();
         CatalogPage page;
         DataCatalog catalog;
-        VisualElement tabs, problems, usedBy, leftOver;
+        readonly Dictionary<CatalogCard, Foldout> folds = new Dictionary<CatalogCard, Foldout>();
+        HashSet<Object> borders;
+        VisualElement tabs, problems, usedBy, leftOver, madeOf;
         ToolbarSearchField search;
         Button compare, create, delete;
         ListView list;
@@ -121,6 +123,7 @@ namespace LazyDude.EditorTools
         {
             if (list == null) return;
             entries = catalog.Entries();
+            borders = null;
             if (!entries.Contains(entry)) entry = entries.FirstOrDefault();
             bool comparable = CatalogPage.OfAll(catalog, entries) is var about && (about.Cards.Count > 0 || about.Error != null);
             EditorUi.Show(compare, comparable);
@@ -164,6 +167,7 @@ namespace LazyDude.EditorTools
             content.Clear();
             shares.Clear();
             built.Clear();
+            folds.Clear();
             (page, stale) = (null, false);
             if (!entry) { content.Add(EditorUi.Empty(entries.Count == 0 ? $"There is nothing of the kind {catalog.EntryType.Name} in the project." : "Choose one on the left.")); return; }
 
@@ -173,7 +177,9 @@ namespace LazyDude.EditorTools
             content.Add(usedBy = EditorUi.Box("chips"));
             content.Add(leftOver = new VisualElement());
             content.Add(problems = new VisualElement());
+            content.Add(madeOf = EditorUi.Box("catalog__parts"));
             foreach (var card in page.Cards) content.Add(Card(card));
+            ShowParts();
             Say();
             ShowUnused();
             // Only when the new content has its height the old place exists again.
@@ -218,6 +224,7 @@ namespace LazyDude.EditorTools
             fold.AddToClassList("catalog__card");
             var share = EditorUi.Box("catalog__share-row");
             fold.Add(share);
+            folds[card] = fold;
             shares.Add((card, share));
             // What is folded is only built when it is opened.
             void Fill()
@@ -271,6 +278,48 @@ namespace LazyDude.EditorTools
             // Beside each other everybody is on the page; there it only matters who shares.
             string Users(Object asset) => all && index.UsersOf(asset, null).Count() < 2 ? "" : string.Join(", ", index.UsersOf(asset, all ? null : entry).GroupBy(u => u.catalog).Select(g => (g.Key == catalog ? "" : g.Key.Title + " › ") + Names(g.Select(u => g.Key.Name(u.entry)).ToList())));
             static string Names(List<string> all) => string.Join(", ", all.Take(MaxNames)) + (all.Count > MaxNames ? $" and {all.Count - MaxNames} more" : "");
+        }
+        #endregion
+
+        #region What it is made of
+        // The parts that the entry uses, for a first look; a click leads to where they are.
+        void ShowParts()
+        {
+            madeOf.Clear();
+            var groups = PartLabels.All.SelectMany(a => a.groups).Where(g => g.onPages).ToList();
+            EditorUi.Show(madeOf, !all && groups.Count > 0);
+            if (all || groups.Count == 0) return;
+            borders ??= catalogs.SelectMany(c => c.Entries()).Select(CatalogGraph.Main).ToHashSet();
+            var finds = PartUses.Walk(entry, borders, new PartReader(PartLabels.All.SelectMany(a => a.labels))).SelectMany(f => f).ToLookup(f => f.Label);
+            foreach (var group in groups)
+            {
+                var chips = finds.Where(f => PartLabels.GroupOf(f.Key) == group).OrderBy(f => f.Key.number, StringComparer.Ordinal)
+                    .Select(f => (VisualElement)EditorUi.Chip(f.Key, chip => Lead(chip, f.ToList()))).ToArray();
+                if (chips.Length > 0) madeOf.Add(EditorUi.Box("catalog__parts-row", EditorUi.Text(group.name, "catalog__parts-name"), EditorUi.Box("chips tool__grow", chips)));
+            }
+            EditorUi.Show(madeOf, madeOf.childCount > 0);
+        }
+
+        void Lead(VisualElement from, List<PartFind> to)
+        {
+            if (to.Count == 1) Go(to[0]);
+            else EditorUi.DropDown(from, to.Select(f => (f.ToString().Replace('/', '\u2215'), false, (Action)(() => Go(f)))).ToArray());
+        }
+
+        /// <summary>Shows where on the page a part is, or opens it when it is not on the page.</summary>
+        internal void Go(PartFind to)
+        {
+            var card = page.Cards.FirstOrDefault(c => c.Assets.Contains(to.Asset));
+            if (card == null) { to.Open(); return; }
+            folds[card].value = true;
+            // What was folded has no place yet.
+            content.schedule.Execute(() =>
+            {
+                var at = card.At(to.Asset, to.Place) ?? folds[card];
+                content.ScrollTo(at);
+                at.AddToClassList("catalog--found");
+                at.schedule.Execute(() => at.RemoveFromClassList("catalog--found")).ExecuteLater(1500);
+            }).ExecuteLater(50);
         }
         #endregion
 
@@ -340,6 +389,7 @@ namespace LazyDude.EditorTools
             {
                 for (int i = 0; i < page.Cards.Count; i++) if (built.Contains(page.Cards[i])) page.Cards[i].Refresh(now.Cards[i]);
                 (stale, edits) = (false, page.Edits);
+                ShowParts();
             }
             // A field that is typed into would be gone with the old page.
             else if (IsTyping) stale = true;

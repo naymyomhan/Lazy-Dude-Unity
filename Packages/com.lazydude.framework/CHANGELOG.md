@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.44.0] - 2027-01-01
+
+- New look of the **Moveset** window: moves stand below what they are for (Attacks, Footwork, Defence, Other Moves), can be
+  searched by name or by what they are made of, and carry the number of their part and of what their attack is made of. The
+  details begin with the part, what it does, where it comes from, and links to what the move is made of. Situations show the
+  rules that they are made of. Names and descriptions are no longer cut, and the numbers on the left no longer lie over the ruler.
+- New: a menu shows moves that a character cannot do dimmed, with what it lacks. It asks those entries of the Data Catalog who
+  fight by the moveset or by one that is based on it. `IMoveNeeds.MissingForAny` answers for a move that has no settings yet; by
+  default it is `Missing`.
+- New: a page of the **Data Catalog** begins with the parts that the entry uses, for the groups of the Part Labels asset with
+  **On Pages**. A click leads to the place on the page, or opens it. Columns of a table carry the number of their value.
+- New: the **Montage Editor** shows the number of an event on the timeline, in the menu and beside its settings.
+- New: `PartLabels.Of(type, field)`, the label of a value; fields with one show it in the windows.
+- Changed: the smallest size of the Moveset window is 940 by 340.
+
 ## [0.43.0] - 2027-01-01
 
 - New: **Part Labels** (`PartLabels`, **Create > LazyDude > Part Labels**) give the parts that a game is made of a number, a name

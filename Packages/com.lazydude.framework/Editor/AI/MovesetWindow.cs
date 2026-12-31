@@ -27,9 +27,10 @@ namespace LazyDude.AI.EditorTools
         VisualElement content, empty, moves, heirs, without, withoutBox, problems, live, log;
         ScrollView details;
         Toggle ownSpace, ownRest;
-        FloatField wider, keepsFrom, keepsTo, rest, restWithin;
-        VisualElement keeps;
-        FloatField space;
+        FloatField space, wider, keepsFrom, keepsTo, rest, restWithin;
+        VisualElement keeps, within;
+        ToolbarSearchField search;
+        MoveParts parts;
         Button follow;
         StateTreeRunner runner;
         GameObject lastSelection;
@@ -44,7 +45,7 @@ namespace LazyDude.AI.EditorTools
         public static MovesetWindow Open(Moveset asset)
         {
             var window = GetWindow<MovesetWindow>("Moveset");
-            window.minSize = new Vector2(760f, 340f);
+            window.minSize = new Vector2(940f, 340f);
             if (asset) window.Load(asset);
             return window;
         }
@@ -68,6 +69,9 @@ namespace LazyDude.AI.EditorTools
         void OnEnable() => Undo.undoRedoPerformed += OnUndo;
         void OnDisable() => Undo.undoRedoPerformed -= OnUndo;
 
+        // What the moves lead to may have been changed in another window.
+        void OnFocus() { if (ruler != null && set) { parts = null; Rebuild(); } }
+
         void OnUndo()
         {
             foreach (var one in MovesetEdit.Chain(set)) one.Changed();
@@ -88,52 +92,63 @@ namespace LazyDude.AI.EditorTools
             heirs = EditorUi.Box("chips");
             ownSpace = new Toggle { tooltip = "Its own one, instead of the inherited one." };
             ownSpace.RegisterValueChangedCallback(e => { MovesetEdit.Change(set, "Change Personal Space", () => (set.personalSpace, set.widerSpace, set.spaceKeeps, set.ownSpace) = (set.Space, set.WithSpace.widerSpace, set.WithSpace.spaceKeeps, e.newValue)); Rebuild(); });
-            space = EditorUi.Number("Personal Space", 0f, v => { MovesetEdit.Change(set, "Change Personal Space", () => set.personalSpace = Mathf.Max(0f, v)); Rebuild(); });
+            space = EditorUi.Number("", 0f, v => { MovesetEdit.Change(set, "Change Personal Space", () => set.personalSpace = Mathf.Max(0f, v)); Rebuild(); });
             space.tooltip = "Metres, the thin line on the ruler. When the target comes closer than this, whatever walking it does is over and it chooses anew at once.";
-            space.AddToClassList("tool__grow");
-            wider = EditorUi.Number("up to", 0f, v => { MovesetEdit.Change(set, "Change Personal Space", () => set.widerSpace = Mathf.Max(0f, v)); Rebuild(); });
+            wider = EditorUi.Number("", 0f, v => { MovesetEdit.Change(set, "Change Personal Space", () => set.widerSpace = Mathf.Max(0f, v)); Rebuild(); });
             wider.tooltip = "When larger, the personal space changes between the two numbers while it fights, so nobody can learn where it begins. 0: it is always the same.";
-            FloatField Seconds(string label, Func<FloatRange, float, FloatRange> with)
+            FloatField Seconds(Func<FloatRange, float, FloatRange> with)
             {
-                var field = EditorUi.Number(label, 0f, v => { MovesetEdit.Change(set, "Change Personal Space", () => set.spaceKeeps = with(set.spaceKeeps, Mathf.Max(0f, v))); Rebuild(); });
+                var field = EditorUi.Number("", 0f, v => { MovesetEdit.Change(set, "Change Personal Space", () => set.spaceKeeps = with(set.spaceKeeps, Mathf.Max(0f, v))); Rebuild(); });
                 field.tooltip = "Seconds until the personal space changes.";
                 return field;
             }
-            keepsFrom = Seconds("Changes after (s)", (range, v) => new FloatRange(v, Mathf.Max(v, range.max)));
-            keepsTo = Seconds("to", (range, v) => new FloatRange(Mathf.Min(v, range.min), v));
-            keeps = EditorUi.Box("tool__toolbar", keepsFrom, keepsTo);
+            keepsFrom = Seconds((range, v) => new FloatRange(v, Mathf.Max(v, range.max)));
+            keepsTo = Seconds((range, v) => new FloatRange(Mathf.Min(v, range.min), v));
+            keeps = Setting(null, "Changes After (s)", keepsFrom, keepsTo);
             ownRest = new Toggle { tooltip = "Its own one, instead of the inherited one." };
             ownRest.RegisterValueChangedCallback(e => { MovesetEdit.Change(set, "Change Longest Rest", () => (set.longestRest, set.restWithin, set.ownRest) = (set.WithRest.longestRest, set.WithRest.restWithin, e.newValue)); Rebuild(); });
-            rest = EditorUi.Number("Longest Rest (s)", 0f, v => { MovesetEdit.Change(set, "Change Longest Rest", () => set.longestRest = Mathf.Max(0f, v)); Rebuild(); });
+            rest = EditorUi.Number("", 0f, v => { MovesetEdit.Change(set, "Change Longest Rest", () => set.longestRest = Mathf.Max(0f, v)); Rebuild(); });
             rest.tooltip = "Seconds in total that it goes without an attack while its target is near. Then only the attacks of its situation count, and a walk is over as soon as one of them can be done. 0: there is no limit.";
-            rest.AddToClassList("tool__grow");
-            restWithin = EditorUi.Number("within (m)", 0f, v => { MovesetEdit.Change(set, "Change Longest Rest", () => set.restWithin = Mathf.Max(0f, v)); Rebuild(); });
+            restWithin = EditorUi.Number("", 0f, v => { MovesetEdit.Change(set, "Change Longest Rest", () => set.restWithin = Mathf.Max(0f, v)); Rebuild(); });
             restWithin.tooltip = "Metres. The time counts while the target is this near.";
+            within = Setting(null, "Within (m)", restWithin);
+            search = new ToolbarSearchField { tooltip = "Finds a move by its name, or by the number or the name of what it is made of" };
+            search.style.width = StyleKeyword.Auto;
+            search.RegisterValueChangedCallback(_ => ShowMoves());
             moves = new ScrollView();
             moves.AddToClassList("tool__list");
             without = EditorUi.Box("chips");
             withoutBox = EditorUi.Box("", EditorUi.Hint("Does without:"), without);
             Button addMove = null;
             addMove = EditorUi.Button("+ Move", "Adds something that it can do.", () => AddMove(addMove));
-            var left = EditorUi.Box("tool__pane moveset__moves", basedOn, heirs, EditorUi.Box("tool__toolbar", ownSpace, space, wider), keeps, EditorUi.Box("tool__toolbar", ownRest, rest, restWithin), EditorUi.Heading("Moves"), moves, withoutBox, EditorUi.Row(addMove));
+            var left = EditorUi.Box("tool__pane moveset__moves", basedOn, heirs, Setting(ownSpace, "Personal Space (m)", space, wider), keeps, Setting(ownRest, "Longest Rest (s)", rest), within, EditorUi.Heading("Moves"), search, moves, withoutBox, EditorUi.Row(addMove));
 
             ruler = new MovesetRuler((s, b) => Select("", s.name, b), SituationMenu, Turn, Rebuild);
             log = new VisualElement();
             live = EditorUi.Box("moveset__live", EditorUi.Text("Its last choices", "section__title"), log);
             problems = new VisualElement();
-            var middle = EditorUi.Box("tool__pane", problems, ruler, EditorUi.Row(EditorUi.Button("+ Situation", "Adds a line to the table. It is asked before the others.", () => Select("", MovesetEdit.AddSituation(set).name, 0))), live);
+            var middle = EditorUi.Box("tool__pane moveset__middle", problems, ruler, EditorUi.Row(EditorUi.Button("+ Situation", "Adds a line to the table. It is asked before the others.", () => Select("", MovesetEdit.AddSituation(set).name, 0))), live);
             details = new ScrollView();
             details.AddToClassList("tool__side");
             details.style.flexGrow = 1f;
 
-            var table = EditorUi.Split(1, 320f, TwoPaneSplitViewOrientation.Horizontal, "moveset-details", middle, EditorUi.Box("tool__pane", details));
-            content = EditorUi.Box("tool__grow", EditorUi.Box("tool__toolbar moveset__head", assetField, heir, follow), EditorUi.Split(0, 210f, TwoPaneSplitViewOrientation.Horizontal, "moveset-moves", left, table));
+            var table = EditorUi.Split(1, 350f, TwoPaneSplitViewOrientation.Horizontal, "moveset-side", middle, EditorUi.Box("tool__pane moveset__side", details));
+            content = EditorUi.Box("tool__grow", EditorUi.Box("tool__toolbar moveset__head", assetField, heir, follow), EditorUi.Split(0, 260f, TwoPaneSplitViewOrientation.Horizontal, "moveset-list", left, table));
             empty = EditorUi.Empty("A moveset says how a character fights: what it can do, and how often it does it at which distance. Double-click one in the Project window, or make a new one.", "New Moveset", () => NewAsset(null));
             rootVisualElement.Add(content);
             rootVisualElement.Add(empty);
             rootVisualElement.RegisterCallback<KeyDownEvent>(OnKey);
             rootVisualElement.schedule.Execute(FollowGame).Every(50);
             Rebuild();
+
+            // Name on the left, one or two numbers on the right.
+            static VisualElement Setting(Toggle own, string name, FloatField from, FloatField to = null)
+            {
+                var line = EditorUi.Box("moveset__setting", own, EditorUi.Text(name, "moveset__setting-name").Also(n => n.tooltip = from.tooltip), from, to == null ? null : EditorUi.Text("to", "range__word"), to);
+                from.AddToClassList("moveset__number");
+                to?.AddToClassList("moveset__number");
+                return line;
+            }
         }
 
         void NewAsset(Moveset from)
@@ -150,7 +165,7 @@ namespace LazyDude.AI.EditorTools
         /// <summary>Shows another moveset.</summary>
         public void Load(Moveset asset)
         {
-            if (asset != set) (move, situation, band) = ("", "", -1);
+            if (asset != set) (move, situation, band, parts) = ("", "", -1, null);
             set = asset;
             Rebuild();
         }
@@ -182,6 +197,7 @@ namespace LazyDude.AI.EditorTools
             EditorUi.Show(content, set);
             EditorUi.Show(empty, !set);
             if (!set) return;
+            if (parts == null || Edits != edits) (parts, edits) = (new MoveParts(set), Edits);
             basedOn.SetValueWithoutNotify(set.basedOn);
             EditorUi.Show(ownSpace, set.basedOn);
             ownSpace.SetValueWithoutNotify(set.ownSpace);
@@ -196,8 +212,8 @@ namespace LazyDude.AI.EditorTools
             ownRest.SetValueWithoutNotify(set.ownRest);
             rest.SetValueWithoutNotify(set.WithRest.longestRest);
             restWithin.SetValueWithoutNotify(set.WithRest.restWithin);
-            EditorUi.Show(restWithin, set.WithRest.longestRest > 0f);
-            foreach (var field in new VisualElement[] { rest, restWithin }) field.SetEnabled(set.ownRest || !set.basedOn);
+            EditorUi.Show(within, set.WithRest.longestRest > 0f);
+            foreach (var field in new VisualElement[] { rest, within }) field.SetEnabled(set.ownRest || !set.basedOn);
             heirs.Clear();
             foreach (var one in MovesetEdit.Descendants(set).Where(d => d.basedOn == set)) heirs.Add(EditorUi.Button(one.name, "It is based on this one. Click to open it.", () => Load(one)).Also(b => b.AddToClassList("chip__add")));
             if (heirs.childCount > 0) heirs.Insert(0, EditorUi.Hint("Based on this:"));
@@ -207,19 +223,17 @@ namespace LazyDude.AI.EditorTools
                 without.Add(EditorUi.Button(name + "  ↩", "It is switched off here, but there is no situation with that name any more. Click to forget it.", () => { MovesetEdit.Change(set, "Take Back", () => set.off.Remove(name)); Rebuild(); }).Also(b => b.AddToClassList("chip__add")));
             EditorUi.Show(withoutBox, without.childCount > 0);
 
-            moves.Clear();
-            rows.Clear();
-            foreach (var one in set.AllMoves) moves.Add(Row(one));
-            if (set.AllMoves.Count == 0) moves.Add(EditorUi.Hint("Press + Move to add the first thing that it can do."));
+            ShowMoves();
             var chosen = set.FindMove(move);
             var row = set.FindSituation(situation);
+            ruler.PartsOf = parts.Of;
             ruler.Show(set, row, band, chosen);
             problems.Clear();
             var found = new List<string>();
             set.Validate(found);
             foreach (string problem in found) problems.Add(EditorUi.Box("summary summary--problem", new Label(problem)));
             details.Clear();
-            details.Add(chosen != null ? MovesetDetails.Of(set, chosen, Go) : row != null ? MovesetDetails.Of(set, row, band, Go) : EditorUi.Hint("Select a move on the left, or a situation on the ruler, to see its settings."));
+            details.Add(chosen != null ? MovesetDetails.Of(set, chosen, Go, parts.Of(chosen)) : row != null ? MovesetDetails.Of(set, row, band, Go) : EditorUi.Hint("Select a move on the left, or a situation on the ruler, to see its settings."));
             // Fields that are bound change the asset by themselves; the rest of the window has to follow.
             if (chosen != null || row != null)
             {
@@ -234,13 +248,39 @@ namespace LazyDude.AI.EditorTools
 
         void Refresh()
         {
-            edits = Edits;
+            (parts, edits) = (new MoveParts(set), Edits);
+            ruler.PartsOf = parts.Of;
             foreach (var one in set.AllMoves) if (rows.TryGetValue(one.name, out var known)) Colour(known.row, one);
             ruler.Show(set, set.FindSituation(situation), band, set.FindMove(move));
             problems.Clear();
             var found = new List<string>();
             set.Validate(found);
             foreach (string problem in found) problems.Add(EditorUi.Box("summary summary--problem", new Label(problem)));
+        }
+
+        // Below what they are for, as in the menu that adds one.
+        void ShowMoves()
+        {
+            moves.Clear();
+            rows.Clear();
+            if (!set) return;
+            string text = (search.value ?? "").Trim();
+            foreach (var group in MoveChoices.Sorted(set.AllMoves.Where(m => Has(m, text))))
+            {
+                moves.Add(EditorUi.Text(group.Key, "moveset__group"));
+                foreach (var one in group) moves.Add(Row(one));
+            }
+            if (set.AllMoves.Count == 0) moves.Add(EditorUi.Hint("Press + Move to add the first thing that it can do."));
+            else if (rows.Count == 0) moves.Add(EditorUi.Hint($"No move is called or made of \"{text}\"."));
+        }
+
+        /// <summary>For tests: the moves that are listed for a text, in their order.</summary>
+        internal IReadOnlyList<string> Find(string text) { search.SetValueWithoutNotify(text); ShowMoves(); return rows.Keys.ToList(); }
+
+        bool Has(Move one, string text)
+        {
+            bool In(string where) => where != null && where.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0;
+            return text == "" || In(one.name) || In(one.does?.GetType().Name) || parts.Of(one).Select(f => f.Label).Append(MoveParts.Main(one)).Any(l => l != null && (In(l.number) || In(l.title)));
         }
 
         static void Colour(VisualElement row, Move move)
@@ -253,7 +293,8 @@ namespace LazyDude.AI.EditorTools
         VisualElement Row(Move one)
         {
             var detail = EditorUi.Text("", "moveset__share");
-            var row = EditorUi.Box("moveset__move", EditorUi.Box("moveset__dot").Also(d => d.name = "dot"), new Label(one.name), detail);
+            var row = EditorUi.Box("moveset__move", EditorUi.Box("moveset__dot").Also(d => d.name = "dot"), EditorUi.Badge(MoveParts.Main(one)), EditorUi.Text(one.name, "moveset__name"),
+                EditorUi.Box("moveset__made", parts.Of(one).Select(f => (VisualElement)EditorUi.SmallBadge(f.Label)).ToArray()), detail);
             Colour(row, one);
             bool own = set.moves.Contains(one);
             row.EnableInClassList("moveset__move--inherited", !own);
@@ -268,7 +309,7 @@ namespace LazyDude.AI.EditorTools
         #region Editing
         void AddMove(VisualElement at)
         {
-            PartPicker.Show(at, MoveChoices.Sorted(), choice => Select(MovesetEdit.AddMove(set, choice.Name, (StateTask)Activator.CreateInstance(choice.Type)).name, "", -1));
+            PartPicker.Show(at, MoveChoices.Sorted(set), choice => Select(MovesetEdit.AddMove(set, choice.Name, (StateTask)Activator.CreateInstance(choice.Type)).name, "", -1));
         }
 
         void MoveMenu(Move one, DropdownMenu menu)
@@ -362,6 +403,7 @@ namespace LazyDude.AI.EditorTools
             {
                 float left = fight?.CooldownLeft(name) ?? 0f;
                 detail.text = left > 0f ? $"{left:0.0} s" : "";
+                EditorUi.Show(detail, left > 0f);
                 row.EnableInClassList("moveset__move--now", fight?.Current == name);
             }
             if (fight != null) ShowLog(fight);

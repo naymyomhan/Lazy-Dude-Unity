@@ -63,6 +63,17 @@ namespace LazyDude.EditorTools
             picker.search.Focus();
         }
 
+        /// <summary>The choices for a field of an asset: every class that fits, those with a number first. What the asset has no use for says why.</summary>
+        internal static IEnumerable<PartChoice> For(Type kind, UnityEngine.Object asset)
+        {
+            var not = PartGate.For(asset);
+            foreach (var choice in For(kind))
+            {
+                choice.Not = not(choice.Type) ?? "";
+                yield return choice;
+            }
+        }
+
         /// <summary>The choices for a field: every class that fits, those with a number first.</summary>
         public static IEnumerable<PartChoice> For(Type kind) => SubclassPicker.TypesFor(kind).Select(t => PartChoice.Of(t, kind)).OrderBy(c => c.Label == null ? 1 : 0).ThenBy(c => c.Label?.number, StringComparer.Ordinal);
 

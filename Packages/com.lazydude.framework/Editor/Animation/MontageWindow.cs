@@ -31,6 +31,7 @@ namespace LazyDude.Animation.EditorTools
         ObjectField assetField;
         ListView sectionList;
         Button addMenu;
+        PartReader reader = new PartReader(Array.Empty<PartLabel>());
         VisualElement sectionButtons;
         AnimationDatabase database;
 
@@ -166,8 +167,12 @@ namespace LazyDude.Animation.EditorTools
             frame.preview.SetCharacter(character, montage.previewItem, montage.previewSocket);
         }
 
+        // Its class, or a value of it, such as the tag of a tag window.
+        List<PartLabel> PartsOf(AnimNotify notify) => reader.In(notify).Select(f => f.Label).Distinct().ToList();
+
         void RefreshTimeline()
         {
+            reader = new PartReader(PartLabels.All.SelectMany(a => a.labels));
             var notifies = Section?.notifies.Where(n => n != null).ToArray() ?? Array.Empty<AnimNotify>();
             frame.preview.SetSection(Section);
             // Only the tracks in use, in a fixed order, and one more row to add other kinds.
@@ -189,11 +194,12 @@ namespace LazyDude.Animation.EditorTools
         {
             if (notify == null) return new TimelineItem { label = "Missing class", tooltip = "The class of this event is gone.", track = tracks.Length - 1, color = Color.red };
             var kind = NotifyTypes.Of(notify);
+            var part = PartsOf(notify).FirstOrDefault();
             var window = notify as AnimNotifyState;
             return new TimelineItem
             {
-                label = NotifyTypes.Label(notify), track = Array.IndexOf(tracks, kind.track), color = kind.color,
-                tooltip = $"{kind.name}\n{TimelineView.Clock(notify.time)}" + (window != null ? $"\nlasts {TimelineView.Clock(window.duration)}" : ""),
+                label = part == null ? NotifyTypes.Label(notify) : $"{part.number}  {NotifyTypes.Label(notify)}", track = Array.IndexOf(tracks, kind.track), color = kind.color,
+                tooltip = (part == null ? "" : part + "\n") + $"{kind.name}\n{TimelineView.Clock(notify.time)}" + (window != null ? $"\nlasts {TimelineView.Clock(window.duration)}" : ""),
                 start = notify.time, duration = window?.duration ?? 0f, window = window != null,
             };
         }
@@ -205,7 +211,7 @@ namespace LazyDude.Animation.EditorTools
             if (Section == null) return;
             foreach (var window in Section.notifies.OfType<AnimNotifyState>().Where(w => time >= w.time && time <= w.End))
             {
-                var badge = EditorUi.Text(NotifyTypes.Label(window), "badge");
+                var badge = new Label(NotifyTypes.Label(window));
                 badge.pickingMode = PickingMode.Ignore;
                 badge.style.backgroundColor = NotifyTypes.Of(window).color;
                 badges.Add(badge);
@@ -217,7 +223,7 @@ namespace LazyDude.Animation.EditorTools
             if (Section == null) return;
             // A track offers its own kinds first; the last row offers all.
             foreach (var kind in NotifyTypes.All)
-                if (track == tracks.Length - 1 || kind.track == tracks[track]) menu.AppendAction($"Add {kind.name}", _ => AddNotify(kind.type, time));
+                if (track == tracks.Length - 1 || kind.track == tracks[track]) menu.AppendAction(PartLabels.Of(kind.type) is { } part ? $"Add {kind.name}   ({part.number})" : $"Add {kind.name}", _ => AddNotify(kind.type, time));
             if (copied == null) return;
             menu.AppendSeparator();
             menu.AppendAction($"Paste {NotifyTypes.Label(copied)}", _ => Paste(time));
@@ -272,7 +278,7 @@ namespace LazyDude.Animation.EditorTools
             sectionFields.Add(clip);
             sectionFields.Add(EditorUi.Number("From (s)", Section.start, v => { Edit("Change Start", () => Section.start = Mathf.Clamp(v, 0f, Section.end)); Refresh(); }));
             sectionFields.Add(EditorUi.Number("To (s)", Section.end, v => { Edit("Change End", () => Section.end = Mathf.Clamp(v, Section.start, Section.clip ? Section.clip.length : v)); Refresh(); }));
-            sectionFields.Add(EditorUi.Number("Speed", Section.rate, v => { Edit("Change Speed", () => Section.rate = Mathf.Max(0.01f, v)); BuildSectionFields(); }));
+            sectionFields.Add(EditorUi.Numbered(EditorUi.Number("Speed", Section.rate, v => { Edit("Change Speed", () => Section.rate = Mathf.Max(0.01f, v)); BuildSectionFields(); }), PartLabels.Of(typeof(MontageSection), nameof(MontageSection.rate))));
             var ownBlend = new Toggle("Own Blend In") { value = Section.ownBlend, tooltip = "How fast the pose changes to this section. Off: with the blend of the montage." };
             ownBlend.AddToClassList(Toggle.alignedFieldUssClassName);
             ownBlend.RegisterValueChangedCallback(e => { Edit("Change Blend", () => { Section.ownBlend = e.newValue; if (e.newValue) Section.blendIn = montage.blendIn; }); Refresh(); });
@@ -295,7 +301,11 @@ namespace LazyDude.Animation.EditorTools
             }
 
             var kind = NotifyTypes.Of(notify);
-            notifyFields.Add(EditorUi.Text(kind.name, "anim__kind"));
+            var head = EditorUi.Box("parts__title");
+            foreach (var part in PartsOf(notify)) head.Add(EditorUi.Badge(part));
+            head.Add(EditorUi.Text(kind.name, "anim__kind"));
+            head.Add(EditorUi.Origin(kind.type));
+            notifyFields.Add(head);
             if (kind.description.Length > 0) notifyFields.Add(EditorUi.Hint(kind.description));
             notifyFields.Add(EditorUi.Number("Time (s)", notify.time, v => MoveNotify(notifyIndex, Mathf.Clamp(v, Section.start, Section.end), Notify is AnimNotifyState w ? w.duration : 0f, true)));
             if (notify is AnimNotifyState window)

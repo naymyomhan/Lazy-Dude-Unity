@@ -58,7 +58,7 @@ namespace LazyDude.EditorTools
         void AddEntry(VisualElement at)
         {
             if (baseType == null) { Change(() => { array.arraySize++; Reset(array.GetArrayElementAtIndex(array.arraySize - 1)); }); return; }
-            PartPicker.Show(at, PartPicker.For(baseType), choice => Change(() =>
+            PartPicker.Show(at, PartPicker.For(baseType, array.serializedObject.targetObject), choice => Change(() =>
             {
                 array.arraySize++;
                 array.GetArrayElementAtIndex(array.arraySize - 1).managedReferenceValue = Activator.CreateInstance(choice.Type);

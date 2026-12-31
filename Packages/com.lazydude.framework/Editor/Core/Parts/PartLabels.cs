@@ -16,6 +16,8 @@ namespace LazyDude.EditorTools
         [Tooltip("What these parts have in common, in one sentence.")]
         public string says = "";
         public Color color = new Color(0.91f, 0.55f, 0.29f);
+        [Tooltip("The Data Catalog names those that an entry uses at the top of its page.")]
+        public bool onPages;
     }
 
     /// <summary>Whether a part can be used.</summary>
@@ -123,6 +125,10 @@ namespace LazyDude.EditorTools
                 ofType[type] = found = All.SelectMany(a => a.labels).Where(l => l.matches.Any(m => m.field == "" && PartTypes.Fits(m.Type, type))).ToList();
             return found.FirstOrDefault();
         }
+
+        /// <summary>The label of a value of a class, such as the cooldown of a move; null for one without, and for one that is only a part when it is something in particular.</summary>
+        public static PartLabel Of(Type type, string field)
+            => type == null ? null : All.SelectMany(a => a.labels).FirstOrDefault(l => l.matches.Any(m => m.field != "" && m.field == field && m.test != PartTest.Is && m.Type is { } holder && holder.IsAssignableFrom(type)));
 
         /// <summary>The group of a label; null when there is none with its letters.</summary>
         public static PartGroup GroupOf(PartLabel label) => All.SelectMany(a => a.groups).FirstOrDefault(g => g.letters == label.Letters);

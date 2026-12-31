@@ -94,6 +94,10 @@ namespace LazyDude.AI.EditorTools
         /// <inheritdoc/>
         public override void Refresh(CatalogCard now) => Show();
 
+        // A move is shown in the first situation that chooses it.
+        internal override VisualElement At(Object asset, string place)
+            => asset == set ? (built.FirstOrDefault(r => r.situation.name == place) ?? built.FirstOrDefault(r => !set.IsOff(r.situation.name) && r.situation.bands.SelectMany(b => b.choices).Any(c => c.move == place && c.weight > 0f)))?.root : null;
+
         void Show()
         {
             string now = string.Join("\n", set.KnownSituations.Select(s => $"{s.name}|{s.when}|{set.situations.Contains(s)}"));

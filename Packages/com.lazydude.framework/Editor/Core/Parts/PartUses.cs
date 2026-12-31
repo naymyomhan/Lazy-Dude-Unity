@@ -55,25 +55,34 @@ namespace LazyDude.EditorTools
             foreach (var (catalog, entry) in entries)
             {
                 if (!entry) continue;
-                var first = CatalogGraph.Main(entry);
-                var met = new HashSet<Object> { first };
-                var next = new Queue<Object>(met);
-                while (next.Count > 0)
+                foreach (var finds in Walk(entry, borders, reader))
                 {
-                    var at = next.Dequeue();
-                    if (!at) continue;
-                    var (finds, leads) = reader.Read(at);
                     foreach (var find in finds)
                     {
                         if (!found.TryGetValue(find.Label.number, out var some)) found[find.Label.number] = some = new List<Use>();
                         if (some.Count == 0 || some[^1].Entry != entry) some.Add(new Use { Catalog = catalog, Entry = entry });
                         some[^1].At.Add(find);
                     }
-                    foreach (var to in leads) if (!borders.Contains(to) && met.Add(to)) next.Enqueue(to);
                     yield return true;
                 }
             }
             uses = found;
+        }
+
+        /// <summary>What one entry is made of, file by file, without what belongs to other entries.</summary>
+        /// <param name="borders">The files of all entries.</param>
+        internal static IEnumerable<List<PartFind>> Walk(Object entry, HashSet<Object> borders, PartReader reader)
+        {
+            var met = new HashSet<Object> { CatalogGraph.Main(entry) };
+            var next = new Queue<Object>(met);
+            while (next.Count > 0)
+            {
+                var at = next.Dequeue();
+                if (!at) continue;
+                var (finds, leads) = reader.Read(at);
+                foreach (var to in leads) if (!borders.Contains(to) && met.Add(to)) next.Enqueue(to);
+                yield return finds;
+            }
         }
     }
 }

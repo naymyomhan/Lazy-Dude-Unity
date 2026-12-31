@@ -23,9 +23,10 @@ namespace LazyDude.AI.EditorTools
         MovesetDetails(Moveset set, Moveset owner, Action<object> go, CatalogPage page = null) => (this.set, this.owner, this.go, this.page, serialized) = (set, owner, go, page, new SerializedObject(owner));
 
         /// <param name="go">Selects a move or a situation.</param>
-        public static VisualElement Of(Moveset set, Move move, Action<object> go) => new MovesetDetails(set, MovesetEdit.OwnerOf(set, move), go).Build(move);
+        /// <param name="made">What the move is made of besides.</param>
+        public static VisualElement Of(Moveset set, Move move, Action<object> go, IReadOnlyList<PartFind> made = null) => new MovesetDetails(set, MovesetEdit.OwnerOf(set, move), go).Build(move, made ?? Array.Empty<PartFind>());
         /// <param name="page">Of the entry that has the moveset, to say what it cannot do and to take moves over from others; null when nobody knows.</param>
-        /// <inheritdoc cref="Of(Moveset, Move, Action{object})"/>
+        /// <inheritdoc cref="Of(Moveset, Move, Action{object}, IReadOnlyList{PartFind})"/>
         public static VisualElement Of(Moveset set, Situation situation, int band, Action<object> go, CatalogPage page = null) => new MovesetDetails(set, MovesetEdit.OwnerOf(set, situation), go, page).Build(situation, band);
 
         bool IsOwn => owner == set;
@@ -65,12 +66,16 @@ namespace LazyDude.AI.EditorTools
         }
 
         #region A move
-        VisualElement Build(Move move)
+        VisualElement Build(Move move, IReadOnlyList<PartFind> made)
         {
+            var label = MoveParts.Main(move);
+            Add(EditorUi.Box("parts__title", EditorUi.Badge(label), new Label(move.name) { name = "title" }, move.does == null ? null : EditorUi.Origin(move.does.GetType())));
+            if (label != null && label.says != "") Add(EditorUi.Text(label.says, "parts__says"));
+            if (made.Count > 0) Add(EditorUi.Box("chips", made.Select(f => (VisualElement)EditorUi.Chip(f.Label, _ => f.Open()).Also(c => c.tooltip = $"{f.Label.says}\nClick to open it: {f}")).ToArray()));
             Head(move.name, MovesetEdit.Replaces(set, move), () => MovesetEdit.Override(set, move), () => MovesetEdit.Remove(set, move));
             var property = serialized.FindProperty("moves").GetArrayElementAtIndex(owner.moves.IndexOf(move));
             PropertyField Field(string name, string label) => new PropertyField(property.FindPropertyRelative(name), label);
-            var cooldown = EditorUi.Section("Cools Down", Field("cooldown", "Seconds"), Field("cooldownExtra", "Plus Up To"), Field("whileCooling", "Meanwhile (%)"));
+            var cooldown = EditorUi.Section("Cools Down", PartLabels.Of(typeof(Move), nameof(Move.cooldown)), Field("cooldown", "Seconds"), Field("cooldownExtra", "Plus Up To"), Field("whileCooling", "Meanwhile (%)"));
             Fields(
                 EditorUi.Box("section", Name(move.name, n => MovesetEdit.Rename(set, move, n))),
                 EditorUi.Section("Does", Field("does", "")),
@@ -101,14 +106,10 @@ namespace LazyDude.AI.EditorTools
             // Also for an inherited one: that is a matter of this moveset.
             Add(new Toggle("Switched On") { value = !set.IsOff(situation.name), tooltip = $"Off: {set.name} never asks it, but it keeps what it says." }.Also(t => t.RegisterValueChangedCallback(e => { MovesetEdit.Switch(set, situation.name, e.newValue); go(set.FindSituation(situation.name)); })));
             var property = serialized.FindProperty("situations").GetArrayElementAtIndex(owner.situations.IndexOf(situation));
-            PropertyField Field(string name, string label, string tooltip = null)
-            {
-                var field = new PropertyField(property.FindPropertyRelative(name), label);
-                if (tooltip != null) field.tooltip = tooltip;
-                return field;
-            }
+            VisualElement Field(string name, string label) => EditorUi.Numbered(new PropertyField(property.FindPropertyRelative(name), label), PartLabels.Of(typeof(Situation), name));
 
-            PropertyField tag = Field("eventTag", "Event"), chance = Field("chance", "Chance (%)"), more = Field("moreEachTime", "More Each Time (%)"), forgets = Field("forgetsAfter", "Forgets After"), busy = Field("evenWhileBusy", "Even While Busy"), free = Field("breaksFree", "Breaks Free"), delay = Field("delay", "After Seconds"), tries = Field("triesFor", "Tries For"), cooldown = Field("cooldown", "Cooldown"), when = Field("when", "Asked");
+            VisualElement tag = Field("eventTag", "Event"), chance = Field("chance", "Chance (%)"), more = Field("moreEachTime", "More Each Time (%)"), forgets = Field("forgetsAfter", "Forgets After"), busy = Field("evenWhileBusy", "Even While Busy"), free = Field("breaksFree", "Breaks Free"), delay = Field("delay", "After Seconds"), tries = Field("triesFor", "Tries For"), cooldown = Field("cooldown", "Cooldown");
+            var when = new PropertyField(property.FindPropertyRelative("when"), "Asked");
             var after = AfterMoves(situation);
             void ShowAnswers()
             {

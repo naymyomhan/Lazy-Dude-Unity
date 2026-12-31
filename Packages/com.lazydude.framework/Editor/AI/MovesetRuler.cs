@@ -18,6 +18,8 @@ namespace LazyDude.AI.EditorTools
         const float Behind = 1.35f, Least = 6f;
         // So many pixels a text needs per letter, with its margins.
         const float Letter = 6.3f, Margins = 8f;
+        // And so many a number of the ruler.
+        const float TickRoom = 30f;
 
         readonly Action<Situation, int> select;
         readonly Action<Situation, DropdownMenu, int, float> fillMenu;
@@ -26,6 +28,9 @@ namespace LazyDude.AI.EditorTools
         readonly VisualElement axis = EditorUi.Box("ruler__axis"), lanes = EditorUi.Box("ruler__lanes"), marks = EditorUi.Box("ruler__marks");
         readonly VisualElement space = EditorUi.Box("ruler__space", new Label("personal space") { pickingMode = PickingMode.Ignore }), target = EditorUi.Box("ruler__target", new Label());
         readonly Dictionary<(string situation, int band), VisualElement> shown = new Dictionary<(string, int), VisualElement>();
+
+        /// <summary>The parts of a situation that its name is followed by.</summary>
+        internal Func<Situation, IReadOnlyList<PartLabel>> PartsOf { get; set; } = _ => Array.Empty<PartLabel>();
 
         Moveset set;
         float length = Least;
@@ -44,6 +49,7 @@ namespace LazyDude.AI.EditorTools
             marks.Add(space);
             marks.Add(target);
             Add(EditorUi.Box("ruler__head", EditorUi.Box("ruler__corner"), axis));
+            axis.RegisterCallback<GeometryChangedEvent>(e => { if (e.oldRect.width != e.newRect.width) Ticks(); });
             var scroll = new ScrollView();
             scroll.AddToClassList("tool__grow");
             scroll.Add(EditorUi.Box("ruler__body", lanes, marks));
@@ -81,7 +87,9 @@ namespace LazyDude.AI.EditorTools
         void Ticks()
         {
             axis.Clear();
-            float step = length <= 8f ? 1f : length <= 20f ? 2f : length <= 50f ? 5f : 10f;
+            float wide = axis.contentRect.width is > 0f and var known ? known : 400f;
+            float step = new[] { 1f, 2f, 5f, 10f, 20f, 50f, 100f }.FirstOrDefault(s => s / length * wide >= TickRoom);
+            if (step == 0f) step = length;
             for (float at = 0f; at <= length - step * 0.4f; at += step)
             {
                 var tick = EditorUi.Text(at == 0f ? "0 m" : $"{at:0}", "ruler__tick");
@@ -112,6 +120,7 @@ namespace LazyDude.AI.EditorTools
         {
             bool own = set.situations.Contains(situation), off = set.IsOff(situation.name);
             var name = EditorUi.Box("ruler__name", new Label(situation.name));
+            if (PartsOf(situation) is { Count: > 0 } parts) name.Add(EditorUi.Box("ruler__parts", parts.Select(p => (VisualElement)EditorUi.SmallBadge(p)).ToArray()));
             string when = MovesetText.When(situation);
             if (when != "") name.Add(EditorUi.Text(when, "ruler__when"));
             name.tooltip = (own ? MovesetEdit.Replaces(set, situation) ? "Takes the place of the inherited one.\n" : "" : $"Comes from {MovesetEdit.OwnerOf(set, situation)?.name}.\n") + when;
@@ -188,7 +197,9 @@ namespace LazyDude.AI.EditorTools
         VisualElement Border(MoveBand band, MoveChoice left, MoveChoice right, VisualElement box)
         {
             var handle = EditorUi.Box("band__border");
-            handle.tooltip = "Drag it to choose one more often than the other.";
+            // It lies over the end of a narrow one, whose own tooltip can hardly be reached then.
+            string Says(MoveChoice one) => $"{one.move}: {MovesetEdit.ShareOf(band, band.choices.IndexOf(one)):0.#} %";
+            handle.tooltip = $"{Says(left)}\n{Says(right)}\nDrag it to choose one more often than the other.";
             handle.AddManipulator(new Drag("Change Share", () => set, at =>
             {
                 MovesetEdit.SetBorder(band, left, right, box.WorldToLocal(at).x / Mathf.Max(1f, box.contentRect.width) * 100f);

@@ -56,5 +56,11 @@ namespace LazyDude.AI
         /// <summary>What the character lacks for it, in a few words such as "needs a shield"; null when it has everything.</summary>
         /// <param name="entry">The character as a prefab or as an asset: the entry of the Data Catalog whose moveset it is.</param>
         string Missing(UnityEngine.Object entry);
+        /// <summary>
+        /// The same for one that is only about to be added: what the character lacks for every one of its kind, whatever is set.
+        /// Say it when <see cref="Missing"/> also looks at the settings.
+        /// </summary>
+        /// <param name="entry">As for <see cref="Missing"/>.</param>
+        string MissingForAny(UnityEngine.Object entry) => Missing(entry);
     }
 }

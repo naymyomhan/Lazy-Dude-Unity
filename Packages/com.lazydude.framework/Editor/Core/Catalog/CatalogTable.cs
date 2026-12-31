@@ -23,6 +23,7 @@ namespace LazyDude.EditorTools
         readonly List<Column> columns = new List<Column>();
         readonly List<(Label label, T asset, int column)> texts = new List<(Label, T, int)>();
         readonly HashSet<T> unfolded = new HashSet<T>();
+        readonly Dictionary<T, VisualElement> rows = new Dictionary<T, VisualElement>();
         readonly Dictionary<T, Button> owns = new Dictionary<T, Button>();
         VisualElement table;
         IReadOnlyCollection<Object> shared = Array.Empty<Object>();
@@ -93,6 +94,7 @@ namespace LazyDude.EditorTools
         {
             texts.Clear();
             owns.Clear();
+            rows.Clear();
             now = this;
             if (assets.Count == 0) return EditorUi.Hint("There are none here.");
             var data = assets.ToDictionary(a => a, a => new SerializedObject(a));
@@ -106,7 +108,7 @@ namespace LazyDude.EditorTools
             }
             table = EditorUi.Box("catalog__table");
             var head = EditorUi.Box("catalog__row catalog__row--head", EditorUi.Text("", "catalog__fold"), EditorUi.Text("Name", "catalog__name"), EditorUi.Box("catalog__own"), EditorUi.Box("catalog__live"), EditorUi.Box("catalog__edits"));
-            foreach (var column in columns.Where(c => c.width > 0f)) head.Add(Cell(column, new Label(column is ButtonColumn ? "" : column.title) { tooltip = column.tooltip }));
+            foreach (var column in columns.Where(c => c.width > 0f)) head.Add(Cell(column, EditorUi.Box("catalog__column", column is FieldColumn field ? EditorUi.Badge(PartLabels.Of(typeof(T), field.path)) : null, new Label(column is ButtonColumn ? "" : column.title) { tooltip = column.tooltip })));
             table.Add(head);
             foreach (var asset in assets) table.Add(Row(asset, data[asset]));
             var scroll = new ScrollView(ScrollViewMode.Horizontal);
@@ -158,8 +160,10 @@ namespace LazyDude.EditorTools
                 }));
             }
             row.Bind(data);
-            return EditorUi.Box("catalog__entry", row, whole);
+            return rows[asset] = EditorUi.Box("catalog__entry", row, whole);
         }
+
+        internal override VisualElement At(Object asset, string place) => asset is T one && rows.TryGetValue(one, out var row) ? row : null;
 
         // What it does is asked for when it is pressed: it may have been described anew since.
         Button Press(RowButton shown, Func<RowButton> now, T asset)

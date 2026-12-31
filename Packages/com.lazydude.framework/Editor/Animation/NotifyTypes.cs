@@ -54,7 +54,7 @@ namespace LazyDude.Animation.EditorTools
             var fields = new VisualElement();   // an element can be bound to one montage only
             var end = property.GetEndProperty();
             for (bool more = property.NextVisible(true); more && !SerializedProperty.EqualContents(property, end); more = property.NextVisible(false))
-                if (property.name != nameof(AnimNotify.time) && property.name != nameof(AnimNotifyState.duration)) fields.Add(new PropertyField(property.Copy()));
+                if (property.name != nameof(AnimNotify.time) && property.name != nameof(AnimNotifyState.duration)) fields.Add(EditorUi.Numbered(new PropertyField(property.Copy()), PartLabels.Of(montage.sections[section].notifies[notify].GetType(), property.name)));
             fields.Bind(serialized);
             if (changed != null) fields.TrackSerializedObjectValue(serialized, _ => changed());
             return fields;

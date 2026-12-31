@@ -42,6 +42,9 @@ namespace LazyDude.EditorTools
         /// <returns>False when the card has no such place; then it is offered above its content.</returns>
         internal virtual bool Offer(IReadOnlyCollection<Object> shared, Action<Object> own) => false;
 
+        /// <summary>The element that shows a place of an asset, such as a row; null for the card as a whole.</summary>
+        internal virtual VisualElement At(Object asset, string place) => null;
+
         internal const string OwnText = "Make Its Own…", OwnTip = "Copies it for this one alone. The others keep what they have.";
 
         internal static string Ids(IEnumerable<Object> assets) => string.Join(" ", assets.Select(a => a ? a.GetEntityId().ToString() : "-"));

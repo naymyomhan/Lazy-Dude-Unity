@@ -86,6 +86,28 @@ namespace LazyDude.EditorTools
             return badge;
         }
 
+        /// <summary>Only the digits of a number, where there is no room for more; its tooltip says all.</summary>
+        public static Label SmallBadge(PartLabel label)
+        {
+            var badge = Badge(label);
+            if (badge == null) return null;
+            badge.tooltip = $"{label.number} {badge.tooltip}";
+            badge.text = label.number.Substring(label.number.IndexOf('_') + 1);
+            badge.AddToClassList("badge--small");
+            return badge;
+        }
+
+        /// <summary>Number and name of a part, to click on.</summary>
+        internal static Button Chip(PartLabel label, Action<Button> click)
+        {
+            Button chip = null;
+            chip = new Button(() => click(chip)) { tooltip = label.says };
+            chip.AddToClassList("part-chip");
+            chip.Add(Badge(label));
+            chip.Add(new Label(label.title));
+            return chip;
+        }
+
         /// <summary>Says whether a class comes from a package or was written in this project.</summary>
         public static Label Origin(Type type)
         {
@@ -107,6 +129,14 @@ namespace LazyDude.EditorTools
         /// <summary>The field of a property, found by name.</summary>
         public static PropertyField Field(SerializedObject from, string name, string label = null) => new PropertyField(from.FindProperty(name), label) { name = name };
 
+        /// <summary>A field with the number of the part that it is; the field alone when it is none.</summary>
+        public static VisualElement Numbered(VisualElement field, PartLabel label)
+        {
+            if (label == null) return field;
+            field.AddToClassList("numbered__field");
+            return Box("numbered", field, Badge(label));
+        }
+
         /// <summary>Shows an element only while something is so.</summary>
         public static void Show(VisualElement element, bool visible) => element.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
 
@@ -115,6 +145,17 @@ namespace LazyDude.EditorTools
         {
             var section = Box("section", Text(title, "section__title"));
             foreach (var child in children) section.Add(child);
+            return section;
+        }
+
+        /// <summary>The same for a group that is a part with a number; null for one without.</summary>
+        public static VisualElement Section(string title, PartLabel label, params VisualElement[] children)
+        {
+            var section = Section(title, children);
+            if (label == null) return section;
+            var name = section[0];
+            name.RemoveFromHierarchy();
+            section.Insert(0, Box("section__head", Badge(label), name));
             return section;
         }
 

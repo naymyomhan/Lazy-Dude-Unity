@@ -9,6 +9,7 @@ using LazyDude.Tags;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
 namespace LazyDude.Tests
@@ -21,6 +22,20 @@ namespace LazyDude.Tests
         {
             protected override void Describe(CatalogPage page, CatalogSample entry) { }
             protected override bool Shows(CatalogSample entry) => entry.count == 7;
+        }
+
+        class FighterCatalog : DataCatalog<CatalogSample>
+        {
+            protected override void Describe(CatalogPage page, CatalogSample entry) => page.Moveset("Behaviour", entry.any as Moveset);
+            protected override bool Shows(CatalogSample entry) => entry.count > 0;
+        }
+
+        /// <summary>A move that only one with some count can do, and that needs more for its settings.</summary>
+        [Serializable] class Heavy : StateTask, IMoveNeeds
+        {
+            public int more = 5;
+            public string Missing(Object entry) => ((CatalogSample)entry).count >= more ? null : "needs more";
+            public string MissingForAny(Object entry) => ((CatalogSample)entry).count > 1 ? null : "needs two";
         }
 
         PartLabels labels;
@@ -49,7 +64,15 @@ namespace LazyDude.Tests
         }
 
         static PartMatch Match(Type type, string field = "", PartTest test = PartTest.IsSet, string value = "") => new PartMatch { type = type.FullName, field = field, test = test, value = value };
-        static T Save<T>(T asset, string name) where T : Object { AssetDatabase.CreateAsset(asset, $"{Folder}/{name}.asset"); return asset; }
+
+        // Creating an asset validates the labels, which are looked for again then.
+        T Save<T>(T asset, string name) where T : Object
+        {
+            AssetDatabase.CreateAsset(asset, $"{Folder}/{name}.asset");
+            PartLabels.Use(labels);
+            return asset;
+        }
+
         static Situation Asks(string name, string move) => new Situation { name = name, bands = { new MoveBand { choices = { new MoveChoice { move = move } } } } };
         List<string> Problems() { var found = new List<string>(); labels.Validate(found); return found; }
 
@@ -188,6 +211,93 @@ namespace LazyDude.Tests
             Assert.That(sorted.First(c => c.Type == typeof(WalkAroundTask)).Group, Is.EqualTo("Footwork"));
             Assert.That(sorted.First(c => c.Type == typeof(WaitTask)).Group, Is.EqualTo(""));
             Assert.That(sorted.FindIndex(c => c.Group == ""), Is.GreaterThan(sorted.FindLastIndex(c => c.Group != "")));
+        }
+
+        CatalogSample Fighter(string name, int count, Moveset set)
+        {
+            var fighter = Save(ScriptableObject.CreateInstance<CatalogSample>(), name);
+            (fighter.count, fighter.any) = (count, set);
+            return fighter;
+        }
+
+        [Test] public void WhatNoneCanDoIsNotOffered()
+        {
+            var set = Save(ScriptableObject.CreateInstance<Moveset>(), "Set");
+            var heir = Save(ScriptableObject.CreateInstance<Moveset>(), "Heir");
+            heir.basedOn = set;
+            heir.Changed();
+            var weak = Fighter("Weak", 1, heir);
+            Assert.That(Not(set), Is.EqualTo("Weak needs two"), "one who fights by a moveset that is based on it");
+            var strong = Fighter("Strong", 2, set);
+            Assert.That(Not(set), Is.EqualTo(""), "one that can do it is enough");
+            Assert.That(Not(heir), Is.EqualTo("Weak needs two"));
+            weak.any = strong.any = null;
+            Assert.That(Not(set), Is.EqualTo(""), "nobody is known");
+            Assert.That(PartGate.For(null)(typeof(Heavy)) + PartGate.For(weak)(typeof(Heavy)), Is.EqualTo(""), "in an asset that nothing is known about");
+
+            string Not(Moveset of) => MovesetGate.Of(MovesetGate.Users(of, new DataCatalog[] { new FighterCatalog() }))(typeof(Heavy));
+        }
+
+        [Test] public void AValueHasItsNumber()
+        {
+            Assert.That(PartLabels.Of(typeof(Situation), "cooldown")?.number, Is.EqualTo("VA_02"));
+            Assert.That(PartLabels.Of(typeof(MontageSection), "rate")?.number, Is.EqualTo("VA_03"));
+            Assert.That(PartLabels.Of(typeof(Situation), "when"), Is.Null, "only one of its values is a part");
+            Assert.That(PartLabels.Of(typeof(Situation), "chance") ?? PartLabels.Of(typeof(Move), "cooldown") ?? PartLabels.Of(null, "cooldown"), Is.Null);
+        }
+
+        [Test] public void MovesAreListedByKindAndFound()
+        {
+            var montage = Save(ScriptableObject.CreateInstance<MontageAsset>(), "Montage");
+            montage.sections = new[] { new MontageSection { name = "Leap", notifies = new AnimNotify[] { new LaunchWindow() } } };
+            var set = Save(ScriptableObject.CreateInstance<Moveset>(), "Set");
+            set.moves.Add(new Move { name = "Rest", does = new WaitTask() });
+            set.moves.Add(new Move { name = "Come", does = new ApproachTargetTask() });
+            set.moves.Add(new Move { name = "Around", does = new WalkAroundTask(), beside = { new PlayMontageTask { montage = montage } } });
+            set.situations.Add(Asks("In front", "Around"));
+            set.Changed();
+            Assert.That(MoveChoices.Sorted(set.AllMoves).Select(g => g.Key + ": " + string.Join(", ", g.Select(m => m.name))), Is.EqualTo(new[] { "Footwork: Around, Come", "Other Moves: Rest" }), "one with a number first");
+            Assert.That(new MoveParts(set).Of(set.moves[2]).Select(f => f.ToString()), Is.EqualTo(new[] { "Montage › Leap" }), "in the asset that the move plays");
+
+            var window = MovesetWindow.Open(set);
+            try
+            {
+                Assert.That(window.Find(""), Is.EqualTo(new[] { "Around", "Come", "Rest" }));
+                foreach (string text in new[] { "aro", "MV_01", "go around", "MV_02", "WalkAround" }) Assert.That(window.Find(text), Is.EqualTo(new[] { "Around" }), text);
+                Assert.That(window.Find("nothing like it"), Is.Empty);
+            }
+            finally { window.Close(); }
+        }
+
+        [Test] public void APageBeginsWithWhatItIsMadeOf()
+        {
+            var set = Save(ScriptableObject.CreateInstance<Moveset>(), "Set");
+            set.moves.Add(new Move { name = "Around", does = new WalkAroundTask() });
+            set.situations.Add(Asks("In front", "Around"));
+            set.situations[0].cooldown = 2f;
+            set.Changed();
+            var fighter = Fighter("Fighter", 1, set);
+            var window = ScriptableObject.CreateInstance<CatalogWindow>();
+            try
+            {
+                var catalog = new FighterCatalog();
+                window.Show();
+                window.Begin(new DataCatalog[] { catalog }, null);
+                window.Select(catalog, fighter, false);
+                Assert.That(Chips(), Is.Empty, "no group is meant for it");
+                labels.groups[0].onPages = true;
+                window.Select(catalog, fighter, false);
+                Assert.That(Chips(), Is.EqualTo(new[] { "MV_01 Go Around" }));
+
+                var card = CatalogPage.Of(catalog, fighter).Cards.OfType<MovesetCard>().Single();
+                card.Build();
+                var row = card.At(set, "Around");
+                Assert.That(row, Is.Not.Null.And.SameAs(card.At(set, "In front")), "a move is shown where it is chosen");
+                Assert.That(card.At(set, "Gone") ?? card.At(fighter, "Around"), Is.Null);
+            }
+            finally { window.Close(); }
+
+            string[] Chips() => window.rootVisualElement.Query(null, "part-chip").ToList().Select(c => string.Join(" ", c.Query<Label>().ToList().Select(l => l.text))).ToArray();
         }
 
         [Test] public void TheWindowShowsAndFilters()

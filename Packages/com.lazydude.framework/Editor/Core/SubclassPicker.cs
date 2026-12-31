@@ -44,7 +44,7 @@ namespace LazyDude.EditorTools
             pick.clicked += () =>
             {
                 var now = property.managedReferenceValue?.GetType();
-                var choices = PartPicker.For(baseType).ToList();
+                var choices = PartPicker.For(baseType, property.serializedObject.targetObject).ToList();
                 foreach (var choice in choices) choice.IsNow = choice.Type == now;
                 PartPicker.Show(pick, choices.Prepend(new PartChoice { Name = "None", IsNow = now == null }), choice => Set(choice.Type));
             };
@@ -72,7 +72,7 @@ namespace LazyDude.EditorTools
                 marks.Clear();
                 if (PartLabels.Of(type) is { } part) { marks.Add(EditorUi.Badge(part)); marks.Add(EditorUi.Origin(type)); }
                 pick.EnableInClassList("picker__type--none", type == null);
-                foreach (var child in Children(property)) body.Add(new PropertyField(child));
+                foreach (var child in Children(property)) body.Add(EditorUi.Numbered(new PropertyField(child), PartLabels.Of(type, child.name)));
                 body.style.display = body.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
                 body.Bind(property.serializedObject);
             }
