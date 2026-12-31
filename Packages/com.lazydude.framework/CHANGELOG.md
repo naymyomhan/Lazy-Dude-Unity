@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.48.0] - 2027-01-01
+
+- New: a small picture for every move and every window of a montage that strikes, in the menus that choose one and in the
+  **Parts** window. The one that is marked in a menu, or selected in Parts, moves.
+- New: derive from `PartPictures` to draw pictures for your own classes, with the strokes and figures of `PartStage`.
+
 ## [0.47.0] - 2027-01-01
 
 - New: every page of the **Data Catalog** begins with a map of the files that the entry is made of: what each is for, which one leads

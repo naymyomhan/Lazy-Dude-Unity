@@ -391,8 +391,9 @@
 .parts__group .badge { margin-right: 4px; }
 .parts__group--off { opacity: 0.4; }
 .parts__row { flex-direction: row; align-items: center; padding: 0 6px; }
-.parts__row > #title { flex-shrink: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
-.parts__row > #used { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin-left: 8px; -unity-text-align: middle-right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; opacity: 0.6; }
+.parts__row > .origin { flex-shrink: 0; }
+.parts__row > #title { flex-shrink: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.parts__row > #used { flex-grow: 1; flex-shrink: 1000; flex-basis: auto; min-width: 0; margin-left: 8px; -unity-text-align: middle-right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; opacity: 0.6; }
 .parts__row--missing > #title { opacity: 0.45; }
 .parts__title { flex-direction: row; align-items: center; margin: 8px 0 4px 0; }
 .parts__title > #title { font-size: 15px; -unity-font-style: bold; flex-shrink: 1; white-space: normal; }
@@ -445,3 +446,15 @@
 /* The phases of an attack in a table. */
 .move-strip { height: 11px; border-radius: 2px; background-color: rgba(128, 128, 128, 0.18); overflow: hidden; }
 .move-strip__piece { position: absolute; top: 0; bottom: 0; }
+
+/* Small moving pictures of what a part does. They are light on dark in both themes. */
+.part-picture { flex-shrink: 0; width: 220px; height: 132px; margin: 2px 0 6px 0; border-radius: 5px; background-color: rgb(38, 40, 45); overflow: hidden; }
+.part-picture--small { width: 50px; height: 30px; margin: 0 7px 0 0; border-radius: 3px; }
+.part-picture--none { background-color: rgba(128, 128, 128, 0.12); }
+.parts__row > .part-picture--none { background-color: rgba(0, 0, 0, 0); }
+.part-picker__row { flex-direction: row; align-items: center; }
+.part-picker__words { flex-grow: 1; flex-shrink: 1; flex-basis: 0; }
+.part-picker__all { flex-grow: 1; flex-shrink: 1; flex-direction: row; }
+.part-picker__beside { width: 230px; flex-shrink: 0; margin-left: 6px; padding: 0 4px; }
+.part-picker__title { -unity-font-style: bold; font-size: 13px; padding: 2px 0; white-space: normal; }
+.part-picker__all-says { white-space: normal; padding: 0; }

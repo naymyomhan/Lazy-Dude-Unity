@@ -25,6 +25,8 @@ namespace LazyDude.EditorTools
         IReadOnlyList<DataCatalog> catalogs;
         List<PartLabel> shown = new List<PartLabel>();
         VisualElement filters, side;
+        PartPictureView moving;
+        PartPicture moved;
         ListView list;
         double lookAt;
 
@@ -69,7 +71,7 @@ namespace LazyDude.EditorTools
             search.style.width = StyleKeyword.Auto;
             search.RegisterValueChangedCallback(e => { text = e.newValue; Filter(); });
             filters = EditorUi.Box("parts__groups");
-            list = new ListView { fixedItemHeight = 25f, selectionType = SelectionType.Single, makeItem = () => EditorUi.Box("parts__row"), bindItem = Bind };
+            list = new ListView { fixedItemHeight = 34f, selectionType = SelectionType.Single, makeItem = () => EditorUi.Box("parts__row"), bindItem = Bind };
             list.AddToClassList("tool__list");
             list.selectionChanged += _ => { if (list.selectedIndex >= 0) Select(shown[list.selectedIndex].number); };
             side = new ScrollView();
@@ -138,6 +140,7 @@ namespace LazyDude.EditorTools
             var label = shown[index];
             row.Clear();
             row.EnableInClassList("parts__row--missing", label.state != PartState.Built);
+            row.Add(new PartPictureView(PartPictures.Of(label), false));
             row.Add(EditorUi.Badge(label));
             row.Add(new Label(label.title) { name = "title" });
             if (OriginOf(label) != null) row.Add(EditorUi.Origin(label.Type));
@@ -169,6 +172,12 @@ namespace LazyDude.EditorTools
             if (label == null) { side.Add(EditorUi.Hint("Nothing fits what is typed and switched on.")); return; }
             var group = PartLabels.GroupOf(label);
             side.Add(EditorUi.Box("parts__title", EditorUi.Badge(label), new Label(label.title) { name = "title" }, OriginOf(label) != null ? EditorUi.Origin(label.Type) : null));
+            if (PartPictures.Of(label) is { } picture)
+            {
+                // It goes on moving while the rest is told anew.
+                if (moving == null || moved != picture) (moving, moved) = (new PartPictureView(picture, true), picture);
+                side.Add(moving);
+            }
             if (label.says != "") side.Add(EditorUi.Text(label.says, "parts__says"));
             if (group != null) side.Add(Fact("Kind", group.says == "" ? group.name : $"{group.name}: {group.says}"));
             if (label.where != "") side.Add(Fact("Set in", label.where));

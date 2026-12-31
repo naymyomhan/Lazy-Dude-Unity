@@ -316,5 +316,38 @@ namespace LazyDude.Tests
             }
             finally { Object.DestroyImmediate(window); }
         }
+
+        [Test] public void EveryPictureCanBeDrawnAtAnyMoment()
+        {
+            var pictures = TypeCache.GetTypesDerivedFrom<PartPictures>().Where(t => t.Assembly.GetName().Name.StartsWith("LazyDude") && !t.IsAbstract).SelectMany(t => ((PartPictures)Activator.CreateInstance(t)).All).ToList();
+            Assert.That(pictures.Select(p => (p.Type, p.Field)), Is.Unique);
+            foreach (var picture in pictures)
+            {
+                if (picture.Field != "") Assert.That(PartTypes.Field(picture.Type, picture.Field), Is.Not.Null, picture.Type.Name + "." + picture.Field);
+                using var painter = new Painter2D();
+                for (float time = 0f; time <= 1f; time += 0.05f) picture.Draw(new PartStage(painter, new Rect(0f, 0f, 220f, 132f)), time);
+            }
+        }
+
+        // What an ability or a montage looks like is up to whoever chooses it.
+        [Test] public void EveryMoveOfThePackageHasAPicture()
+            => Assert.That(PartTypes.Of(typeof(StateTask)).Where(t => typeof(IMoveTask).IsAssignableFrom(t) && t.Assembly.GetName().Name.StartsWith("LazyDude") && PartPictures.Of(t) == null && t != typeof(ActivateAbilityTask) && t != typeof(PlayMontageTask)).Select(t => t.Name), Is.Empty);
+
+        [Test] public void TheMenuShowsThePictureOfWhatIsMarked()
+        {
+            var picker = ScriptableObject.CreateInstance<PartPicker>();
+            picker.Fill(PartPicker.For(typeof(StateTask)), _ => { });
+            picker.Find("MV_01");
+            Assert.That(picker.rootVisualElement.Query<PartPictureView>().ToList().Count, Is.EqualTo(2), "a small one in the row, a moving one beside it");
+            Assert.That(picker.rootVisualElement.Q<Label>(className: "part-picker__title").text, Is.EqualTo("Go Around"));
+            Assert.That(PartPictures.Of(labels.labels[0]), Is.SameAs(PartPictures.Of(typeof(WalkAroundTask))));
+            Assert.That(PartPictures.Of(labels.labels[2]), Is.Null, "it is not built");
+            Object.DestroyImmediate(picker);
+            // Where nothing has a picture the menu stays as narrow as it was.
+            var plain = ScriptableObject.CreateInstance<PartPicker>();
+            plain.Fill(new[] { new PartChoice { Name = "Plain" } }, _ => { });
+            Assert.That(plain.rootVisualElement.Q<PartPictureView>(), Is.Null);
+            Object.DestroyImmediate(plain);
+        }
     }
 }

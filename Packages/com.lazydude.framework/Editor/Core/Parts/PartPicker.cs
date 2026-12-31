@@ -31,6 +31,9 @@ namespace LazyDude.EditorTools
             return new PartChoice { Type = type, Label = label, Name = label?.title ?? SubclassPicker.NameOf(type, kind), Says = label?.says ?? "", Group = group?.name ?? "" };
         }
 
+        /// <summary>What it looks like; null when nobody has drawn it.</summary>
+        internal PartPicture Picture => Label != null ? PartPictures.Of(Type) ?? PartPictures.Of(Label) : PartPictures.Of(Type);
+
         internal bool Has(string text) => text == "" || Name.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0 || Says.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0
             || Label != null && Label.number.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0 || Type != null && Type.Name.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0;
     }
@@ -41,7 +44,7 @@ namespace LazyDude.EditorTools
     /// </summary>
     public sealed class PartPicker : EditorWindow
     {
-        const float Width = 380f, Height = 400f, HeadHeight = 24f, RowHeight = 25f, TallRow = 41f;
+        const float Width = 380f, Beside = 236f, Height = 400f, HeadHeight = 24f, RowHeight = 25f, TallRow = 41f, PictureRow = 43f;
         const string Rest = "Others";
 
         List<PartChoice> choices;
@@ -49,6 +52,8 @@ namespace LazyDude.EditorTools
         readonly List<(PartChoice choice, VisualElement row)> rows = new List<(PartChoice, VisualElement)>();
         ToolbarSearchField search;
         ScrollView list;
+        PartPictureView picture;   // of the one that is marked; null when none has any
+        Label heading, about;
         int at = -1;
 
         /// <summary>Opens below a button.</summary>
@@ -58,8 +63,8 @@ namespace LazyDude.EditorTools
             var picker = CreateInstance<PartPicker>();
             picker.Fill(choices, chosen);
             var area = GUIUtility.GUIToScreenRect(below.worldBound);
-            float needs = 40f + picker.choices.Sum(c => c.Says == "" && c.Not == "" ? RowHeight : TallRow) + picker.choices.Select(c => c.Group).Distinct().Count() * HeadHeight;
-            picker.ShowAsDropDown(area, new Vector2(Mathf.Max(area.width, Width), Mathf.Min(needs, Height)));
+            float needs = 40f + picker.choices.Sum(c => c.Picture != null ? PictureRow : c.Says == "" && c.Not == "" ? RowHeight : TallRow) + picker.choices.Select(c => c.Group).Distinct().Count() * HeadHeight;
+            picker.ShowAsDropDown(area, new Vector2(Mathf.Max(area.width, Width) + (picker.picture != null ? Beside : 0f), picker.picture != null ? Mathf.Clamp(needs, 250f, Height) : Mathf.Min(needs, Height)));
             picker.search.Focus();
         }
 
@@ -87,7 +92,13 @@ namespace LazyDude.EditorTools
             search.RegisterValueChangedCallback(_ => Build());
             list = new ScrollView();
             list.AddToClassList("tool__grow");
-            var root = EditorUi.Box("part-picker", search, list);
+            var all = EditorUi.Box("part-picker__all", list);
+            if (choices.Exists(c => c.Picture != null))
+            {
+                picture = new PartPictureView(null, true);
+                all.Add(EditorUi.Box("part-picker__beside", picture, heading = EditorUi.Text("", "part-picker__title"), about = EditorUi.Text("", "part-picker__all-says")));
+            }
+            var root = EditorUi.Box("part-picker", search, all);
             // Before the field takes the arrow keys for itself.
             root.RegisterCallback<KeyDownEvent>(OnKey, TrickleDown.TrickleDown);
             rootVisualElement.Add(root);
@@ -117,7 +128,8 @@ namespace LazyDude.EditorTools
         {
             var head = EditorUi.Box("part-picker__head", EditorUi.Badge(choice.Label), EditorUi.Text(choice.Name, "part-picker__name"), choice.Type == null ? null : EditorUi.Origin(choice.Type));
             string below = choice.Not != "" ? choice.Not : choice.Says;
-            var row = EditorUi.Box("part-picker__row", head, below == "" ? null : EditorUi.Text(below, "part-picker__says"));
+            var words = EditorUi.Box("part-picker__words", head, below == "" ? null : EditorUi.Text(below, "part-picker__says"));
+            var row = EditorUi.Box("part-picker__row", picture == null ? null : new PartPictureView(choice.Picture, false), words);
             row.EnableInClassList("part-picker__row--not", choice.Not != "");
             row.tooltip = choice.Not == "" ? choice.Says : $"{choice.Says}\n{choice.Not}";
             int index = rows.Count;
@@ -131,6 +143,12 @@ namespace LazyDude.EditorTools
         {
             at = index;
             for (int i = 0; i < rows.Count; i++) rows[i].row.EnableInClassList("part-picker__row--at", i == at);
+            if (picture != null)
+            {
+                var choice = at >= 0 ? rows[at].choice : null;
+                picture.Show(choice?.Picture);
+                (heading.text, about.text) = (choice?.Name ?? "", choice == null ? "Point at one to see what it does." : choice.Not == "" ? choice.Says : $"{choice.Says}\n\n{choice.Not}");
+            }
             if (at >= 0 && scroll) list.schedule.Execute(() => { if (at >= 0 && at < rows.Count) list.ScrollTo(rows[at].row); });
         }
 
