@@ -23,6 +23,12 @@ namespace LazyDude.Gameplay
         /// <summary>Degrees per second that it can turn after its target. 0: it does not follow.</summary>
         [Min(0f), Tooltip("Degrees per second that it can turn after its target. Once it has passed the target it never turns back. 0: it flies to where the target was when it started.")]
         public float turnRate;
+        /// <summary>Seconds before it arrives when it stops following: from there on it flies straight. 0: it follows until it has passed.</summary>
+        [Min(0f), Tooltip("Seconds before it arrives when it stops following: from there on it flies straight, so whoever gets out of its way then is safe. The same from near and far. 0: it follows until it has passed.")]
+        public float commitsBefore;
+        /// <summary>How far ahead of a target that moves it aims: 0 at where it is, 1 at where it will be when it arrives.</summary>
+        [Range(0f, 1f), Tooltip("How far ahead of a target that moves it aims. 0: at where the target is, so running aside is enough to get away. 1: at where the target will be if it goes on like this.")]
+        public float aimsAhead;
         /// <summary>Seconds until it is gone, if it meets nothing.</summary>
         [Min(0.1f), Tooltip("Seconds until it is gone, if it meets nothing.")]
         public float lifetime = 4f;
@@ -59,10 +65,21 @@ namespace LazyDude.Gameplay
             return (flat / far + Vector3.up * slope).normalized;
         }
 
+        /// <summary>Where to aim at a target that moves: as far ahead of it as <see cref="aimsAhead"/> says.</summary>
+        /// <param name="velocity">Of the target, in metres per second.</param>
+        public Vector3 Ahead(Vector3 from, Vector3 target, Vector3 velocity)
+        {
+            Vector3 ahead = target;
+            // The farther ahead it aims, the longer it flies. What outruns it is never met, so this has an end.
+            for (int i = 0; i < 4 && aimsAhead > 0f; i++) ahead = target + velocity * (aimsAhead * Mathf.Min(Vector3.Distance(from, ahead) / speed, lifetime));
+            return ahead;
+        }
+
         void IValidated.Validate(List<string> problems)
         {
             if (look && look.GetComponentInChildren<Collider>(true)) problems.Add($"{look.name} has a collider. Remove it: Radius and Width say what touches, and a collider would push the characters.");
             if (touches == 0) problems.Add("Touches is empty, so it flies through everybody. Choose the layers of the bodies.");
+            if (commitsBefore > 0f && turnRate <= 0f) problems.Add("Commits Before does nothing: with a Turn Rate of 0 it never follows. Give it a Turn Rate, or set Commits Before to 0.");
             if ((touches & stoppedBy) != 0) problems.Add("A layer is in Touches and in Stopped By. Keep it in one of them.");
         }
     }

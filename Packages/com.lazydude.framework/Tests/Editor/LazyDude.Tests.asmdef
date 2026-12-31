@@ -9,6 +9,7 @@
         "LazyDude.Animation.Editor",
         "LazyDude.Core.Editor",
         "LazyDude.Gameplay",
+        "LazyDude.Gameplay.Editor",
         "LazyDude.Abilities",
         "LazyDude.AI",
         "LazyDude.AI.Editor",

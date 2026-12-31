@@ -49,6 +49,8 @@ namespace LazyDude.Gameplay
         public Transform target;
         /// <summary>The place on the target that it follows, as seen from the target.</summary>
         public Vector3 targetOffset;
+        /// <summary>How the target moves now, in metres per second, for one that <see cref="ProjectileAsset.aimsAhead">aims ahead</see>. On its way it sees that by itself.</summary>
+        public Vector3 targetVelocity;
         /// <summary>Degrees beside its aim, around the vertical: one of several that spread out.</summary>
         public float aside;
         /// <summary>Degrees that a wide one is tilted around its way.</summary>
@@ -76,6 +78,8 @@ namespace LazyDude.Gameplay
     {
         // One that turns or falls goes in such short steps that its way is the same at every frame rate.
         const float StepsPerSecond = 120f;
+        // Seconds in which it sees most of a change in how its target moves; what is faster than this was put somewhere else.
+        const float SeesWithin = 0.05f, FastestTarget = 25f;
 
         static readonly Dictionary<ProjectileAsset, Stack<Projectile>> resting = new Dictionary<ProjectileAsset, Stack<Projectile>>();
         static readonly List<Projectile> flying = new List<Projectile>();
@@ -93,7 +97,7 @@ namespace LazyDude.Gameplay
         public ProjectileAsset Asset { get; private set; }
         /// <summary>Its way in metres per second.</summary>
         public Vector3 Velocity { get; private set; }
-        /// <summary>It still follows its target.</summary>
+        /// <summary>It still follows its target: it has neither <see cref="ProjectileAsset.commitsBefore">committed</see> nor passed it.</summary>
         public bool Follows { get; private set; }
         /// <summary>Hears what it touches.</summary>
         public IProjectileHandler Handler => launch.handler;
@@ -109,21 +113,55 @@ namespace LazyDude.Gameplay
 
         ProjectileLaunch launch;
         TrailRenderer[] trails;
+        Vector3 targetSeen, size;
         float age, owed;
         int startFrame;
         bool faced;
 
         /// <summary>Lets one go.</summary>
         /// <returns>Null when it starts inside of something that stops it.</returns>
-        public static Projectile Launch(in ProjectileLaunch launch)
+        public static Projectile Launch(in ProjectileLaunch launch) => Launch(launch, null);
+
+        /// <summary>Lets one go that was seen before, see <see cref="Hold"/>.</summary>
+        internal static Projectile Launch(in ProjectileLaunch launch, Projectile held)
         {
             var asset = launch.asset;
-            Vector3 way = Quaternion.AngleAxis(launch.aside, Vector3.up) * asset.Aim(launch.from, launch.to);
-            Physics.SyncTransforms();
-            if (Physics.CheckSphere(launch.from, asset.radius, asset.stoppedBy, QueryTriggerInteraction.Ignore)) { PlayImpact(asset, launch.from, -way); return null; }
-            var projectile = Take(asset);
+            Vector3 to = launch.target ? asset.Ahead(launch.from, launch.to, launch.targetVelocity) : launch.to;
+            Vector3 way = Quaternion.AngleAxis(launch.aside, Vector3.up) * asset.Aim(launch.from, to);
+            if (StartsInWall(asset, launch.from))
+            {
+                PlayImpact(asset, launch.from, -way);
+                if (held) held.Rest();
+                return null;
+            }
+            var projectile = held ? held : Take(asset);
             projectile.Begin(launch, way * asset.speed);
             return projectile;
+        }
+
+        /// <summary>Whether one that starts here is inside of something that stops it.</summary>
+        internal static bool StartsInWall(ProjectileAsset asset, Vector3 from)
+        {
+            Physics.SyncTransforms();
+            return Physics.CheckSphere(from, asset.radius, asset.stoppedBy, QueryTriggerInteraction.Ignore);
+        }
+
+        /// <summary>One that is only seen: it stays where it is put and touches nothing, until it is launched or rests.</summary>
+        internal static Projectile Hold(ProjectileAsset asset)
+        {
+            var projectile = Take(asset);
+            projectile.enabled = false;
+            foreach (var trail in projectile.trails) trail.emitting = false;
+            projectile.gameObject.SetActive(true);
+            return projectile;
+        }
+
+        /// <summary>Puts one that is held somewhere.</summary>
+        /// <param name="share">Of its usual size.</param>
+        internal void Show(Vector3 place, Quaternion rotation, float share)
+        {
+            transform.SetPositionAndRotation(place, rotation);
+            transform.localScale = size * share;
         }
 
         static Projectile Take(ProjectileAsset asset)
@@ -135,6 +173,7 @@ namespace LazyDude.Gameplay
             projectile.name = asset.name;
             projectile.Asset = asset;
             projectile.trails = projectile.GetComponentsInChildren<TrailRenderer>(true);
+            projectile.size = projectile.transform.localScale;
             return projectile;
         }
 
@@ -144,13 +183,18 @@ namespace LazyDude.Gameplay
             Velocity = velocity;
             (age, faced, Follows, startFrame) = (0f, false, launch.target && Asset.turnRate > 0f, Time.frameCount);
             owed = launch.late;
+            if (Follows) targetSeen = TargetPlace;
+            transform.localScale = size;
             Place(launch.from);
+            enabled = true;
             gameObject.SetActive(true);
-            foreach (var trail in trails) trail.Clear();
+            foreach (var trail in trails) { trail.emitting = true; trail.Clear(); }
             flying.Add(this);
         }
 
         void Place(Vector3 position) => transform.SetPositionAndRotation(position, Quaternion.LookRotation(Velocity) * Quaternion.Euler(0f, 0f, launch.roll));
+
+        Vector3 TargetPlace => launch.target.TransformPoint(launch.targetOffset);
 
         void OnDisable() => flying.Remove(this);
 
@@ -158,12 +202,27 @@ namespace LazyDude.Gameplay
         void LateUpdate()
         {
             // In the frame it starts in, only what is left of it.
-            Fly(startFrame == Time.frameCount ? launch.late : Time.deltaTime + owed);
+            if (startFrame == Time.frameCount) Go(launch.late);
+            else Fly(Time.deltaTime + owed);
             owed = 0f;
         }
 
         /// <summary>Goes on for so many seconds. It does so by itself in every frame.</summary>
         internal void Fly(float dt)
+        {
+            if (Follows && launch.target && dt > 0f) Watch(dt);
+            Go(dt);
+        }
+
+        // How the target moves, seen from where it was.
+        void Watch(float dt)
+        {
+            Vector3 now = TargetPlace, moves = (now - targetSeen) / dt;
+            targetSeen = now;
+            if (moves.sqrMagnitude < FastestTarget * FastestTarget) launch.targetVelocity = Vector3.Lerp(launch.targetVelocity, moves, 1f - Mathf.Exp(-dt / SeesWithin));
+        }
+
+        void Go(float dt)
         {
             dt = Mathf.Min(dt, Asset.lifetime - age);
             if (dt <= 0f) { if (age >= Asset.lifetime) Rest(); return; }
@@ -185,11 +244,27 @@ namespace LazyDude.Gameplay
         void Turn(float dt)
         {
             if (!launch.target) { Follows = false; return; }
-            Vector3 to = launch.target.TransformPoint(launch.targetOffset) - transform.position;
+            Vector3 place = TargetPlace, to = place - transform.position;
             bool ahead = Vector3.Dot(to, Velocity) > 0f;
             faced |= ahead;
-            if (faced && !ahead) { Follows = false; return; }   // it has passed its target
-            Velocity = Vector3.RotateTowards(Velocity, to, Asset.turnRate * Mathf.Deg2Rad * dt, 0f).normalized * Velocity.magnitude;
+            if (faced && !ahead || ArrivesWithin(Asset.commitsBefore, to)) { Follows = false; return; }   // it has passed its target, or flies straight from here on
+            Velocity = Vector3.RotateTowards(Velocity, Asset.Ahead(transform.position, place, launch.targetVelocity) - transform.position, Asset.turnRate * Mathf.Deg2Rad * dt, 0f).normalized * Velocity.magnitude;
+        }
+
+        // Whether it touches the target so soon if both go on as they do now: the target stands still then and it comes with the difference.
+        bool ArrivesWithin(float seconds, Vector3 to)
+        {
+            if (seconds <= 0f) return false;
+            Vector3 closing = Velocity - launch.targetVelocity;
+            float speed = closing.magnitude;
+            if (speed < 0.01f) return false;
+            // One that comes beside it still commits.
+            if (Vector3.Dot(to, closing) > 0f && to.sqrMagnitude <= speed * speed * seconds * seconds) return true;
+            var (left, right) = Edge;
+            int count = left == right ? Physics.SphereCastNonAlloc(transform.position, Asset.radius, closing / speed, found, speed * seconds, Asset.touches, QueryTriggerInteraction.Collide)
+                : Physics.CapsuleCastNonAlloc(left, right, Asset.radius, closing / speed, found, speed * seconds, Asset.touches, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < count; i++) if (found[i].collider.transform.IsChildOf(launch.target)) return true;
+            return false;
         }
 
         // False when it ended on the way.
@@ -228,7 +303,7 @@ namespace LazyDude.Gameplay
             Rest();
         }
 
-        static void PlayImpact(ProjectileAsset asset, Vector3 place, Vector3 normal)
+        internal static void PlayImpact(ProjectileAsset asset, Vector3 place, Vector3 normal)
         {
             OneShot.Play(asset.impact, place, Quaternion.LookRotation(normal));
             asset.impactSound.Play(place);
@@ -238,7 +313,7 @@ namespace LazyDude.Gameplay
         public void Rest()
         {
             if (!gameObject.activeSelf) return;
-            launch.handler = null;
+            (launch.handler, launch.target) = (null, null);
             flying.Remove(this);
             gameObject.SetActive(false);
             resting[Asset].Push(this);

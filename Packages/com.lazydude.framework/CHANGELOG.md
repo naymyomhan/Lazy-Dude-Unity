@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.40.0] - 2026-12-31
+
+- New: **hovering projectiles**. A Hovering Projectiles asset (`HoverAsset`) says how many appear around a character, in which
+  shape (arc, bowl, circle, line or places of your own), how long they hover, in which order they go and how one warns before
+  it does. A **Hover** window of a montage calls them. They go on by themselves (`Hovering`): the character can walk and strike
+  meanwhile. Its script implements `IHoverOwner` and keeps the group, to break it. The inspector shows places and order.
+- New: a projectile can stop following a fixed time before it arrives (**Commits Before**), so that it can be dodged at the
+  same moment from near and far, and it can aim ahead of a target that moves (**Aims Ahead**). Its inspector shows the flight
+  as a bar on which that moment is dragged. `ProjectileLaunch.targetVelocity` tells how the target moves at the start.
+  Assets that exist fly as before.
+
 ## [0.39.0] - 2026-12-31
 
 - New: a walk around the target can be told its side (**Side** of Walk Around and Circle Target, `SideChoice`): Either, which is

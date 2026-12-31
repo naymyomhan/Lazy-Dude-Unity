@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.39.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.40.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -238,7 +238,12 @@ in the inspector of an attack, put a `MontagePicture` there and call `Show(monta
 A **Launch** window lets projectiles go: the first one where it opens, the others evenly until it closes. What flies is a
 **Projectile** (**Create > LazyDude > Projectile**): its look, its speed, whether it falls, whether it turns after its target,
 how thick and how wide it is. The character implements `ILauncher` and says whom at; an `IProjectileHandler` decides what a
-touch does. `Projectile.Launch` lets one go without a montage.
+touch does. `Projectile.Launch` lets one go without a montage. **Commits Before** ends the following a fixed time before it
+arrives: that is the moment to dodge. **Aims Ahead** aims at where a target that runs will be.
+
+A **Hover** window calls projectiles that hover around the character first and then go one after the other, whatever it does
+meanwhile. How many, in which shape and in which order is in a **Hovering Projectiles** asset. The character implements
+`IHoverOwner`; it can `Break` the group, for example when its stance breaks.
 
 For more, next to the Animator of a Humanoid:
 
