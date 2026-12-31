@@ -164,12 +164,14 @@ namespace LazyDude.AI
 
         /// <summary>The nearest and the farthest it wants to be, from middle to middle.</summary>
         protected abstract (float min, float max) Distance { get; }
+        /// <summary>To which side it begins; null when it does not mean to go around, so that nobody remembers a side either.</summary>
+        protected virtual SideChoice? Begins => SideChoice.Either;
 
         /// <inheritdoc/>
         protected internal override TaskResult OnEnter()
         {
             if (Agent == null) return TaskResult.Failed;
-            walk = new CircleWalk(Owner, Agent);
+            walk = new CircleWalk(Owner, Agent, Begins?.After(Tree.Moves?.LastSide ?? 0) ?? 0);
             if (Agent.Target) Agent.LookAt = Agent.Target.position;
             return TaskResult.Running;
         }
@@ -179,7 +181,7 @@ namespace LazyDude.AI
         {
             if (!Agent.Target) return TaskResult.Failed;
             var (min, max) = Distance;
-            walk.Step(min, max);
+            if (walk.Step(min, max) && Begins != null) Tree.Moves?.WentTo(walk.Side);
             return TaskResult.Running;
         }
 
@@ -196,11 +198,16 @@ namespace LazyDude.AI
         /// <summary>Farther than this it comes closer.</summary>
         [Tooltip("Farther than this it comes closer; from middle to middle.")]
         [Min(0f)] public float maxDistance = 4f;
+        /// <summary>To which side it goes. A wall, an edge and its place in a crowd come first.</summary>
+        [Tooltip("To which side it goes, seen from itself. A wall, an edge and its place in a crowd come first: there it turns back.")]
+        public SideChoice side;
 
         /// <inheritdoc/>
         protected override (float min, float max) Distance => (minDistance, maxDistance);
         /// <inheritdoc/>
-        public override string Describe() => $"circle target at {minDistance:0.#} to {maxDistance:0.#} m";
+        protected override SideChoice? Begins => side;
+        /// <inheritdoc/>
+        public override string Describe() => $"circle target at {minDistance:0.#} to {maxDistance:0.#} m{(side == SideChoice.Either ? "" : " " + side.InWords())}";
         /// <inheritdoc/>
         public override void Validate(List<string> problems) { if (minDistance > maxDistance) problems.Add("Circle Target: Min Distance must not be larger than Max Distance."); }
     }

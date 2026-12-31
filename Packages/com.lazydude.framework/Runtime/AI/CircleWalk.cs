@@ -3,8 +3,8 @@ using UnityEngine;
 namespace LazyDude.AI
 {
     /// <summary>
-    /// The steps of somebody who goes around its target at a distance and keeps looking at it. It chooses a side when it
-    /// begins and stays on it until a wall or an edge is in the way. Along an edge that leaves its circle it goes on as
+    /// The steps of somebody who goes around its target at a distance and keeps looking at it. It begins to the side that it
+    /// is told, or to one by luck, and stays on it until a wall or an edge is in the way. Along an edge that leaves its circle it goes on as
     /// near to the circle as the ground allows. It turns back only when there is room to go on the other side. When there is
     /// none it goes to and fro between its two distances, so that it never just stands there. Too near or too far, it goes
     /// back to the middle between its two distances, so it does not cling to the limit it has just crossed. Around a target
@@ -31,8 +31,11 @@ namespace LazyDude.AI
         Transform known;
         CrowdRing ring;
 
-        /// <summary>A walk that begins now, to a side by luck.</summary>
-        public CircleWalk(GameObject owner, IAgent agent) => (this.owner, this.agent, Side) = (owner, agent, Random.value < 0.5f ? 1 : -1);
+        /// <summary>A walk that begins now.</summary>
+        /// <param name="owner">Who goes.</param>
+        /// <param name="agent">Its AI.</param>
+        /// <param name="side">Where to: 1 to its own right, -1 to its left, 0 by luck. See <see cref="SideChoice"/>.</param>
+        public CircleWalk(GameObject owner, IAgent agent, int side = 0) => (this.owner, this.agent, Side) = (owner, agent, side != 0 ? (int)Mathf.Sign(side) : Random.value < 0.5f ? 1 : -1);
 
         /// <summary>1 when it goes to its own right, -1 to its left.</summary>
         public int Side { get; private set; }

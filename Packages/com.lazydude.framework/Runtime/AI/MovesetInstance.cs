@@ -181,6 +181,8 @@ namespace LazyDude.AI
         public string LastMove { get; private set; }
         /// <summary>Seconds it has gone without an attack while its target was near; see <see cref="Moveset.longestRest"/>.</summary>
         public float Rested { get; private set; }
+        /// <summary>The side it went to last in this fight, around its target or beside it: 1 its own right, -1 its left, 0 none yet. For <see cref="SideChoice"/>.</summary>
+        public int LastSide { get; private set; }
 
         internal MovesetInstance(StateTreeInstance tree, StateTreeState state, IFighter fighter, MoveMemory memory)
             => (this.tree, this.state, this.fighter, this.memory) = (tree, state, fighter, memory);
@@ -190,6 +192,10 @@ namespace LazyDude.AI
 
         /// <summary>The move that runs now is used from this moment on: its cooldown begins. An attack says so when it swings; everything else is used from its start.</summary>
         public void Use() { if (current != null) memory.Use(current, tree.Time); }
+
+        /// <summary>It goes to a side, and the next move may go on to it or back. Tasks of your own that go aside say it here.</summary>
+        /// <param name="side">1 its own right, -1 its left.</param>
+        public void WentTo(int side) => LastSide = System.Math.Sign(side);
 
         #region Ordering
         string ordered;
@@ -239,7 +245,7 @@ namespace LazyDude.AI
         internal void Start(Moveset asset)
         {
             Asset = asset;
-            (changesSpaceAt, strikesAgainAt, Rested) = (0f, 0f, 0f);
+            (changesSpaceAt, strikesAgainAt, Rested, LastSide) = (0f, 0f, 0f, 0);
             (current, decision, pending) = (null, null, null);
             (afterAttack, afterMove, Reacts, interrupted) = (default, default, false, false);
             lookAgainAt = 0f;

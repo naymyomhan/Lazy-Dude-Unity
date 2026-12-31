@@ -74,6 +74,14 @@ namespace LazyDude.Tests
             Assert.AreEqual(3f, Flat(end.position, new Vector3(5f, 0f, 5f)), 0.1f);   // the clip keeps its sway, which costs a little
         }
 
+        [Test] public void The_target_may_say_how_far([Values(1.2f, 4f)] float metres, [Values(1, 60)] int steps, [Values] bool still, [Values(0f, 2f)] float ofWindow)
+        {
+            var target = At(5f, 0f, 25f, 0f);
+            target.maxDistance = metres;
+            var end = Play(new MotionWarpWindow { maxDistance = ofWindow }, _ => target, steps, still);
+            Assert.AreEqual(metres, Flat(end.position, new Vector3(5f, 0f, 5f)), 0.1f);
+        }
+
         // A clip that walks 1 m ahead in a second, with a window over all of it.
         static Vector3 Walk(float size, bool warped)
         {

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.39.0] - 2026-12-31
+
+- New: a walk around the target can be told its side (**Side** of Walk Around and Circle Target, `SideChoice`): Either, which is
+  luck as before, Left, Right, Same As Before or Other Than Before. `MovesetInstance.LastSide` keeps the side that the character
+  went to last in this fight, also when a wall made it turn; tasks of your own that go aside, such as a hop, tell it with
+  `WentTo`. So several moves in a row can go on around the target.
+- New: a warp target can say how far it may be carried (`MotionWarping.SetTarget(..., maxDistance)`), in place of the Max
+  Distance of the window. One montage then serves for dodges and hops of any length.
+
 ## [0.38.0] - 2026-12-30
 
 - New: a `PairedAnimation` can say where its characters touch (**Where They Touch**, `PairedContact`): what a hand holds goes

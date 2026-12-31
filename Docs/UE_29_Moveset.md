@@ -71,7 +71,7 @@ class SlashMove : StateTask, IMoveTask { … }                   // Kind, WhyNot
 tree.Moves.Use();                                              // လွှဲပြီ: cooldown စ
 ```
 
-အသင့်ပါတဲ့ move: `ApproachTargetTask` (ကပ်၊ `RunUp` နဲ့ ပြေး / လျှောက်)၊ `WalkAroundTask` (ပတ်)၊ `BackOffTask` (ဆုတ်)၊ `FaceTargetTask` (လှည့်)၊ `ActivateAbilityTask` နဲ့ `PlayMontageTask` (`Kind` = Attack ထားရင် ခုတ်ချက်)။ State Tree ရဲ့ task တိုင်းကို move လုပ်လို့ရတယ်။ Combo၊ အလှည့်စောင့်တာလို ကိုယ့် game အတွက် သီးသန့်လိုရင် `IMoveTask` ကို ကိုယ်တိုင်ရေး။
+အသင့်ပါတဲ့ move: `ApproachTargetTask` (ကပ်၊ `RunUp` နဲ့ ပြေး / လျှောက်)၊ `WalkAroundTask` (ပတ်၊ `Side` နဲ့ ဘက်ရွေး၊ [UE_38](UE_38_Side_Choice.md))၊ `BackOffTask` (ဆုတ်)၊ `FaceTargetTask` (လှည့်)၊ `ActivateAbilityTask` နဲ့ `PlayMontageTask` (`Kind` = Attack ထားရင် ခုတ်ချက်)။ State Tree ရဲ့ task တိုင်းကို move လုပ်လို့ရတယ်။ Combo၊ အလှည့်စောင့်တာလို ကိုယ့် game အတွက် သီးသန့်လိုရင် `IMoveTask` ကို ကိုယ်တိုင်ရေး။
 
 အကွာအားလုံးက ကိုယ်ထည် ၂ ခုကြား **လွတ်နေတဲ့ နေရာ**။ ကိုယ်ကြီးတဲ့ရန်သူအတွက် ဂဏန်း ပြန်မတွက်ရဘူး။
 
@@ -119,5 +119,6 @@ tree.Moves.Use();                                              // လွှဲ�
 | M55 | `Defend`: ကပ်လာလည်း၊ Longest Rest ပြည့်လည်း မပြတ်၊ event ဆို ပြတ် | အောင် |
 | M56 | ခုတ်ချက် ပျက်ပြီး ယိုင်နေတုန်း event ကို တုံ့ပြန်ရင် ခုတ်ချက်နောက်က အတန်းတွေ မဆက်တော့ | အောင် |
 | M57 | ခုတ်ချက်ကို ကြိုပြတဲ့ move (**Announces an Attack**) က Longest Rest ပြည့်ပြီး ခုတ်ချက်ပဲ ရွေးလို့ရချိန်မှာလည်း ရွေးလို့ရ၊ ကြာလည်း မဖြတ်၊ ပြီးတာနဲ့ သူကြိုပြထားတဲ့ ခုတ်ချက်က အရင်လာ | အောင် |
+| M58–M61 | ဘက်ရွေးတာ ([UE_38](UE_38_Side_Choice.md) ရဲ့ ဇယား) | အောင် |
 | M37–M40 | Situation ပိတ် / ဖွင့် ([UE_31](UE_31_Data_Catalog.md) ရဲ့ ဇယား) | အောင် |
 | E1–E10 | Window: အစွန်းဆွဲ၊ % ဆွဲ၊ ခွဲ / ပေါင်း၊ ဆက်ခံတာကို ပြင်၊ နာမည်ပြောင်း၊ အစဉ်ပြောင်း၊ ကူး / ဖျက်၊ Undo၊ ပိတ် / ဖွင့် | အောင် |

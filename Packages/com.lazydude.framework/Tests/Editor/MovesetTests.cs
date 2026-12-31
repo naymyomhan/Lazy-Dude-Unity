@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace LazyDude.Tests
 {
-    /// <summary>Movesets: M1 to M56 of the test table.</summary>
+    /// <summary>Movesets: M1 to M61 of the test table.</summary>
     [NoAutoStaticsCleanup]
     public class MovesetTests
     {
@@ -946,6 +946,63 @@ namespace LazyDude.Tests
             Assert.That(Vector3.Distance(fighter.Feet, Origin), Is.GreaterThan(1.5f));
             Play(0.3f);
             Assert.That(Now, Is.EqualTo("Stand"));
+        }
+
+        // Which way around the target it went: 1 to its own right, which is against the clock seen from above.
+        int WentAround(Action walk)
+        {
+            Vector3 before = fighter.Feet - fighter.target.position;
+            walk();
+            return -(int)Mathf.Sign(Vector3.SignedAngle(before, fighter.Feet - fighter.target.position, Vector3.up));
+        }
+
+        [Test] public void GoesToTheSideThatItIsTold([Values(SideChoice.Left, SideChoice.Right)] SideChoice side, [NUnit.Framework.Range(1, 6)] int seed)   // M58
+        {
+            UnityEngine.Random.InitState(seed);
+            Walks(new WalkAroundTask { distance = new FloatRange(2f, 3f), side = side, seconds = new FloatRange(5f, 5f) }, 2.5f);
+            int told = side == SideChoice.Right ? 1 : -1;
+            Assert.That(WentAround(() => Play(1f)), Is.EqualTo(told));
+            Assert.That(run.Moves.LastSide, Is.EqualTo(told));
+        }
+
+        [Test] public void GoesOnToTheSideOfBefore([Values(SideChoice.SameAsBefore, SideChoice.OtherThanBefore)] SideChoice side, [Values(1, -1)] int before, [NUnit.Framework.Range(1, 6)] int seed)   // M59
+        {
+            UnityEngine.Random.InitState(seed);
+            Walks(new WalkAroundTask { distance = new FloatRange(2f, 3f), side = side, seconds = new FloatRange(5f, 5f) }, 2.5f);
+            set.situations[0].conditions.Add(new Flag { flag = "may walk" });
+            set.Changed();
+            run.Dispose();
+            Begin();
+            Step();
+            Assert.That(Now, Is.EqualTo("Stand"));
+            Assert.That(run.Moves.LastSide, Is.Zero, "a new fight");
+            run.Moves.WentTo(before);   // a hop, for example
+            Flags.Add("may walk");
+            Results["Stand"] = TaskResult.Succeeded;
+            Assert.That(WentAround(() => Play(1f)), Is.EqualTo(side == SideChoice.SameAsBefore ? before : -before));
+            Assert.That(Now, Is.EqualTo("Walk"));
+        }
+
+        [Test] public void AWalkBackIsNoSide()   // M60
+        {
+            Walks(new BackOffTask { until = 3f, seconds = new FloatRange(9f, 9f), pace = new WalkPace(1.5f, 1.5f) }, 0.5f);
+            Play(1f);
+            Assert.That(run.Moves.LastSide, Is.Zero);
+            run.Moves.WentTo(-1);
+            Play(1f);
+            Assert.That(run.Moves.LastSide, Is.EqualTo(-1), "it stays as it was");
+        }
+
+        [Test] public void ASideComesToThis()   // M61
+        {
+            foreach (int before in new[] { -1, 0, 1 })
+            {
+                Assert.That(SideChoice.Either.After(before), Is.Zero);
+                Assert.That(SideChoice.Left.After(before), Is.EqualTo(-1));
+                Assert.That(SideChoice.Right.After(before), Is.EqualTo(1));
+                Assert.That(SideChoice.SameAsBefore.After(before), Is.EqualTo(before));
+                Assert.That(SideChoice.OtherThanBefore.After(before), Is.EqualTo(-before));
+            }
         }
         #endregion
 

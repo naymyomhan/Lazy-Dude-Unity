@@ -190,6 +190,9 @@ namespace LazyDude.AI
         /// <summary>Metres it keeps between the bodies.</summary>
         [Tooltip("Metres between the two bodies. Nearer it steps back, farther away it comes closer.")]
         public FloatRange distance = new FloatRange(2f, 3f);
+        /// <summary>To which side it goes. A wall, an edge and its place in a crowd come first.</summary>
+        [Tooltip("To which side it goes, seen from itself. Same As Before goes on to where its last walk or hop in this fight went. A wall, an edge and its place in a crowd come first: there it turns back.")]
+        public SideChoice side;
         /// <summary>How long.</summary>
         [Tooltip("Seconds, at random between the two. Both 0: without end.")]
         public FloatRange seconds = new FloatRange(1f, 2f);
@@ -202,6 +205,8 @@ namespace LazyDude.AI
         protected IFighter Fighter { get; private set; }
         /// <inheritdoc/>
         protected override void OnBound() => Fighter = Agent as IFighter;
+        /// <inheritdoc/>
+        protected override SideChoice? Begins => side;
         /// <inheritdoc/>
         protected override (float min, float max) Distance { get { float bodies = Footwork.Bodies(Owner, Fighter); return (distance.min + bodies, distance.max + bodies); } }
 
@@ -236,7 +241,7 @@ namespace LazyDude.AI
         /// <inheritdoc/>
         public virtual string WhyNot() => null;
         /// <inheritdoc/>
-        public override string Describe() => $"walk around the target at {distance} m{(seconds.max > 0f ? $" for {seconds} s" : "")}";
+        public override string Describe() => $"walk around the target at {distance} m{(side == SideChoice.Either ? "" : " " + side.InWords())}{(seconds.max > 0f ? $" for {seconds} s" : "")}";
         /// <inheritdoc/>
         public override void Validate(List<string> problems)
         {
@@ -343,6 +348,8 @@ namespace LazyDude.AI
 
         /// <inheritdoc/>
         protected override void OnBound() => fighter = Agent as IFighter;
+        /// <inheritdoc/>
+        protected override SideChoice? Begins => null;
         /// <inheritdoc/>
         protected override (float min, float max) Distance { get { float bodies = Footwork.Bodies(Owner, fighter); return (until + bodies, until + bodies + Beyond); } }
 

@@ -83,6 +83,8 @@ namespace LazyDude.Animation
         public Quaternion rotation;
         /// <summary>Object the target moves with; null for a fixed place.</summary>
         public Transform follow;
+        /// <summary>Longest way to it in metres, in place of <see cref="MotionWarpWindow.maxDistance"/>; 0 leaves it to the window. So one montage serves for a short and for a long hop.</summary>
+        public float maxDistance;
 
         /// <summary>The place now.</summary>
         public Vector3 Position => follow ? follow.TransformPoint(position) : position;
@@ -115,7 +117,8 @@ namespace LazyDude.Animation
         /// <param name="name">Name in the <see cref="MotionWarpWindow"/>.</param>
         /// <param name="position">Where the character's feet are when the window closes.</param>
         /// <param name="rotation">How it stands then.</param>
-        public void SetTarget(string name, Vector3 position, Quaternion rotation) => targets[name] = new WarpTarget { position = position, rotation = rotation };
+        /// <param name="maxDistance">Longest way in metres, in place of that of the window. 0: that of the window counts.</param>
+        public void SetTarget(string name, Vector3 position, Quaternion rotation, float maxDistance = 0f) => targets[name] = new WarpTarget { position = position, rotation = rotation, maxDistance = maxDistance };
 
         /// <summary>Sets a target that moves with an object.</summary>
         public void SetTarget(string name, Transform follow, Vector3 localPosition, Quaternion localRotation)
@@ -235,14 +238,15 @@ namespace LazyDude.Animation
         public static void Warp(MotionWarpWindow window, in WarpTarget target, Pose actor, Vector3 rest, float way, float yawRest, float timeShare, float dt, ref Vector3 delta, ref float yawDelta, float over = 0f)
         {
             timeShare = Mathf.Clamp01(timeShare);
+            float limit = target.maxDistance > 0f ? target.maxDistance : window.maxDistance;
             float then = over + (1f - over) * timeShare;   // share of the window that is over at the end of the step
             Vector3 toTarget = target.Position - actor.position;
             if (window.translation && MotionWarpWindow.HasKeys(window.progress))
             {
                 float done = window.progress.Evaluate(over);
-                delta = Reachable(LazyMath.Flat(toTarget), window, 1f - done, 1f, timeShare, dt) * ShareOfRest(window.progress, over, then) + Vector3.up * delta.y;
+                delta = Reachable(LazyMath.Flat(toTarget), limit, window.duration, 1f - done, 1f, timeShare, dt) * ShareOfRest(window.progress, over, then) + Vector3.up * delta.y;
             }
-            else if (window.translation) delta = Skew(LazyMath.Flat(delta), LazyMath.Flat(rest), Reachable(LazyMath.Flat(toTarget), window, LazyMath.Flat(rest).magnitude, way, timeShare, dt), timeShare) + Vector3.up * delta.y;
+            else if (window.translation) delta = Skew(LazyMath.Flat(delta), LazyMath.Flat(rest), Reachable(LazyMath.Flat(toTarget), limit, window.duration, LazyMath.Flat(rest).magnitude, way, timeShare, dt), timeShare) + Vector3.up * delta.y;
             if (window.height)
             {
                 // The bow lies on top of the way, so what is left of the way is seen from below it.
@@ -275,11 +279,11 @@ namespace LazyDude.Animation
 
         // The limit counts for the whole window, so the rest of it only gets its share: of the authored way, or of the
         // time when the clip stands still.
-        static Vector3 Reachable(Vector3 toTarget, MotionWarpWindow window, float rest, float way, float timeShare, float dt)
+        static Vector3 Reachable(Vector3 toTarget, float limit, float duration, float rest, float way, float timeShare, float dt)
         {
-            if (window.maxDistance <= 0f || timeShare <= 0f) return toTarget;
-            float left = way > 1e-4f ? rest / way : dt / timeShare / window.duration;
-            return Vector3.ClampMagnitude(toTarget, window.maxDistance * Mathf.Clamp01(left));
+            if (limit <= 0f || timeShare <= 0f) return toTarget;
+            float left = way > 1e-4f ? rest / way : dt / timeShare / duration;
+            return Vector3.ClampMagnitude(toTarget, limit * Mathf.Clamp01(left));
         }
 
         static Vector3 Skew(Vector3 delta, Vector3 rest, Vector3 toTarget, float timeShare)

@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.38.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.39.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -69,7 +69,8 @@ A `Moveset` is a table of what a character does in a fight: at which distance it
    something keeps it busy, how fast it walks, and its `Moveset`.
 2. Put a `MovesetTask` into the state of the tree in which it fights. One tree serves every kind of character.
 3. Create a moveset (**Create > LazyDude > Moveset**) and double-click it. **Moves** are what it knows: tasks of a state tree,
-   such as Approach Target, Walk Around, Back Off or Activate Ability. **Situations** are asked from top to bottom, and the
+   such as Approach Target, Walk Around, Back Off or Activate Ability. A walk around can be told its **Side**,
+   also to go on to where the character went before. **Situations** are asked from top to bottom, and the
    first one that fits draws a move by its weights. A situation is a ruler: drag its edges, and drag between two moves to
    shift the per cent. It can also wait for an event, such as a target that drinks, or follow a move, such as an attack or a
    hop back. With **Even While Busy** it also hears what happens while the character is busy, such as a hit that makes it
