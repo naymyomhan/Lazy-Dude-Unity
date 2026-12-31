@@ -63,7 +63,7 @@ namespace LazyDude.Abilities
         /// <summary>The character's copy of an ability; null when it has none.</summary>
         public AbilitySpec FindAbility(GameplayAbility asset) { Initialize(); return abilities.Find(s => s.Asset == asset); }
         /// <summary>The first ability of this class; null when it has none.</summary>
-        public AbilitySpec FindAbility<T>() where T : GameplayAbility { Initialize(); return abilities.Find(s => s.Ability is T); }
+        public AbilitySpec FindAbility<T>() where T : class { Initialize(); return abilities.Find(s => s.Ability is T); }
         /// <summary>Whether an ability with this tag runs.</summary>
         public bool IsRunning(GameplayTag abilityTag) => abilities.Exists(s => s.IsActive && s.Ability.assetTags.HasTag(abilityTag));
         #endregion

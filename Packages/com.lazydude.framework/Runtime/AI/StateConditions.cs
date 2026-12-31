@@ -103,6 +103,7 @@ namespace LazyDude.AI
         [Tooltip("Compares a share of this one, for example of Max Health. None compares the plain number.")]
         public GameplayAttribute outOf;
         /// <summary>At least this.</summary>
+        [Tooltip("At least this. Below 0 for one that can be overdrawn, such as a stamina with debts.")]
         public float min;
         /// <summary>Less than this.</summary>
         [Tooltip("Less than this. With Out Of, 0.5 is one half.")]
@@ -123,7 +124,7 @@ namespace LazyDude.AI
         }
 
         /// <inheritdoc/>
-        public override string Describe() => outOf.IsValid ? $"{Words(attribute.Field)} {min * 100f:0} to {max * 100f:0} %" : $"{Words(attribute.Field)} {min:0.#} to {max:0.#}";
+        public override string Describe() => outOf.IsValid ? min <= 0f ? $"{Words(attribute.Field)} below {max * 100f:0.#} %" : $"{Words(attribute.Field)} {min * 100f:0.#} to {max * 100f:0.#} %" : $"{Words(attribute.Field)} {min:0.#} to {max:0.#}";
         /// <inheritdoc/>
         public override void Validate(List<string> problems)
         {

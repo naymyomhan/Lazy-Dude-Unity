@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.44.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.45.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -80,7 +80,23 @@ A `Moveset` is a table of what a character does in a fight: at which distance it
 4. For the next kind of character create another one and set **Based On**: it only holds what is different. In Play Mode the
    window shows for the selected AI what it chose, from what, and what spoke against the rest.
 
-An attack of your own implements `IMoveTask`: whether anything speaks against it now, and from when on nothing cuts it short.
+The moves of a fight are ready too. Each asks the script of the AI through one interface, so implement only what your
+characters do:
+
+| Move | Asks |
+|---|---|
+| **Attack**, with the combo that may follow; the condition **Gets Turn** | `IAttacker` |
+| **Hop** around the target | `IHopper` |
+| **Guard**, and the task **Hold Guard** beside another move | `IGuarder` |
+| **Await Opening**; the condition **Bides Its Time** | `IPatient`, with a `Patience` |
+| **Parry**, **Catch Breath**, **Power Up** | an ability with `IParryAbility`, `ICatchBreathAbility` or `IPowerUpAbility` |
+
+Attacks derive from `AttackAsset`, which knows the montage, the section and how it reaches its target; add the damage and what
+else your game needs. For what a blade, a fist or a foot touches, implement `IHitOwner` on the character, call `HitSweeps.Tick`
+once per frame after the animation, and put **Weapon Trace** or **Body Trace** windows into the montage. What a touch does is
+decided by your `ISweepHandler`.
+
+An attack of another kind implements `IMoveTask`: whether anything speaks against it now, and from when on nothing cuts it short.
 Give it a `RunUp` and a `WalkPace` for the way up to the target: the first says how often it runs there, from how far away and
 how fast, the second how it walks when it does not. Let only what strikes run, and the player can read it from the speed. With
 **Loses Patience** a walk becomes a run when the target keeps away, so that nobody is safe by just backing off.
@@ -142,7 +158,8 @@ chosen, in one step of Undo. While the game runs, **Do It Now** in the row of an
 **Clips…** in the row opens the same window for an attack that is there; when another attack plays the same sections, this one
 gets its own and the other stays as it is. **Delete…** moves it to the trash with its move and its sections, or says who still
 needs it; clips always stay.
-The package does not know what an attack of your game is, so say which montage it plays:
+Attacks that derive from `AttackAsset` need only `class Attacks : AttackAssetKind<Attack> { }`. For any other, say which
+montage it plays:
 
 ```csharp
 class Attacks : AttackKind<Attack>

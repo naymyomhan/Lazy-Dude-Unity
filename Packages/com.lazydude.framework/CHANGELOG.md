@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.45.0] - 2027-01-01
+
+- New: ready-made moves for a moveset. `AttackMove` walks up to the target, strikes and goes on with the attacks that may follow,
+  taking turns with others; `HopMove` hops around the target; `GuardMove` and the task `HoldGuardTask` hold the guard up;
+  `ParryMove`, `CatchBreathMove` and `PowerUpMove` use an ability; `AwaitOpeningMove` waits for a good moment (`Patience`). The
+  conditions `GetsTurnCondition` and `BidesItsTimeCondition` go with them.
+- They ask the character through interfaces, and only those that it needs: `IAttacker`, `IHopper`, `IGuarder`, `IPatient`,
+  `IAbilityUser`. `AbilityMove<T>` is the base of moves that use an ability of your own.
+- New: `AttackAsset`, the base of what an attack is: which section of which montage it plays and how it reaches its target.
+  `AttackAssetKind<T>` lets the Data Catalog make new ones from clips.
+- New: `HitSweeps` find what a blade, a fist or a foot touches on its way, also between two frames, and what one blow has hit
+  already. The events **Weapon Trace** and **Body Trace** open them; what a touch does is decided by an `ISweepHandler`.
+- Changed: `FindAbility<T>` also finds an ability by an interface. `AttributeCondition` says "below N %" when it has no lower limit.
+
 ## [0.44.0] - 2027-01-01
 
 - New look of the **Moveset** window: moves stand below what they are for (Attacks, Footwork, Defence, Other Moves), can be
