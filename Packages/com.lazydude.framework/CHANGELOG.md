@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.42.0] - 2026-12-31
+
+- New: an effect can end by tags. **Ends When** (`GameplayEffect.endTags`): it is over as soon as the target fulfils it, for
+  example when it dies, and cannot be applied while it does. Works Only If still only pauses an effect. Assets that exist work as before.
+- New: a lasting Particle Cue can lie along what the character holds (**On**: Held Item), such as fire on a blade. It finds an
+  `IHeldLine`, sits in its middle and is as long as it is, for weapons and characters of every size. Without one it is the bone, as before.
+- Fixed: an effect of `OneShot` that was used again kept the size of what it had been attached to.
+
 ## [0.41.0] - 2026-12-31
 
 - New: **areas**. An Area asset (`AreaAsset`) strikes the ground around: a sector of any angle, a ring or a strip, at once or as

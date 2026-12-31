@@ -28,8 +28,8 @@ namespace LazyDude.Abilities.EditorTools
             var calculations = new CardList(serializedObject.FindProperty("calculations"), "Calculation", typeof(EffectCalculation));
             root.Add(EditorUi.Section("Changes", new CardList(serializedObject.FindProperty("modifiers"), "Attribute Change"), calculations));
 
-            var (granted, ongoing, immunity) = (Field("grantedTags", "Gives the Target"), Field("ongoingTags", "Works Only If"), Field("immunity", "Keeps Off"));
-            root.Add(EditorUi.Section("Tags", Field("assetTags", "This Effect Is"), granted, Field("applicationTags", "Applied Only If"), ongoing, Field("removeEffects", "Removes"), immunity));
+            var (granted, ongoing, ends, immunity) = (Field("grantedTags", "Gives the Target"), Field("ongoingTags", "Works Only If"), Field("endTags", "Ends When"), Field("immunity", "Keeps Off"));
+            root.Add(EditorUi.Section("Tags", Field("assetTags", "This Effect Is"), granted, Field("applicationTags", "Applied Only If"), ongoing, ends, Field("removeEffects", "Removes"), immunity));
 
             var stacking = Field("stacking", "Counts");
             var stackFields = new[] { Field("stackLimit", "Limit"), Field("refreshDuration"), Field("resetPeriod"), Field("expiration", "When Time Is Over"), Field("overflowEffects", "Over the Limit"), Field("clearOnOverflow", "Clear Over the Limit") };
@@ -53,6 +53,7 @@ namespace LazyDude.Abilities.EditorTools
                 EditorUi.Show(calculations, !lasts || effect.IsPeriodic || effect.calculations.Length > 0);
                 EditorUi.Show(granted, lasts || !effect.grantedTags.IsEmpty);
                 EditorUi.Show(ongoing, lasts);
+                EditorUi.Show(ends, lasts);
                 EditorUi.Show(immunity, lasts);
                 EditorUi.Show(stacks, lasts);
                 EditorUi.Show(abilities, lasts);

@@ -32,6 +32,7 @@ namespace LazyDude
             // One that was attached to something is destroyed together with it.
             do effect = pool.Get(); while (!effect);
             effect.transform.SetParent(parent, false);
+            effect.transform.localScale = prefab.transform.localScale;   // it may have been stretched, or left something of another size
             effect.transform.SetPositionAndRotation(position, rotation);
             effect.gameObject.SetActive(true);
             effect.Play(true);

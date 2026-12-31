@@ -222,6 +222,7 @@ namespace LazyDude.Abilities
             active = null;
             var effect = spec.Effect;
             if (!effect.applicationTags.IsEmpty && !effect.applicationTags.Matches(this)) return false;
+            if (effect.duration != EffectDuration.Instant && !effect.endTags.IsEmpty && effect.endTags.Matches(this)) return false;
             foreach (var other in effects)
                 if (!other.IsPaused && effect.assetTags.HasAny(other.Effect.immunity)) { EffectBlocked?.Invoke(spec, other); return false; }
 
@@ -392,6 +393,7 @@ namespace LazyDude.Abilities
                 foreach (var effect in now)
                 {
                     if (!effect.IsActive) continue;
+                    if (!effect.Effect.endTags.IsEmpty && effect.Effect.endTags.Matches(this)) { Remove(effect); continue; }
                     if (!effect.Effect.ongoingTags.IsEmpty) UpdatePause(effect);
                     if (effect.IsPaused || effect.Effect.IsPeriodic) continue;
                     foreach (var modifier in effect.Effect.modifiers) if (!modifier.targetTags.IsEmpty) Recompute(Find(modifier.attribute));

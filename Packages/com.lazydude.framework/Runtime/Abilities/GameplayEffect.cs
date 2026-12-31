@@ -117,6 +117,9 @@ namespace LazyDude.Abilities
         /// <summary>The effect pauses while the target does not fulfil this.</summary>
         [Tooltip("The effect stays but does nothing while the target does not fulfil this.")]
         public GameplayTagQuery ongoingTags = new GameplayTagQuery();
+        /// <summary>The effect is over as soon as the target fulfils this, and cannot be applied while it does.</summary>
+        [Tooltip("The effect is over as soon as the target fulfils this, for example when it dies, and cannot be applied while it does. Empty: only time or others end it.")]
+        public GameplayTagQuery endTags = new GameplayTagQuery();
         /// <summary>Active effects with one of these asset tags are removed when this one is applied.</summary>
         [Tooltip("When this effect is applied, active effects with one of these asset tags are removed.")]
         public GameplayTagContainer removeEffects = new GameplayTagContainer();

@@ -57,6 +57,7 @@ namespace LazyDude.Abilities.EditorTools
             if (effect.duration != EffectDuration.Instant)
             {
                 if (!effect.grantedTags.IsEmpty) parts.Add($"Gives {effect.grantedTags}.");
+                if (!effect.endTags.IsEmpty) parts.Add($"Ends when the target fulfils: {effect.endTags}.");
                 if (effect.stacking != EffectStacking.None) parts.Add(effect.stackLimit > 0 ? $"Stacks up to {effect.stackLimit} times." : "Stacks without limit.");
                 var abilities = effect.grantedAbilities.Where(a => a).Select(a => a.name).ToList();
                 if (abilities.Count > 0) parts.Add($"Gives the ability {string.Join(", ", abilities)}.");
@@ -85,6 +86,7 @@ namespace LazyDude.Abilities.EditorTools
             if (effect.duration == EffectDuration.Instant && !effect.grantedTags.IsEmpty) yield return "An instant effect is gone at once and gives no tags.";
             if (effect.calculations.Any(c => c == null)) yield return "Choose the class of every calculation.";
             if (effect.grantedTags.Any(tag => effect.ongoingTags.none.Any(tag.Matches))) yield return "The effect pauses because of a tag it gives itself.";
+            if (effect.endTags.any.Concat(effect.endTags.all).Any(tag => effect.grantedTags.Any(given => given.Matches(tag)))) yield return "The effect may end at once because of a tag it gives itself.";
         }
 
         static IEnumerable<string> Problems(EffectMagnitude magnitude, string where)

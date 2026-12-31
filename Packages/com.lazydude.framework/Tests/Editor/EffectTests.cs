@@ -180,6 +180,21 @@ namespace LazyDude.Tests
             Assert.That((active.IsPaused, heroSet.attack.Current, hero.Tags.HasTag(Burning)), Is.EqualTo((false, 20f, true)));
         }
 
+        // E8
+        [Test] public void AnEffectIsOverWhenItsEndTagsFit()
+        {
+            var rage = Effect(EffectDuration.Infinite, Change(Attack, ModifierOperation.Multiply, 2f));
+            rage.grantedTags.Add(Burning);
+            rage.endTags.any.Add(Wet);
+            var active = hero.ApplyToSelf(rage);
+            Assert.That(heroSet.attack.Current, Is.EqualTo(20f));
+            hero.Tags.Add(Wet);
+            Assert.That((active.IsActive, heroSet.attack.Current, hero.Tags.HasTag(Burning)), Is.EqualTo((false, 10f, false)));
+            Assert.That(hero.TryApplyToSelf(hero.MakeSpec(rage), out _), Is.False);
+            hero.Tags.Remove(Wet);
+            Assert.That((heroSet.attack.Current, hero.TryApplyToSelf(hero.MakeSpec(rage), out _)), Is.EqualTo((10f, true)));
+        }
+
         // E9
         [Test] public void AnEffectThatForbidsItsOwnTagDoesNotHang()
         {

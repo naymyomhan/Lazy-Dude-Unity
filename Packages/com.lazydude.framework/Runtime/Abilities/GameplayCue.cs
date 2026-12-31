@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LazyDude.Animation;
 using LazyDude.Gameplay;
 using LazyDude.Tags;
 using UnityEngine;
@@ -67,6 +68,15 @@ namespace LazyDude.Abilities
         End,
     }
 
+    /// <summary>What a lasting particle effect is attached to.</summary>
+    public enum CuePlace
+    {
+        /// <summary>A bone.</summary>
+        Bone,
+        /// <summary>Along what the character holds, such as a blade (<see cref="IHeldLine"/>). Without one it is the bone.</summary>
+        HeldItem,
+    }
+
     /// <summary>Shows a particle effect: once, or as long as a lasting effect stays.</summary>
     [Serializable] public class ParticleCue : CueAction
     {
@@ -75,6 +85,9 @@ namespace LazyDude.Abilities
         /// <summary>Shown while a lasting effect stays, instead of once.</summary>
         [Tooltip("Shown as long as a lasting effect stays; use a looping effect. Off: shown once, where it hit.")]
         public bool lasting;
+        /// <summary>What it is attached to while it lasts.</summary>
+        [Tooltip("What it is attached to while it lasts. Held Item: in the middle of the blade or shaft, with its Z axis along it and scaled in Z to its length in metres. Give the effect a shape that is 1 m long in Z and the Scaling Mode Shape, so that it fits every weapon.")]
+        public CuePlace on;
         /// <summary>Bone it is attached to while it lasts.</summary>
         [Tooltip("Bone it is attached to while it lasts, on humanoid characters.")]
         public HumanBodyBones bone = HumanBodyBones.Spine;
@@ -86,6 +99,16 @@ namespace LazyDude.Abilities
         public override object OnAdd(in CueContext context)
         {
             if (!lasting) return null;
+            if (on == CuePlace.HeldItem && context.Target.GetComponentInChildren<IHeldLine>() is Component held)
+            {
+                ((IHeldLine)held).GetLine(out var from, out var to);
+                if (to == from) return OneShot.Play(effect, from, held.transform.rotation, held.transform);
+                var along = OneShot.Play(effect, (from + to) * 0.5f, Quaternion.LookRotation(to - from), held.transform);
+                if (!along) return null;
+                var size = along.transform.localScale;
+                along.transform.localScale = new Vector3(size.x, size.y, size.z * Vector3.Distance(from, to) / held.transform.lossyScale.y);
+                return along;
+            }
             var animator = context.Target.GetComponentInChildren<Animator>();
             var place = animator && animator.isHuman ? animator.GetBoneTransform(bone) : null;
             if (!place) place = context.Target.transform;

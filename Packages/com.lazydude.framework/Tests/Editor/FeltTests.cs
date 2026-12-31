@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using LazyDude.Abilities;
+using LazyDude.Animation;
 using LazyDude.Gameplay;
 using LazyDude.Tags;
 using NUnit.Framework;
@@ -150,6 +151,38 @@ namespace LazyDude.Tests
         #endregion
 
         #region Cues
+        class Shaft : MonoBehaviour, IHeldLine
+        {
+            public void GetLine(out Vector3 from, out Vector3 to) => (from, to) = (transform.position, transform.position + transform.up * 0.8f);
+        }
+
+        [Test] public void An_effect_lies_along_what_he_holds([Values(false, true)] bool holds, [Values(1f, 1.3f)] float size)
+        {
+            var library = ScriptableObject.CreateInstance<GameplayCueLibrary>();
+            made.Add(library);
+            var fire = Object("Fire").AddComponent<ParticleSystem>();
+            library.entries = new[] { new GameplayCueLibrary.Entry { tag = Blow, actions = new CueAction[] { new ParticleCue { effect = fire, lasting = true, on = CuePlace.HeldItem } } } };
+            hero.CueLibrary = library;
+            hero.transform.localScale = Vector3.one * size;
+            var item = new GameObject("Item").transform;
+            item.SetParent(hero.transform, false);
+            item.localPosition = Vector3.right;
+            if (holds) item.gameObject.AddComponent<Shaft>();
+            var cue = hero.AddCue(Blow);
+            var shown = hero.GetComponentInChildren<ParticleSystem>();
+            Assert.That(shown, Is.Not.Null);
+            made.Add(shown.gameObject);
+            Assert.AreEqual(holds ? item : hero.transform, shown.transform.parent);
+            if (holds)
+            {
+                Assert.Less(Vector3.Distance(item.position + Vector3.up * 0.4f, shown.transform.position), 0.001f, "in the middle");
+                Assert.Less(Vector3.Angle(Vector3.up, shown.transform.forward), 0.1f, "along it");
+                Assert.AreEqual(0.8f, shown.transform.lossyScale.z, 0.001f, "as long as it is, however big he is");
+            }
+            hero.RemoveCue(cue);
+            Assert.IsNull(shown.transform.parent);
+        }
+
         /// <summary>Shows a cue that shakes and trembles, and says how much of it he felt: 0 to 1.</summary>
         (float eyes, float hands) Feels(CueFeeler who, AbilitySystemComponent target, AbilitySystemComponent instigator, Vector3 place = default, float strength = 1f)
         {
