@@ -74,6 +74,28 @@ namespace LazyDude.EditorTools
             item.Q<Label>("detail").text = detail;
         }
 
+        /// <summary>The number of a part in the colour of its group; null for one without a label.</summary>
+        public static Label Badge(PartLabel label)
+        {
+            if (label == null) return null;
+            var badge = Text(label.number, "badge");
+            badge.tooltip = label.says == "" ? label.title : $"{label.title}: {label.says}";
+            var color = PartLabels.GroupOf(label)?.color ?? Color.gray;
+            badge.style.backgroundColor = color;
+            badge.style.color = color.grayscale > 0.45f ? new Color(0.08f, 0.08f, 0.08f) : Color.white;
+            return badge;
+        }
+
+        /// <summary>Says whether a class comes from a package or was written in this project.</summary>
+        public static Label Origin(Type type)
+        {
+            string from = PartTypes.OriginOf(type);
+            bool own = from == PartTypes.Project;
+            var origin = Text(from, own ? "origin origin--own" : "origin");
+            origin.tooltip = own ? $"Written in this project: {type.Name}" : $"Comes with {from}: {type.Name}";
+            return origin;
+        }
+
         /// <summary>A number that is taken over when the field is left or Enter is pressed.</summary>
         public static FloatField Number(string label, float value, Action<float> changed)
         {

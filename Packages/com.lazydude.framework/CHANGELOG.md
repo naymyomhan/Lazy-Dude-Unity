@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.43.0] - 2027-01-01
+
+- New: **Part Labels** (`PartLabels`, **Create > LazyDude > Part Labels**) give the parts that a game is made of a number, a name
+  and an explanation: a class such as a move, a condition or a montage window, or a value that says something. The package has no
+  numbers of its own; without the asset everything goes by the names of the classes. Data Validation tells of numbers given
+  twice, of parts that no longer exist, and of classes without a number.
+- New: the **Parts** window (**Tools > LazyDude > Parts**) lists them: what each does, whether it comes from a package or was
+  written in the project, and who of the Data Catalog uses it and where, read from the data. A click opens it there.
+- New: kinds of things are chosen from a menu that can be searched (`PartPicker`), by name, number or explanation, below
+  headings and with a line that says what each does. It is used by `[SubclassPicker]`, lists of cards, **+ Move** in the Moveset
+  window and **Add Event** in the Montage Editor.
+- Fixed: a class that is chosen inside of an entry of a list, such as what a move does, wrote errors into the Console when it was shown.
+
 ## [0.42.0] - 2026-12-31
 
 - New: an effect can end by tags. **Ends When** (`GameplayEffect.endTags`): it is over as soon as the target fulfils it, for

@@ -36,20 +36,17 @@ namespace LazyDude.EditorTools
             label.AddToClassList("picker__label");
             EditorUi.Show(label, label.text != "");
             var body = EditorUi.Box("picker__body");
-            root.Add(EditorUi.Box("picker__head", label, pick));
+            var marks = EditorUi.Box("picker__marks");
+            root.Add(EditorUi.Box("picker__head", label, marks, pick));
             root.Add(body);
 
             var baseType = Element(fieldInfo.FieldType);
             pick.clicked += () =>
             {
-                var menu = new GenericMenu();
-                menu.AddItem(new GUIContent("None"), property.managedReferenceValue == null, () => Set(null));
-                menu.AddSeparator("");
-                var types = TypesFor(baseType);
-                if (types.Length == 0) menu.AddDisabledItem(new GUIContent($"No class derives from {baseType.Name} yet"));
-                foreach (var type in types)
-                    menu.AddItem(new GUIContent(NameOf(type, baseType)), property.managedReferenceValue?.GetType() == type, () => Set(type));
-                menu.DropDown(pick.worldBound);
+                var now = property.managedReferenceValue?.GetType();
+                var choices = PartPicker.For(baseType).ToList();
+                foreach (var choice in choices) choice.IsNow = choice.Type == now;
+                PartPicker.Show(pick, choices.Prepend(new PartChoice { Name = "None", IsNow = now == null }), choice => Set(choice.Type));
             };
             root.TrackPropertyValue(property, _ => Rebuild());
             Rebuild();
@@ -72,6 +69,8 @@ namespace LazyDude.EditorTools
                 body.Clear();
                 var type = property.managedReferenceValue?.GetType();
                 pick.text = type == null ? "Choose…" : NameOf(type, baseType);
+                marks.Clear();
+                if (PartLabels.Of(type) is { } part) { marks.Add(EditorUi.Badge(part)); marks.Add(EditorUi.Origin(type)); }
                 pick.EnableInClassList("picker__type--none", type == null);
                 foreach (var child in Children(property)) body.Add(new PropertyField(child));
                 body.style.display = body.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
@@ -93,7 +92,8 @@ namespace LazyDude.EditorTools
         static void Separate(SerializedProperty property)
         {
             int bracket = property.propertyPath.LastIndexOf(".Array.data[", StringComparison.Ordinal);
-            if (bracket < 0 || property.managedReferenceValue == null) return;
+            // Only what is an entry of a list itself; in "moves.Array.data[2].does" the list holds something else.
+            if (bracket < 0 || !property.propertyPath.EndsWith("]") || property.managedReferenceValue == null) return;
             var list = property.serializedObject.FindProperty(property.propertyPath.Substring(0, bracket));
             for (int i = 0; i < list.arraySize; i++)
             {

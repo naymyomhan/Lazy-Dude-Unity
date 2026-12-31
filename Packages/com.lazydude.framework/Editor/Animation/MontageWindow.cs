@@ -30,7 +30,7 @@ namespace LazyDude.Animation.EditorTools
         AnimationFrame frame;
         ObjectField assetField;
         ListView sectionList;
-        ToolbarMenu addMenu;
+        Button addMenu;
         VisualElement sectionButtons;
         AnimationDatabase database;
 
@@ -90,9 +90,8 @@ namespace LazyDude.Animation.EditorTools
             frame.list.Add(sectionList);
             frame.list.Add(sectionButtons);
 
-            addMenu = new ToolbarMenu { text = "Add Event", tooltip = "Adds an event at the playhead. Right-click a track to add one there." };
+            addMenu = new Button(() => PartPicker.Show(addMenu, NotifyTypes.Choices(), choice => AddNotify(choice.Type, frame.timeline.Time))) { text = "Add Event", tooltip = "Adds an event at the playhead. Right-click a track to add one there." };
             addMenu.AddToClassList("transport__add");
-            foreach (var kind in NotifyTypes.All) addMenu.menu.AppendAction(kind.name, _ => AddNotify(kind.type, frame.timeline.Time));
             frame.transport.Insert(frame.transport.childCount - 1, addMenu);
 
             frame.timeline.Selected += index => { notifyIndex = index; BuildNotifyFields(); };

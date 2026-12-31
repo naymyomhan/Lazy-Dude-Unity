@@ -58,15 +58,11 @@ namespace LazyDude.EditorTools
         void AddEntry(VisualElement at)
         {
             if (baseType == null) { Change(() => { array.arraySize++; Reset(array.GetArrayElementAtIndex(array.arraySize - 1)); }); return; }
-            var menu = new GenericMenu();
-            foreach (var type in SubclassPicker.TypesFor(baseType))
-                menu.AddItem(new GUIContent(SubclassPicker.NameOf(type, baseType)), false, () => Change(() =>
-                {
-                    array.arraySize++;
-                    array.GetArrayElementAtIndex(array.arraySize - 1).managedReferenceValue = Activator.CreateInstance(type);
-                }));
-            if (menu.GetItemCount() == 0) menu.AddDisabledItem(new GUIContent($"No class derives from {baseType.Name} yet"));
-            menu.DropDown(at.worldBound);
+            PartPicker.Show(at, PartPicker.For(baseType), choice => Change(() =>
+            {
+                array.arraySize++;
+                array.GetArrayElementAtIndex(array.arraySize - 1).managedReferenceValue = Activator.CreateInstance(choice.Type);
+            }));
         }
 
         // Unity fills a new entry with a copy of the last one; a new one should be new.

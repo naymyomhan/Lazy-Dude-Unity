@@ -268,14 +268,7 @@ namespace LazyDude.AI.EditorTools
         #region Editing
         void AddMove(VisualElement at)
         {
-            // What is made to be a move comes first; every other task is one more click away.
-            var menu = new GenericMenu();
-            foreach (var type in SubclassPicker.TypesFor(typeof(StateTask)).OrderBy(t => typeof(IMoveTask).IsAssignableFrom(t) ? 0 : 1))
-            {
-                string name = SubclassPicker.NameOf(type, typeof(StateTask));
-                menu.AddItem(new GUIContent((typeof(IMoveTask).IsAssignableFrom(type) ? "" : "Other Tasks/") + name), false, () => Select(MovesetEdit.AddMove(set, name, (StateTask)Activator.CreateInstance(type)).name, "", -1));
-            }
-            menu.DropDown(at.worldBound);
+            PartPicker.Show(at, MoveChoices.Sorted(), choice => Select(MovesetEdit.AddMove(set, choice.Name, (StateTask)Activator.CreateInstance(choice.Type)).name, "", -1));
         }
 
         void MoveMenu(Move one, DropdownMenu menu)

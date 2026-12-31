@@ -6,6 +6,7 @@ using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
+using LazyDude.EditorTools;
 using UnityEngine.UIElements;
 
 namespace LazyDude.Animation.EditorTools
@@ -28,6 +29,10 @@ namespace LazyDude.Animation.EditorTools
         public static readonly List<Kind> All = Kinds.Values.OrderBy(k => k.name).ToList();
 
         public static Kind Of(AnimNotify notify) => Kinds[notify.GetType()];
+
+        /// <summary>All kinds for a menu, below the tracks that they lie on.</summary>
+        public static IEnumerable<PartChoice> Choices() => All.OrderBy(k => k.track, StringComparer.Ordinal)
+            .Select(k => new PartChoice { Type = k.type, Name = k.name, Says = k.description, Group = k.track, Label = PartLabels.Of(k.type) });
 
         static Kind Describe(Type type)
         {

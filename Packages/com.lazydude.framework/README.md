@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.42.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.43.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -209,6 +209,9 @@ those that the search leaves, when the catalog has a `DescribeAll`. For a card o
 - **Data Catalog** (**Tools > LazyDude > Data Catalog**): your enemies, weapons or items as lists, and for each of them one
   page with everything that belongs to it, however many assets that is. Make new ones there, delete old ones, let one have its own of
   what it shares, and make, change and delete attacks from clips. See below.
+- **Parts** (**Tools > LazyDude > Parts**): when a game has many moves, conditions and windows, a **Part Labels** asset
+  (**Create > LazyDude > Part Labels**) gives them numbers and names. The menus and windows show them, and Parts says what each
+  does, whether it comes from a package or from your project, and who uses it where.
 - **Compare in a Table**: right-click an asset to edit all assets of its kind side by side.
 - **Chooser** (**Create > LazyDude > Chooser**): the first row whose conditions fit gives the result. Try values in its
   Inspector; while the game runs, the row it chose lights up.
