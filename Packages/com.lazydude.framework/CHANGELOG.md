@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.50.0] - 2027-01-02
+
+- New: an AI can become sure of somebody **little by little**. Every target it knows has an awareness from 0 to 1 with the levels
+  Unaware, Suspicious, Search and Alert. Sight fills it the faster the closer he is, noises fill it but never to the end, damage
+  makes it sure at once; what it no longer notices fades. Switch on **Gradual** in the awareness of its senses; without it
+  everything is as before.
+- New: **Create > LazyDude > Senses** keeps the senses and the awareness in one asset for many characters. The script of the AI
+  hands it over with `ISensesOwner`; without one the senses of the `Perception` itself are used.
+- New: `PerceptionTarget.Visibility` says how well somebody is seen; `Cover(by, visibility)` and `Uncover(by)` change it for one
+  reason each, such as a crouch or high grass.
+- New: a sight can narrow with the distance (**Far Half Angle**).
+- New: the cue action **Noise** makes a cue heard by AIs, and by how far depends on how fast the character moves if you like.
+- New for state trees: the condition **Awareness**, and the tasks **Look Where Noticed**, **Search Around**, **Stay Aware** and
+  **Calm Down**.
+- Changed: a closeness sense with **Only Known** keeps track only of targets that the AI is sure of.
+
 ## [0.49.0] - 2027-01-01
 
 - Changed: the **Montage Editor** shows all sections that follow each other by themselves on one timeline, and the character plays

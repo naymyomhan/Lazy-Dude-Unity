@@ -5,6 +5,7 @@ using LazyDude.EditorTools;
 using LazyDude.Gameplay;
 
 [assembly: DataPurpose(typeof(Moveset), "Moveset", "What it does, when, and how often")]
+[assembly: DataPurpose(typeof(SensesAsset), "Senses", "What it sees and hears, and how quickly it is sure")]
 [assembly: DataPurpose(typeof(StateTree), "State Tree", "The big states: on patrol, in a fight, on the way home")]
 [assembly: DataPurpose(typeof(CrowdSettings), "Crowd Settings", "How many attack at once, who waits where")]
 [assembly: DataPurpose(typeof(EnvironmentQuery), "Environment Query", "Finds a good place to stand")]

@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.49.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.50.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -24,7 +24,7 @@ definition needs a reference to the modules it uses, for example `LazyDude.Tags`
 | `LazyDude.Animation` | Montages with notifies, root motion with motion warping, foot-synced locomotion, distance-matched stops and turns, pose inertialization, orientation warping, foot placement; hands and feet that reach an exact place, ladders; paired animations, look at, hit reactions, ragdolls |
 | `LazyDude.Gameplay` | Messages by tag, chooser tables (pick an asset by conditions), surface types of colliders and terrain, projectiles, camera shake, gamepad rumble |
 | `LazyDude.Abilities` | Attributes, gameplay effects, abilities, cues: what a character is, what happens to it and what it can do; things in the world that it can use |
-| `LazyDude.AI` | State trees with an editor, perception (sight, hearing, damage, closeness), environment queries, smart objects, path following, turns and places for several who fight one target |
+| `LazyDude.AI` | State trees with an editor, perception (sight, hearing, damage, closeness, and how sure it is), environment queries, smart objects, path following, turns and places for several who fight one target |
 | `LazyDude.Debugging` | Gameplay Debugger: what every character is doing, over the game (F1) or in a window. Rewind: go back through the last seconds. Cheats: F4 |
 | `LazyDude.Saving` | Save games: slots, objects that remember their state, upgrades of old saves, files that survive a crash |
 
@@ -50,7 +50,8 @@ A door, a lever, a place to rest: the thing only sends an event, and an ability 
 
 ## An AI in five steps
 
-1. Add `Perception` to the AI, and `PerceptionTarget` to everybody it should notice.
+1. Add `Perception` to the AI, and `PerceptionTarget` to everybody it should notice. For a game in which one can sneak past it,
+   switch on **Gradual**: then it becomes sure little by little, and the tasks Look Where Noticed and Search Around show it.
 2. Implement `IAgent` in the script of the AI: whom it is after, its `PathFollower` and the point it looks at.
    Implement `IPathMover` in the script that moves the character, and `ILinkCrosser` beside it when it can go over
    NavMesh links: the follower stops at a link and hands it over, for example to an ability that jumps down.
