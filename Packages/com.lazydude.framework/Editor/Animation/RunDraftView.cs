@@ -198,19 +198,10 @@ namespace LazyDude.Animation.EditorTools
                 shownPiece = at;
                 preview.Stands = null;
                 preview.SetClip(Draft.Database ? Draft.Database.Find(at.clip) : null);
-                preview.Stands = moment => StandsAt(Draft.TimeOf(at, moment));
+                preview.Stands = moment => MontagePicture.StandsAt(walk, Draft.TimeOf(at, moment));
                 preview.ShowSweeps(Draft.Sweeps(at));
             }
             preview.Pose(clip);
-        }
-
-        Pose StandsAt(float time)
-        {
-            int next = walk.FindIndex(w => w.time >= time);
-            if (next <= 0) return next < 0 ? walk[^1].stands : walk[0].stands;
-            var (a, b) = (walk[next - 1], walk[next]);
-            float share = Mathf.InverseLerp(a.time, b.time, time);
-            return new Pose(Vector3.Lerp(a.stands.position, b.stands.position, share), Quaternion.Slerp(a.stands.rotation, b.stands.rotation, share));
         }
 
         void FillTimeline()

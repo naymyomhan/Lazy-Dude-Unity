@@ -22,6 +22,8 @@ namespace LazyDude.EditorTools
         public bool window;
         /// <summary>Seconds that it stays between while it is dragged; with the same number twice, the whole timeline.</summary>
         public float from, to;
+        /// <summary>Why it goes no further, shown when it is dragged beyond <see cref="from"/> or <see cref="to"/>.</summary>
+        public string limit;
         /// <summary>Only to look at, on a timeline whose other items can be changed.</summary>
         public bool locked;
         /// <summary>Can be selected, but not dragged.</summary>
@@ -30,7 +32,7 @@ namespace LazyDude.EditorTools
 
     /// <summary>
     /// A time ruler above named tracks of items. Items are dragged and windows are also resized at their ends (Shift
-    /// moves the playhead along). The wheel zooms, the middle button pans, a click on a track moves the playhead.
+    /// moves the playhead along). The wheel zooms, the bar below and the middle button pan, a click on a track moves the playhead.
     /// </summary>
     public class TimelineView : VisualElement
     {
@@ -41,7 +43,8 @@ namespace LazyDude.EditorTools
         readonly VisualElement ruler = new VisualElement(), overlay = new VisualElement { pickingMode = PickingMode.Ignore };
         readonly VisualElement playhead = new VisualElement { pickingMode = PickingMode.Ignore };
         readonly Label readout = new Label { pickingMode = PickingMode.Ignore };
-        readonly ScrollView tracksView = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden };
+        readonly ScrollView tracksView = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Auto };
+        readonly Scroller scroller;
         readonly List<VisualElement> bars = new List<VisualElement>(), lanes = new List<VisualElement>();
         readonly List<TimelineItem> items = new List<TimelineItem>();
         string[] trackNames = Array.Empty<string>();
@@ -89,6 +92,11 @@ namespace LazyDude.EditorTools
             overlay.Add(readout);
             Add(ruler);
             Add(tracksView);
+            scroller = new Scroller(0f, 1f, at => { if (!Mathf.Approximately(at, viewStart)) SetView(at, viewLength); }, SliderDirection.Horizontal);
+            scroller.AddToClassList("timeline__scroller");
+            scroller.RegisterCallback<GeometryChangedEvent>(_ => scroller.Adjust(viewLength / duration));   // its handle needs to know how long the bar is
+            EditorUi.Show(scroller, false);
+            Add(scroller);
             Add(overlay);
 
             overlay.RegisterCallback<GeometryChangedEvent>(_ => { StackAll(); Layout(); });
@@ -99,6 +107,8 @@ namespace LazyDude.EditorTools
         }
 
         float Width => Mathf.Max(1f, overlay.resolvedStyle.width);
+        /// <summary>Something on it is held with the mouse. Its items have to stay until it is let go: what is built anew slips out of the hand.</summary>
+        public bool IsDragging => panel?.GetCapturingElement(PointerId.mousePointerId) is VisualElement held && Contains(held);
         /// <summary>Seconds at the playhead.</summary>
         public float Time => time;
         /// <summary>Seconds shown at most.</summary>
@@ -134,11 +144,21 @@ namespace LazyDude.EditorTools
             overlay.MarkDirtyRepaint();
         }
 
-        /// <summary>Shows other content.</summary>
-        public void SetItems(float length, string[] tracks, IEnumerable<TimelineItem> content, int selection)
+        /// <summary>Shows content.</summary>
+        /// <param name="length">Seconds.</param>
+        /// <param name="tracks">Names of the rows.</param>
+        /// <param name="content">The items.</param>
+        /// <param name="selection">Index of the selected item, or -1.</param>
+        /// <param name="sameContent">It is what was shown before, changed: the zoom stays. Otherwise another length shows all of it.</param>
+        public void SetItems(float length, string[] tracks, IEnumerable<TimelineItem> content, int selection, bool sameContent = false)
         {
             length = Mathf.Max(length, 0.01f);
-            if (length != duration) { duration = length; Fit(); }
+            if (length != duration)
+            {
+                bool whole = !sameContent || viewLength >= duration;
+                duration = length;
+                if (whole) Fit(); else SetView(viewStart, viewLength);
+            }
             trackNames = tracks;
             items.Clear();
             items.AddRange(content);
@@ -211,8 +231,9 @@ namespace LazyDude.EditorTools
             foreach (int index in ItemsOf(track))
             {
                 var item = items[index];
-                float left = item.start / duration * Width, right = left + Mathf.Max(item.duration / duration * Width, 16f + item.label.Length * 6.5f);
-                int lane = ends.FindIndex(end => end <= left);
+                float left = item.start / duration * Width, wide = item.duration / duration * Width;
+                float right = left + (item.still && item.window ? wide : Mathf.Max(wide, 16f + item.label.Length * 6.5f));   // the text of one that stays where it is ends with its bar
+                int lane = ends.FindIndex(end => end <= left + 0.5f);
                 if (lane < 0) { lane = ends.Count; ends.Add(0f); }
                 ends[lane] = right;
                 bars[index].style.top = lane * LaneHeight + 2f;
@@ -227,11 +248,15 @@ namespace LazyDude.EditorTools
             bar.AddToClassList(item.window ? "timeline__bar--window" : "timeline__bar--point");
             bar.style.backgroundColor = item.color;
             bar.EnableInClassList("timeline__bar--selected", index == selected);
-            var label = new Label(item.label) { pickingMode = PickingMode.Ignore };
+            bool moves = !readOnly && !item.locked;
+            bar.EnableInClassList("timeline__bar--still", item.still && item.window);
+            bar.EnableInClassList("timeline__bar--moves", moves && !item.still);
+            // A point is narrow, so its text can be grabbed as well.
+            var label = new Label(item.label) { pickingMode = moves && !item.window ? PickingMode.Position : PickingMode.Ignore };
             label.AddToClassList("timeline__label");
             bar.Add(label);
             if (readOnly) bar.style.top = 2f;
-            if (readOnly || item.locked) return bar;   // presses go on to the track and move the playhead
+            if (!moves) return bar;   // presses go on to the track and move the playhead
             if (item.window && !item.still) { bar.Add(Edge("left")); bar.Add(Edge("right")); }
             bar.AddManipulator(new DragManipulator((x, grabbed, finished, shift) => Drag(index, x, grabbed, finished, shift)));
             bar.AddManipulator(new ContextualMenuManipulator(e => { Select(index); ItemMenu?.Invoke(e.menu, index); e.StopPropagation(); }));
@@ -260,11 +285,17 @@ namespace LazyDude.EditorTools
             float x = XOf(items[index].start);
             bars[index].style.left = items[index].window ? x : Mathf.Min(x, XOf(duration) - PointWidth);
             bars[index].EnableInClassList("timeline__bar--late", !items[index].window && x > Width * 0.85f);
-            if (items[index].window) bars[index].style.width = Mathf.Max(3f, items[index].duration / viewLength * Width);
+            if (!items[index].window) return;
+            float width = Mathf.Max(3f, items[index].duration / viewLength * Width);
+            bars[index].style.width = width;
+            foreach (var edge in bars[index].Children()) if (edge.ClassListContains("timeline__edge")) edge.style.width = EdgeOf(width);
         }
         #endregion
 
         #region Dragging
+        // A short window keeps a middle to take hold of.
+        static float EdgeOf(float width) => Mathf.Min(EdgeWidth, width / 3f);
+
         enum Grip { Whole, Start, End }
         Grip grip;
         TimelineItem original;
@@ -275,7 +306,7 @@ namespace LazyDude.EditorTools
             {
                 original = items[index];
                 float barWidth = bars[index].resolvedStyle.width;
-                grip = !original.window ? Grip.Whole : inside < EdgeWidth ? Grip.Start : inside > barWidth - EdgeWidth ? Grip.End : Grip.Whole;
+                grip = !original.window ? Grip.Whole : inside < EdgeOf(barWidth) ? Grip.Start : inside > barWidth - EdgeOf(barWidth) ? Grip.End : Grip.Whole;
                 Select(index);
                 return;
             }
@@ -283,8 +314,10 @@ namespace LazyDude.EditorTools
             float delta = x / Width * viewLength;
             float start = original.start, end = original.start + original.duration, frame = 1f / FrameRate;
             float first = Mathf.Max(Start, original.from), last = original.to > original.from ? Mathf.Min(duration, original.to) : duration;
+            bool stopped = false;
             if (Mathf.Abs(x) >= 1f)
             {
+                stopped = grip != Grip.End && original.start + delta < first - frame || grip != Grip.Start && original.start + original.duration + delta > last + frame;
                 if (grip == Grip.Whole)
                 {
                     start = Mathf.Clamp(SnapTo(start + delta), first, Mathf.Max(first, last - original.duration));
@@ -300,7 +333,7 @@ namespace LazyDude.EditorTools
             items[index] = item;
             Place(index);
             float held = grip == Grip.End ? end : start;
-            ShowReadout(held, !finished);
+            ShowReadout(held, !finished, stopped ? original.limit : null);
             if (scrub) SetTime(held, true);
             Moved?.Invoke(index, item.start, item.duration, finished);
         }
@@ -308,11 +341,11 @@ namespace LazyDude.EditorTools
         /// <summary>To the playhead when it is close, otherwise to whole frames.</summary>
         float SnapTo(float t) => Mathf.Abs(XOf(t) - XOf(time)) < SnapPixels ? time : Snap(t);
 
-        void ShowReadout(float t, bool visible)
+        void ShowReadout(float t, bool visible, string limit)
         {
             readout.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
-            readout.text = Clock(t);
-            readout.style.left = Mathf.Clamp(XOf(t) + 8f, 0f, Mathf.Max(0f, Width - 130f));
+            readout.text = string.IsNullOrEmpty(limit) ? Clock(t) : $"{Clock(t)}  ·  {limit}";
+            readout.style.left = Mathf.Clamp(XOf(t) + 8f, 0f, Mathf.Max(0f, Width - 15f - readout.text.Length * 6f));
         }
 
         void Select(int index)
@@ -330,10 +363,28 @@ namespace LazyDude.EditorTools
         /// <summary>Shows the whole length.</summary>
         public void Fit() => SetView(0f, duration);
 
+        /// <summary>Shows less or more around the playhead, or around the middle when the playhead is not in view.</summary>
+        /// <param name="factor">0.5 shows half as many seconds.</param>
+        public void Zoom(float factor)
+        {
+            bool sees = time >= viewStart && time <= viewStart + viewLength;
+            ZoomAt(sees ? XOf(time) : Width / 2f, factor);
+        }
+
+        void ZoomAt(float x, float factor)
+        {
+            float under = TimeAt(x), length = Mathf.Clamp(viewLength * factor, Mathf.Min(ShortestView, duration), duration);
+            SetView(under - x / Width * length, length);
+        }
+
         void SetView(float start, float length)
         {
             viewLength = Mathf.Clamp(length, Mathf.Min(ShortestView, duration), duration);
             viewStart = Mathf.Clamp(start, 0f, duration - viewLength);
+            EditorUi.Show(scroller, viewLength < duration - 1e-4f);
+            scroller.slider.highValue = Mathf.Max(1e-4f, duration - viewLength);
+            scroller.slider.SetValueWithoutNotify(viewStart);
+            scroller.Adjust(viewLength / duration);
             Layout();
         }
 
@@ -341,8 +392,8 @@ namespace LazyDude.EditorTools
         {
             float x = overlay.WorldToLocal(e.mousePosition).x;
             if (x < 0f || !WheelZooms) return;   // over the track names the list scrolls
-            float under = TimeAt(x), length = viewLength * Mathf.Pow(1.1f, Mathf.Clamp(e.delta.y, -5f, 5f));
-            SetView(under - x / Width * Mathf.Clamp(length, Mathf.Min(ShortestView, duration), duration), length);
+            if (e.shiftKey) SetView(viewStart + Mathf.Clamp(e.delta.y + e.delta.x, -5f, 5f) * viewLength * 0.05f, viewLength);
+            else ZoomAt(x, Mathf.Pow(1.1f, Mathf.Clamp(e.delta.y, -5f, 5f)));
             e.StopPropagation();
         }
 

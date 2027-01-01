@@ -15,13 +15,14 @@ namespace LazyDude.Animation.EditorTools
         public readonly TimelineView timeline = new TimelineView();
         public readonly PreviewTransport transport;
 
-        public AnimationFrame(EditorWindow window)
+        /// <param name="pose">Shows a moment of the timeline; null: that of the clip.</param>
+        public AnimationFrame(EditorWindow window, System.Action<float> pose = null)
         {
             window.minSize = new Vector2(820f, 460f);
             var root = window.rootVisualElement;
             EditorUi.Style(root);
             root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(StylePath));
-            transport = new PreviewTransport(timeline, preview.Pose);
+            transport = new PreviewTransport(timeline, pose ?? preview.Pose);
             list.AddToClassList("anim__list");
             side.AddToClassList("tool__side");
             side.AddToClassList("anim__side");

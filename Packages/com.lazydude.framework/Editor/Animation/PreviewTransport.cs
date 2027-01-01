@@ -14,12 +14,17 @@ namespace LazyDude.Animation.EditorTools
     {
         static readonly List<float> Speeds = new List<float> { 0.1f, 0.25f, 0.5f, 1f };
 
+        const float ZoomStep = 0.7f;   // share of the seconds that one click leaves in view
+
         readonly TimelineView timeline;
         readonly Button play;
         readonly Label clock = new Label();
         double last;
         float speed = 1f;
         bool playing, loop = true;
+
+        /// <summary>The first of the buttons on the right.</summary>
+        internal int ToolsAt => childCount - 3;
 
         /// <summary>Drives a timeline and shows its time with <paramref name="pose"/>.</summary>
         public PreviewTransport(TimelineView timeline, Action<float> pose)
@@ -43,7 +48,9 @@ namespace LazyDude.Animation.EditorTools
             var space = new VisualElement();
             space.AddToClassList("transport__space");
             Add(space);
-            Add(new Button(timeline.Fit) { text = "Fit", tooltip = "Show the whole clip (F). Wheel: zoom. Middle button: pan.", focusable = false });
+            Add(new Button(() => timeline.Zoom(1f / ZoomStep)) { text = "−", tooltip = "Zoom out (wheel)", focusable = false });
+            Add(new Button(() => timeline.Zoom(ZoomStep)) { text = "+", tooltip = "Zoom in (wheel). Middle button, or Shift and the wheel: pan.", focusable = false });
+            Add(new Button(timeline.Fit) { text = "Fit", tooltip = "Show all of it (F)", focusable = false });
 
             timeline.TimeChanged += t => { clock.text = TimelineView.Clock(t); pose(t); };
             schedule.Execute(Tick).Every(15);

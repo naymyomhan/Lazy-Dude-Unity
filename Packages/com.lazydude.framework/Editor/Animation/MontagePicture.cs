@@ -151,11 +151,20 @@ namespace LazyDude.Animation.EditorTools
             var targets = new Dictionary<string, WarpTarget>();
             foreach (var window in played.SelectMany(p => p.Section.notifies).OfType<MotionWarpWindow>())
                 if (ahead is { } metres && !string.IsNullOrEmpty(window.target)) targets[window.target] = new WarpTarget { position = Vector3.forward * metres, rotation = Quaternion.identity };
+            return Walk(played, clip => database ? database.Find(clip) : null, targets, true);
+        }
+
+        /// <summary>Where a character is and which way it faces while it plays these sections.</summary>
+        /// <param name="find">What is known of a clip; null: it does not move the character.</param>
+        /// <param name="targets">The targets of the Motion Warping windows. Without one a window does nothing.</param>
+        /// <param name="grounded">The ground decides how high it stands, except in a window that says it. Otherwise it rises as its clips do.</param>
+        internal static List<(float time, Pose stands)> Walk(IReadOnlyList<PlayedSection> played, Func<AnimationClip, ClipInfo> find, IReadOnlyDictionary<string, WarpTarget> targets, bool grounded)
+        {
             var actor = Pose.identity;
             var places = new List<(float, Pose)> { (0f, actor) };
             foreach (var part in played)
             {
-                var clip = database ? database.Find(part.Section.clip) : null;
+                var clip = find(part.Section.clip);
                 int steps = Mathf.Max(1, Mathf.CeilToInt((part.Ends - part.Begins) / Step));
                 for (int i = 1; i <= steps; i++)
                 {
@@ -163,13 +172,23 @@ namespace LazyDude.Animation.EditorTools
                     if (clip != null)
                     {
                         var window = MotionWarping.Step(new MontageSpan(part.Section, clip, part.ClipTimeAt(from), part.ClipTimeAt(to)), actor, targets, to - from, out var delta, out float turn);
-                        if (window == null || !window.height) delta.y = 0f;   // the ground decides
+                        if (grounded && (window == null || !window.height)) delta.y = 0f;
                         actor = new Pose(actor.position + delta, Quaternion.Euler(0f, turn, 0f) * actor.rotation);
                     }
                     places.Add((to, actor));
                 }
             }
             return places;
+        }
+
+        /// <summary>Where it stands at a moment of a <see cref="Walk(IReadOnlyList{PlayedSection}, Func{AnimationClip, ClipInfo}, IReadOnlyDictionary{string, WarpTarget}, bool)"/>.</summary>
+        internal static Pose StandsAt(List<(float time, Pose stands)> walk, float time)
+        {
+            int next = walk.FindIndex(w => w.time >= time);
+            if (next <= 0) return next < 0 ? walk[^1].stands : walk[0].stands;
+            var (a, b) = (walk[next - 1], walk[next]);
+            float share = Mathf.InverseLerp(a.time, b.time, time);
+            return new Pose(Vector3.Lerp(a.stands.position, b.stands.position, share), Quaternion.Slerp(a.stands.rotation, b.stands.rotation, share));
         }
 
         /// <summary>Metres from the start at a moment of the run.</summary>

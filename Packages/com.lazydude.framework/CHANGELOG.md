@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.49.0] - 2027-01-01
+
+- Changed: the **Montage Editor** shows all sections that follow each other by themselves on one timeline, and the character plays
+  them as one movement. The ruler and the times of the events are the seconds that a player sees, the speed of each section
+  included. In the list a section that follows another one is indented.
+- New: **−** and **+** zoom the timeline beside the wheel, a bar below it and Shift with the wheel go sideways, and a scroll bar leads
+  to the tracks that do not fit. The zoom stays when the content changes.
+- New: an event can be grabbed by its name, a short window keeps a middle to move it by, and a bar that is dragged against the
+  end of its section says so.
+- Fixed: choosing a section and dragging an event took seconds in a project with many prefabs, because the character of the montage
+  was searched again each time.
+- Fixed: a bar slipped out of the hand when it was dragged for longer than a moment.
+- Changed: `ClipPreview.ShowRun` and `PoseRun` take the place of `SetSection`.
+
 ## [0.48.0] - 2027-01-01
 
 - New: a small picture for every move and every window of a montage that strikes, in the menus that choose one and in the

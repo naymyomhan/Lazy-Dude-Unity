@@ -18,6 +18,8 @@ Animation တစ်ခုကို အပိုင်း (section) တွေခ�
 
 **Window:** Tools > LazyDude > Montage Editor (montage ကို double-click လည်း ရ)၊ Tools > LazyDude > Animation Import။
 
+**Montage Editor က attack တစ်ခုလုံးကို ပြတယ် (v0.49.0):** Section တစ်ခုကို ရွေးရင် သူနဲ့ အလိုလို ဆက်တဲ့ section အားလုံး (`Then`) ကို timeline တစ်ခုတည်းမှာ ဆက်ပြပြီး character လည်း အစကနေ အဆုံးထိ play တယ်။ Ruler က player မြင်ရတဲ့ စက္ကန့် (section ရဲ့ Speed ပါပြီးသား)၊ event ရဲ့ `Time` နဲ့ `Duration` field လည်း အဲ့ဒီအတိုင်း။ `From` / `To` ကတော့ clip ရဲ့ စက္ကန့်။ Event တစ်ခုက သူ့ section အပြင်ကို မထွက်ဘူး၊ ဆွဲရင် အဲ့ဒါကို ပြောပြတယ်။
+
 **တခြား skeleton ရဲ့ clip (Mixamo စသဖြင့်) (v0.10.0):** Animation Import ရဲ့ **Settings** ထဲက **Other Skeletons** မှာ အဲ့ skeleton နဲ့ character တစ်ခု (T-pose၊ Humanoid) ထည့်ထားရင် သူ့ clip တွေကို တိုက်ရိုက် သွင်းလို့ရတယ်။ Clip မှာ mesh မလို၊ root bone မလို။ Root bone မရှိတော့ character ဘယ်ရောက်လဲကို ကိုယ်ကနေ တွက်တယ် (`BodyPath`): ခြေ ၂ ဖက်လုံး မြေမှာရှိရင် ခြေ ၂ ဖက်ကြား၊ မဟုတ်ရင် တင်ပါးနောက် လိုက်။ အမြင့်က ခြေအောက်က မြေ။ လှည့်တာကို ကိုယ်ကနေ မသိနိုင်လို့ Pose နဲ့ Action ပဲ ရတယ်။ T-pose ကို သီးသန့်ယူရတာက: Unity က mesh မပါတဲ့ clip ရဲ့ ပထမ frame ကို T-pose လို့ ယူပြီး ကြွက်သားတန်ဖိုး လွဲလို့ (စမ်းပြီး တွေ့တာ)။
 
 **အရိုးနာမည်တူပြီး အရွယ်မတူတဲ့ character တွေ (v0.17.0):** Clip တစ်ခုချင်းကို သူ့ကို လုပ်ခဲ့တဲ့ character ရဲ့ avatar နဲ့ ဖတ်ရတယ်။ Unity က ကိုယ်အမြင့်ကို အဲ့ avatar ရဲ့ `humanScale` နဲ့ စားလို့ ပိုပုတဲ့သူရဲ့ avatar နဲ့ ဖတ်ရင် လေပေါ်မျောပြီး ပိုမြင့်တဲ့သူနဲ့ ဖတ်ရင် မြေထဲနစ်တယ်။ ဒါကြောင့် နာမည်တူတဲ့ **Other Skeletons** ထဲက လက်နဲ့ ခြေ အရိုးအရှည် အနီးဆုံးတစ်ခုကို ယူတယ်၊ 2% ထက် ကွာရင် မသွင်းဘဲ ဘယ် character ထည့်ရမလဲ ပြောတယ် (`RawClip.SkeletonOf`)။ ပေါင်နဲ့ ခြေသလုံး အချိုးမတူလို့ ကျန်တဲ့ စင်တီမီတာအနည်းငယ်ကို clip ထဲက ခြေနေရာ (Foot IK) နဲ့ ဖြေရှင်းတယ်: montage၊ preview၊ မှတ်ထားတဲ့ အရိုးလမ်းကြောင်း အကုန် `ClipPose.Create` တစ်ခုတည်းကနေ ဖွင့်လို့ တိုင်းတာတာနဲ့ မြင်ရတာ တူတယ်။ ကိုယ်ပိုင် skeleton ရဲ့ clip တွေ မပြောင်းဘူး (တိုင်းပြီး)။ Project ရဲ့ character နဲ့ပါ အရိုးနာမည် တစ်ထပ်တည်းဖြစ်နေတဲ့ skeleton ဆိုရင်လည်း အတူတူပဲ၊ အရိုးအရှည်နဲ့ ဆုံးဖြတ်တယ် (v0.34.0)။
@@ -49,5 +51,10 @@ Animation တစ်ခုကို အပိုင်း (section) တွေခ�
 | M23 | `Tick` ပြီးမှ `Stop` ဒါမှမဟုတ် `JumpToSection` (v0.13.1) | အောက်က pose နဲ့ section အစကို အဲ့ဒီ frame မှာပဲ ပြ၊ နောက် frame မှာ မခုန် |
 | M24 | Montage လုပ်နေတုန်း `AddLayer(…, lowest: true)` (v0.29.0) | Montage ရဲ့ အောက်၊ controller ရဲ့ အပေါ်မှာ ရောက် |
 | M25 | `JumpToSection("B", into)`: section အလယ်ကို ခုန် (v0.35.0) | အဲ့နေရာမှာ ပွင့်နေရမယ့် window တွေ ချက်ချင်း ပွင့်၊ မခုန်ဘဲ ပိတ်မယ့်အချိန်မှာပဲ ပိတ်၊ အရင်က event တွေ မထွက် |
+| M26 | Section တစ်ခုက ဘယ် run ထဲကလဲ (`MontageChecks.RunOf`): run ၂ ခုက အဆုံး တူရင် နောက်ဆုံးကြည့်ခဲ့တာ၊ အချင်းချင်း ပြန်ဆက်တာ | အစ section ကနေ ပြ၊ အဆုံးမဲ့ မလည် |
+| M27 | Speed မတူတဲ့ section တွေ ဆက်ပြ | Player မြင်ရတဲ့ စက္ကန့်၊ ရွေးတဲ့ section ရဲ့ အစကို playhead ရောက် |
+| M28 | Bar ကို ဆွဲ၊ click ပဲ နှိပ်၊ section အပြင် ဆွဲ | Clip ရဲ့ စက္ကန့်နဲ့ မှန်မှန် သိမ်း၊ click က ဘာမှ မပြောင်း၊ section ထဲမှာပဲ ရပ် |
+| M29 | Zoom (wheel၊ − / +၊ Fit) | Run တူရင် zoom မပြောင်း၊ run အသစ်ဆို အကုန်ပြ၊ 0.1 s အထိ ချဲ့လို့ရ |
+| M30 | Section ပြောင်းရွေးတဲ့ ကြာချိန် (game ရဲ့ prefab ၃၀၊ တကယ့် mouse event နဲ့ 1 s ကြာ ဆွဲ) | 2,700 ms ကနေ 10 ms အောက်၊ ဆွဲနေတုန်း bar လက်ထဲက မလွတ် |
 
-M1 က M9၊ M12 က M15၊ M23 နဲ့ M25 ကို `Tests/Editor/MontageTests.cs` မှာ၊ M19 က M21 ကို `LocomotionTests.cs` မှာ၊ M22 ကို ဂိမ်းထဲမှာ၊ M10 ကို package ကို သုံးတဲ့ game ထဲမှာ စမ်းတယ်။
+M1 က M9၊ M12 က M15၊ M23 နဲ့ M25 ကို `Tests/Editor/MontageTests.cs` မှာ၊ M19 က M21 ကို `LocomotionTests.cs` မှာ၊ M26 က M29 ကို `MontageRunTests.cs` မှာ၊ M22 နဲ့ M30 ကို ဂိမ်းထဲမှာ၊ M10 ကို package ကို သုံးတဲ့ game ထဲမှာ စမ်းတယ်။

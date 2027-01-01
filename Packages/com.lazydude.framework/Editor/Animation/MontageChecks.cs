@@ -13,12 +13,44 @@ namespace LazyDude.Animation.EditorTools
         /// <summary>Prefabs with a <see cref="MontagePlayer"/> that refer to the montage.</summary>
         public static List<GameObject> Users(MontageAsset montage)
         {
-            string path = AssetDatabase.GetAssetPath(montage);
-            return AssetDatabase.FindAssets("t:Prefab", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath)
-                .Where(p => AssetDatabase.GetDependencies(p, true).Contains(path))
-                .Select(AssetDatabase.LoadAssetAtPath<GameObject>)
-                .Where(p => p.GetComponentInChildren<MontagePlayer>(true)).ToList();
+            var prefabs = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath).ToList();
+            // Every asset is asked once for what it refers to. Asking each prefab for all that it needs goes through the same assets again and again.
+            var referrers = new Dictionary<string, List<string>>();
+            var seen = new HashSet<string>(prefabs);
+            var open = new Queue<string>(prefabs);
+            while (open.Count > 0)
+            {
+                string asset = open.Dequeue();
+                foreach (string used in AssetDatabase.GetDependencies(asset, false))
+                {
+                    if (!referrers.TryGetValue(used, out var by)) referrers[used] = by = new List<string>();
+                    by.Add(asset);
+                    if (seen.Add(used)) open.Enqueue(used);
+                }
+            }
+            var users = new HashSet<string>();
+            open.Enqueue(AssetDatabase.GetAssetPath(montage));
+            while (open.Count > 0)
+                if (referrers.TryGetValue(open.Dequeue(), out var by))
+                    foreach (string user in by) if (users.Add(user)) open.Enqueue(user);
+            return prefabs.Where(users.Contains).Select(AssetDatabase.LoadAssetAtPath<GameObject>).Where(p => p.GetComponentInChildren<MontagePlayer>(true)).ToList();
         }
+
+        /// <summary>The run that a section is played in: from the section that nothing leads to, through all that follow by themselves.</summary>
+        /// <param name="montage">The montage.</param>
+        /// <param name="section">Name of the section.</param>
+        /// <param name="from">Where the run began that was looked at last. It is kept when the section is a part of it, because several runs may share their end.</param>
+        public static List<PlayedSection> RunOf(MontageAsset montage, string section, string from = null)
+        {
+            if (!string.IsNullOrEmpty(from) && montage.PlayedFrom(from) is var last && last.Exists(p => p.Section.name == section) && Before(montage, from) == null) return last;
+            string first = section;
+            var passed = new HashSet<string> { section };
+            while (Before(montage, first) is { } before && passed.Add(before)) first = before;
+            return montage.PlayedFrom(first);
+        }
+
+        /// <summary>The first section that goes on with this one by itself; null when none does.</summary>
+        public static string Before(MontageAsset montage, string section) => montage.sections.FirstOrDefault(s => s.next == section && s.name != section)?.name;
 
         /// <summary>The database that knows the montage's clips: that of a user, or the one with the most of them.</summary>
         public static AnimationDatabase DatabaseOf(MontageAsset montage, GameObject user)

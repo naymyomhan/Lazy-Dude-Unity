@@ -17,7 +17,7 @@ namespace LazyDude.Animation.EditorTools
     public class ClipPreview : PreviewStage, IDisposable
     {
         const float SamplesPerSecond = 240f;   // a fast swing turns a lot in one frame
-        const float WarpStep = 1f / 60f, TargetRadius = 0.35f, FastestRate = 60f;
+        const float TargetRadius = 0.35f, FastestRate = 60f;
         static readonly Color WayColor = new Color(0.75f, 0.75f, 0.8f, 0.8f), WarpColor = new Color(0.66f, 0.5f, 1f, 1f), TraceColor = new Color(0.95f, 0.3f, 0.25f, 0.9f), CapsuleColor = new Color(1f, 0.85f, 0.35f, 0.8f);
 
         PlayableGraph graph;
@@ -33,8 +33,11 @@ namespace LazyDude.Animation.EditorTools
         ISweepNotify[] sweeps = Array.Empty<ISweepNotify>();
         float time;
         readonly Dictionary<string, WarpTarget> warpTargets = new Dictionary<string, WarpTarget>();
-        Pose[] warpedWay;
-        MontageSection section;
+        IReadOnlyList<PlayedSection> run;
+        Func<AnimationClip, ClipInfo> find;
+        List<(float time, Pose stands)> ownWay, bentWay;
+        int part = -1;
+        float runTime;
         string draggedTarget;
         bool showWarp;
 
@@ -55,7 +58,7 @@ namespace LazyDude.Animation.EditorTools
         {
             pathToggle = new Toggle { text = "Sweep Path", value = showPaths };
             pathToggle.RegisterValueChangedCallback(e => { showPaths = e.newValue; Refresh(); });
-            warpToggle = new Toggle { text = "Warp to Target", value = showWarp, tooltip = "Plays the section with a target for its Motion Warping windows. Drag the target over the ground." };
+            warpToggle = new Toggle { text = "Warp to Target", value = showWarp, tooltip = "Plays it with a target for its Motion Warping windows. Drag the target over the ground." };
             warpToggle.RegisterValueChangedCallback(e => ShowWarp(e.newValue));
             warpToggle.style.display = DisplayStyle.None;
             Bar.Insert(0, warpToggle);
@@ -80,8 +83,8 @@ namespace LazyDude.Animation.EditorTools
             if (change != PlayModeStateChange.EnteredEditMode || !prefabToRestore) return;
             SetCharacter(prefabToRestore, weaponPrefab, socket);
             prefabToRestore = null;
+            if (run != null) { ShowRun(run, find); PoseRun(runTime); return; }
             SetClip(info);
-            SetSection(section);
             ShowSweeps(sweeps);
             Pose(time);
         }
@@ -117,9 +120,16 @@ namespace LazyDude.Animation.EditorTools
         /// <summary>Shows a clip of the database.</summary>
         public void SetClip(ClipInfo clip)
         {
-            info = clip;
-            warpedWay = null;
+            if (run != null) Stands = null;
+            (run, ownWay, bentWay, part) = (null, null, null, -1);
+            warpToggle.style.display = DisplayStyle.None;
             bladePaths.Clear();
+            Play(clip);
+        }
+
+        void Play(ClipInfo clip)
+        {
+            info = clip;
             if (!graph.IsValid()) return;
             if (playable.IsValid()) playable.Destroy();
             if (clip == null || !clip.clip) return;
@@ -127,36 +137,67 @@ namespace LazyDude.Animation.EditorTools
             output.SetSourcePlayable(playable);
         }
 
-        /// <summary>Tells the section the clip plays in, whose Motion Warping windows can then be tried out.</summary>
-        public void SetSection(MontageSection shown)
+        /// <summary>Shows sections that follow each other as one movement: the character goes on where the one before left it. Their Motion Warping windows can be tried out.</summary>
+        /// <param name="played">The sections; see <see cref="MontageAsset.PlayedFrom"/>.</param>
+        /// <param name="find">What is known of a clip.</param>
+        public void ShowRun(IReadOnlyList<PlayedSection> played, Func<AnimationClip, ClipInfo> find)
         {
-            section = shown;
-            bool warps = section != null && section.notifies.OfType<MotionWarpWindow>().Any();
+            SetClip(null);
+            sweeps = Array.Empty<ISweepNotify>();
+            pathToggle.style.display = played.Any(p => SweepsOf(p).Length > 0) ? DisplayStyle.Flex : DisplayStyle.None;
+            if (played.Count == 0) return;
+            (run, this.find) = (played, find);
+            ownWay = MontagePicture.Walk(run, find, new Dictionary<string, WarpTarget>(), false);
+            bool warps = Warps().Any();
             warpToggle.style.display = warps ? DisplayStyle.Flex : DisplayStyle.None;
-            warpedWay = null;
-            if (!warps || !showWarp || info == null || info.length <= 0f) return;
-
-            // The same steps as in the game, at 60 frames per second.
-            foreach (var window in section.notifies.OfType<MotionWarpWindow>())
-                if (!string.IsNullOrEmpty(window.target) && !warpTargets.ContainsKey(window.target)) warpTargets[window.target] = FirstTarget(window);
-            warpedWay = new Pose[Mathf.CeilToInt(section.Length / WarpStep) + 1];
-            warpedWay[0] = UnityEngine.Pose.identity;
-            for (int i = 1; i < warpedWay.Length; i++)
+            if (warps && showWarp)
             {
-                var span = new MontageSpan(section, info, section.start + (i - 1) * WarpStep, Mathf.Min(section.start + i * WarpStep, section.end));
-                MotionWarping.Step(span, warpedWay[i - 1], warpTargets, WarpStep / section.rate, out var step, out float turn);
-                warpedWay[i] = new Pose(warpedWay[i - 1].position + step, Quaternion.Euler(0f, turn, 0f) * warpedWay[i - 1].rotation);
+                foreach (var (at, window) in Warps())
+                    if (!string.IsNullOrEmpty(window.target) && !warpTargets.ContainsKey(window.target)) warpTargets[window.target] = FirstTarget(at, window);
+                bentWay = MontagePicture.Walk(run, find, warpTargets, false);
             }
+            for (int i = 0; i < run.Count; i++)
+            {
+                if (SweepsOf(run[i]).Length == 0) continue;
+                Enter(i);
+                AddPaths();
+            }
+            part = -1;
         }
 
-        // A little farther than the clip goes by itself, so there is something to see.
-        WarpTarget FirstTarget(MotionWarpWindow window)
+        /// <summary>Shows a moment of the run.</summary>
+        /// <param name="time">Seconds after its start.</param>
+        public void PoseRun(float time)
         {
-            info.RootDelta(Start, window.End, out var position, out float yaw);
-            return new WarpTarget { position = LazyMath.Flat(position) + LazyMath.YawToDirection(yaw + 20f) * 1f, rotation = Quaternion.Euler(0f, yaw + 20f, 0f) };
+            runTime = time;
+            if (run == null) return;
+            int now = 0;
+            while (now + 1 < run.Count && run[now + 1].Begins <= time) now++;
+            if (now != part) Enter(now);
+            Pose(Mathf.Clamp(run[now].ClipTimeAt(time), run[now].Section.start, run[now].Section.end));
         }
 
-        /// <summary>Whether the section plays with targets for its Motion Warping windows.</summary>
+        void Enter(int index)
+        {
+            var (entered, way) = (run[index], bentWay ?? ownWay);
+            part = index;
+            Play(find(entered.Section.clip));
+            sweeps = SweepsOf(entered);
+            Stands = moment => MontagePicture.StandsAt(way, entered.TimeOf(moment));
+        }
+
+        static ISweepNotify[] SweepsOf(PlayedSection played) => played.Section.notifies.OfType<ISweepNotify>().Where(s => s is AnimNotifyState).ToArray();
+        IEnumerable<(PlayedSection part, MotionWarpWindow window)> Warps() => run.SelectMany(p => p.Section.notifies.OfType<MotionWarpWindow>().Select(w => (p, w)));
+
+        // A little farther than the clips go by themselves, so there is something to see.
+        WarpTarget FirstTarget(PlayedSection at, MotionWarpWindow window)
+        {
+            var stands = MontagePicture.StandsAt(ownWay, at.TimeOf(window.End));
+            float yaw = stands.rotation.eulerAngles.y + 20f;
+            return new WarpTarget { position = LazyMath.Flat(stands.position) + LazyMath.YawToDirection(yaw), rotation = Quaternion.Euler(0f, yaw, 0f) };
+        }
+
+        /// <summary>Whether the run plays with targets for its Motion Warping windows.</summary>
         public bool WarpShown => showWarp;
 
         /// <summary>Turns the targets on or off.</summary>
@@ -168,7 +209,7 @@ namespace LazyDude.Animation.EditorTools
             WarpTargetMoved?.Invoke();
         }
 
-        /// <summary>Target of a Motion Warping window in the picture, seen from the start of the section.</summary>
+        /// <summary>Target of a Motion Warping window in the picture, seen from the start of the run.</summary>
         public bool TryGetWarpTarget(string name, out WarpTarget target) => warpTargets.TryGetValue(name ?? "", out target);
 
         /// <summary>Moves a target of the picture.</summary>
@@ -180,10 +221,10 @@ namespace LazyDude.Animation.EditorTools
 
         void RefreshWarp()
         {
-            float shown = time;
-            SetSection(section);
-            ShowSweeps(sweeps);
-            Pose(shown);
+            if (run == null) return;
+            float shown = runTime;
+            ShowRun(run, find);
+            PoseRun(shown);
         }
 
         /// <summary>Draws where the edges of these windows go, and how thick each is at the moment that is shown.</summary>
@@ -192,6 +233,11 @@ namespace LazyDude.Animation.EditorTools
             bladePaths.Clear();
             sweeps = windows.Where(w => w is AnimNotifyState).ToArray();
             pathToggle.style.display = sweeps.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            AddPaths();
+        }
+
+        void AddPaths()
+        {
             if (!playable.IsValid()) return;
             foreach (var sweep in sweeps)
             {
@@ -224,20 +270,11 @@ namespace LazyDude.Animation.EditorTools
             Refresh();
         }
 
-        // The section begins where the character stands.
-        float Start => section?.start ?? 0f;
-
         Pose RootAt(float moment)
         {
             if (Stands != null) return Stands(moment);
-            if (warpedWay == null)
-            {
-                info.RootDelta(Start, moment, out var position, out float yaw);
-                return new Pose(position, Quaternion.Euler(0f, yaw, 0f));
-            }
-            float index = Mathf.Clamp((moment - Start) / WarpStep, 0f, warpedWay.Length - 1);
-            int from = Mathf.Min((int)index, warpedWay.Length - 2);
-            return new Pose(Vector3.Lerp(warpedWay[from].position, warpedWay[from + 1].position, index - from), Quaternion.Slerp(warpedWay[from].rotation, warpedWay[from + 1].rotation, index - from));
+            info.RootDelta(0f, moment, out var position, out float yaw);
+            return new Pose(position, Quaternion.Euler(0f, yaw, 0f));
         }
 
         /// <summary>When something of the character or of what it holds moves fastest in a clip: the moment at which it strikes.</summary>
@@ -273,10 +310,9 @@ namespace LazyDude.Animation.EditorTools
         void Along(ClipInfo clip, string name, float from, float to, Action<Pose[]> places, bool fromItsPlace = false)
         {
             if (Find(name) is not { } thing || !thing) return;
-            var (shownClip, shownSection, shownSweeps, shownTime, stands) = (info, section, sweeps, time, Stands);
+            var (shownClip, shownRun, shownSweeps, shownTime, shownRunTime, stands) = (info, run, sweeps, time, runTime, Stands);
             Stands = null;
             SetClip(clip);
-            section = null;
             int count = Mathf.Max(2, Mathf.CeilToInt((to - from) * FastestRate) + 1);
             var found = new Pose[count];
             for (int i = 0; i < count; i++)
@@ -285,10 +321,8 @@ namespace LazyDude.Animation.EditorTools
                 found[i] = fromItsPlace ? thing.WorldPose().RelativeTo(animator.transform.WorldPose()) : thing.WorldPose();
             }
             Stands = stands;
-            SetClip(shownClip);
-            SetSection(shownSection);
-            ShowSweeps(shownSweeps);
-            Pose(shownTime);
+            if (shownRun != null) { ShowRun(shownRun, find); PoseRun(shownRunTime); }
+            else { SetClip(shownClip); ShowSweeps(shownSweeps); Pose(shownTime); }
             places(found);
         }
 
@@ -301,7 +335,7 @@ namespace LazyDude.Animation.EditorTools
 
         void DrawPaths()
         {
-            if (warpedWay != null) DrawWarp();
+            if (bentWay != null) DrawWarp();
             if (!showPaths) return;
             foreach (var path in bladePaths) DrawBladePath(path);
             foreach (var sweep in sweeps)
@@ -342,13 +376,11 @@ namespace LazyDude.Animation.EditorTools
         /// <summary>The clip's own way in grey, the bent one in colour, and the targets with the direction to stand in.</summary>
         void DrawWarp()
         {
-            var own = new Vector3[warpedWay.Length];
-            for (int i = 0; i < own.Length; i++) info.RootDelta(section.start, Mathf.Min(section.start + i * WarpStep, section.end), out own[i], out _);
             Handles.color = WayColor;
-            Handles.DrawAAPolyLine(2f, own);
+            Handles.DrawAAPolyLine(2f, ownWay.Select(p => p.stands.position).ToArray());
             Handles.color = WarpColor;
-            Handles.DrawAAPolyLine(4f, warpedWay.Select(p => p.position).ToArray());
-            foreach (string name in section.notifies.OfType<MotionWarpWindow>().Select(w => w.target).Distinct())
+            Handles.DrawAAPolyLine(4f, bentWay.Select(p => p.stands.position).ToArray());
+            foreach (string name in Warps().Select(w => w.window.target).Distinct())
             {
                 if (!warpTargets.TryGetValue(name ?? "", out var target)) continue;
                 Handles.DrawWireDisc(target.position, Vector3.up, TargetRadius, 3f);
@@ -360,8 +392,8 @@ namespace LazyDude.Animation.EditorTools
         // The target under the mouse, if any.
         string TargetAt(Vector2 mouse)
         {
-            if (warpedWay == null) return null;
-            foreach (string name in section.notifies.OfType<MotionWarpWindow>().Select(w => w.target))
+            if (bentWay == null) return null;
+            foreach (string name in Warps().Select(w => w.window.target))
                 if (warpTargets.TryGetValue(name ?? "", out var target) && OnPlane(mouse, target.position.y, out var point) && Vector3.Distance(point, target.position) < TargetRadius * 1.3f) return name;
             return null;
         }
