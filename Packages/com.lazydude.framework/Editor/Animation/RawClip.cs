@@ -19,8 +19,8 @@ namespace LazyDude.Animation.EditorTools
     /// <summary>
     /// The bone movement exactly as it is stored in an FBX: root bone and feet in metres, before Humanoid retargeting.
     /// A clip that was made for another skeleton is read by that one's bones: the bone above the hips carries the movement when
-    /// the clip moves it. Mixamo has none: the way is then worked out from the body (<see cref="BodyPath"/>). Among characters
-    /// with the same names of bones it is the one whose arms and legs are as long as those in the file.
+    /// the clip moves it. Mixamo has none: the way is then worked out from the body (<see cref="BodyPath"/>, <see cref="FindWay"/>).
+    /// Among characters with the same names of bones it is the one whose arms and legs are as long as those in the file.
     /// </summary>
     public class RawClip
     {
@@ -43,6 +43,24 @@ namespace LazyDude.Animation.EditorTools
         public FootTrack[] feet;
         /// <summary>The character the clip was made for when it is not the project's; null when it is.</summary>
         public Animator skeleton;
+
+        // Of a clip without a bone that carries the movement: the middle of the body at every sample, and how far it has turned.
+        internal Vector3[] hips;
+        internal float[] hipsYaw;
+
+        /// <summary>
+        /// Works out the way of a clip without a root bone for what it is used as. A cycle ends where the next one begins,
+        /// and whoever turns on the spot ends as he began, so both go evenly from the first place of the hips to the last one:
+        /// what the hips sway beside that is part of the pose. A turn turns as the hips do. Any other clip stands where its
+        /// feet stand, and nothing tells how it turns. A clip whose root bone carries the movement stays as it is.
+        /// </summary>
+        public void FindWay(ClipKind kind)
+        {
+            if (hips == null || kind is not (ClipKind.Cycle or ClipKind.Turn)) return;
+            int last = hips.Length - 1;
+            rootPositions = hips.Select((_, i) => LazyMath.Flat(Vector3.Lerp(hips[0], hips[last], (float)i / last))).ToArray();
+            rootYaw = kind == ClipKind.Turn ? hipsYaw.ToArray() : new float[hips.Length];
+        }
 
         /// <summary>Seconds between two foot samples.</summary>
         public float FootStep => length / (feet[0].heel.Length - 1);
@@ -207,16 +225,20 @@ namespace LazyDude.Animation.EditorTools
 
                 int frames = Mathf.Max(1, Mathf.RoundToInt(clip.length * clip.frameRate));
                 var middle = new Vector3[frames + 1];
+                var turned = new float[frames + 1];
+                var start = Quaternion.identity;
                 var tracks = parts.Select(_ => new Vector3[frames + 1]).ToArray();
                 for (int i = 0; i <= frames; i++)
                 {
                     clip.SampleAnimation(model, clip.length * i / frames);
                     middle[i] = hips.position;
+                    if (i == 0) start = Quaternion.Inverse(hips.rotation);
+                    else turned[i] = turned[i - 1] + Mathf.DeltaAngle(turned[i - 1], LazyMath.Yaw(hips.rotation * start * Vector3.forward));
                     for (int p = 0; p < parts.Length; p++) tracks[p][i] = parts[p].position - between - Vector3.up * standing[p].y;
                 }
                 return new RawClip
                 {
-                    skeleton = body,
+                    skeleton = body, hips = middle, hipsYaw = turned,
                     length = clip.length, rootRate = frames / clip.length,
                     rootPositions = BodyPath.Find(middle, new[] { tracks[..2], tracks[2..] }, frames / clip.length), rootYaw = new float[frames + 1],
                     feet = new[]

@@ -11,7 +11,7 @@ namespace LazyDude.Animation.EditorTools
     /// <summary>
     /// Brings an animation FBX into the game: import settings, then its gameplay data in the AnimationDatabase. An FBX of
     /// the project skeleton must keep its root track. A clip for one of the other skeletons in the settings, for example
-    /// that of Mixamo, needs none, but then nothing tells how it turns; it can be a Pose or an Action.
+    /// that of Mixamo, needs none: its way is worked out from the body, and it can be anything but a Stop.
     /// </summary>
     public static class ClipImporter
     {
@@ -42,8 +42,9 @@ namespace LazyDude.Animation.EditorTools
         public static ClipInfo Import(AnimationDatabase database, string name, ClipKind kind, bool loop)
         {
             var raw = Read(database, name);
-            if (raw.skeleton && kind is not (ClipKind.Pose or ClipKind.Action))
-                throw new InvalidDataException($"{name} was made for another skeleton, so it can only be a Pose or an Action, not a {kind}.");
+            if (raw.hips != null && kind == ClipKind.Stop)
+                throw new InvalidDataException($"{name} was made for a skeleton without a root bone, so nothing tells how far it still goes until it stands. It can be anything but a Stop.");
+            raw.FindWay(kind);
             Configure(database, name, raw, kind, loop);
 
             Undo.RecordObject(database, "Import " + name);
@@ -64,21 +65,37 @@ namespace LazyDude.Animation.EditorTools
             return info;
         }
 
-        /// <summary>Sends an event to <see cref="ClipEvents"/> at every footfall. Other events of the clip stay.</summary>
+        /// <summary>
+        /// Sends an event to <see cref="ClipEvents"/> at every footfall. A footfall has one event of its kind: a parent or child
+        /// of the tag that was written there before is replaced. Other events of the clip stay.
+        /// </summary>
         public static void WriteFootfalls(AnimationDatabase database, string name, GameplayTag tag)
         {
             var info = database.Clip(name);
             var importer = (ModelImporter)AssetImporter.GetAtPath(PathOf(database, name));
             var clips = importer.clipAnimations;
-            var others = clips[0].events.Where(e => e.functionName != ClipEvents.Function || e.stringParameter != tag.Name);
-            clips[0].events = others.Concat(info.markers.Select(m => new AnimationEvent
-            {
-                functionName = ClipEvents.Function, stringParameter = tag.Name,
-                time = m.time / info.length,   // the importer wants a share of the clip
-                messageOptions = SendMessageOptions.DontRequireReceiver,
-            })).OrderBy(e => e.time).ToArray();
+            clips[0].events = WithFootfalls(clips[0].events, info.markers.Select(m => m.time).ToArray(), info.length, tag);
             importer.clipAnimations = clips;
             importer.SaveAndReimport();
+        }
+
+        /// <param name="events">As the importer holds them: their time is a share of the clip.</param>
+        /// <param name="footfalls">Seconds.</param>
+        internal static AnimationEvent[] WithFootfalls(AnimationEvent[] events, float[] footfalls, float length, GameplayTag tag)
+        {
+            const float SameMoment = 1f / 60f;
+            bool IsReplaced(AnimationEvent e)
+            {
+                if (e.functionName != ClipEvents.Function) return false;
+                if (e.stringParameter == tag.Name) return true;
+                var other = new GameplayTag(e.stringParameter);
+                return (other.Matches(tag) || tag.Matches(other)) && footfalls.Any(t => Mathf.Abs(t - e.time * length) < SameMoment);
+            }
+            return events.Where(e => !IsReplaced(e)).Concat(footfalls.Select(t => new AnimationEvent
+            {
+                functionName = ClipEvents.Function, stringParameter = tag.Name, time = t / length,
+                messageOptions = SendMessageOptions.DontRequireReceiver,
+            })).OrderBy(e => e.time).ToArray();
         }
 
         /// <summary>Import settings that every model of the skeleton shares.</summary>

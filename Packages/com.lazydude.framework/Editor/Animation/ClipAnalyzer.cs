@@ -27,8 +27,13 @@ namespace LazyDude.Animation.EditorTools
         public static ClipKind Guess(RawClip raw, bool loop)
         {
             int last = raw.rootPositions.Length - 1;
+            if (raw.hips != null)
+            {
+                float goes = LazyMath.Flat(raw.hips[^1] - raw.hips[0]).magnitude;
+                if (loop) return goes / raw.length > MovingSpeed ? ClipKind.Cycle : ClipKind.Pose;
+                return Mathf.Abs(raw.hipsYaw[^1]) > TurnAngle && goes < OnTheSpotDistance ? ClipKind.Turn : ClipKind.Action;
+            }
             float start = SpeedAt(raw, 0f), end = SpeedAt(raw, raw.length);
-            if (raw.skeleton) return loop ? ClipKind.Pose : ClipKind.Action;
             if (loop) return start > MovingSpeed ? ClipKind.Cycle : ClipKind.Pose;
             // A stop only ever slows down and takes several steps; an attack speeds up first, a dodge is one leap.
             float fastest = Enumerable.Range(0, 21).Max(i => SpeedAt(raw, raw.length * i / 20f));

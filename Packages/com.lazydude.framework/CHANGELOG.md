@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.51.0] - 2027-01-02
+
+- New: a clip that was made for another human skeleton, for example by Mixamo, can also be a **Cycle** or a **Turn**. Without a root
+  bone a cycle goes evenly from the first place of the hips to the last one, and a turn turns as the hips do; what they sway beside
+  that stays in the pose. Footfalls are found as in a clip of your own. Only a Stop still needs a root bone.
+- Fixed: writing footfalls into a clip with a parent or child of the tag that was written before left the old events in it, so every
+  step was sent twice. The new event takes their place.
+
 ## [0.50.0] - 2027-01-02
 
 - New: an AI can become sure of somebody **little by little**. Every target it knows has an awareness from 0 to 1 with the levels
