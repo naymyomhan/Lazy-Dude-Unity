@@ -9,7 +9,7 @@ using UnityEngine.AI;
 
 namespace LazyDude.Tests
 {
-    /// <summary>How an AI becomes sure of somebody: M1 to M12 of the test table.</summary>
+    /// <summary>How an AI becomes sure of somebody: M1 to M14 of the test table.</summary>
     public class AwarenessTests
     {
         const System.Reflection.BindingFlags Own = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
@@ -262,6 +262,50 @@ namespace LazyDude.Tests
             Assert.That(watcher.Find(target), Is.Null, "its memory is over and nothing is left");
             Noise.Make(Origin + At(3f, 180f), 8f, target);
             Assert.That(watcher.Level, Is.EqualTo(AwarenessLevel.Alert));
+        }
+
+        [Test] public void ABoxHidesWhoStandsInIt()   // M13
+        {
+            var place = Make("haystack", new Vector3(4f, 2f, 0f)).AddComponent<Concealment>();
+            Wake(place);
+            place.Size = new Vector3(4f, 1.5f, 2f);
+            Vector3 middle = place.transform.position;
+            Assert.That(HidingPlaces.Around(middle), Is.EqualTo(1f));
+            Assert.That(HidingPlaces.Around(middle + new Vector3(1.9f, 1.4f, 0.9f)), Is.EqualTo(1f), "in a corner");
+            Assert.That(HidingPlaces.Around(middle + Vector3.down * 0.2f), Is.EqualTo(1f), "the ground is uneven");
+            Assert.That(HidingPlaces.Around(middle + Vector3.forward * 1.1f), Is.Zero, "behind it");
+            Assert.That(HidingPlaces.Around(middle + Vector3.up * 1.6f), Is.Zero, "on top of it");
+            Assert.That(HidingPlaces.Around(middle + Vector3.down * 2f), Is.Zero, "in the cellar");
+            place.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            place.transform.localScale = Vector3.one * 3f;
+            Assert.That(HidingPlaces.Around(middle + Vector3.forward * 1.9f), Is.EqualTo(1f), "it turns with its object");
+            Assert.That(HidingPlaces.Around(middle + Vector3.right * 1.1f), Is.Zero, "its size is in metres, whatever the scale");
+        }
+
+        class Smoke : IHidingPlace
+        {
+            public float thick;
+            public float Around(Vector3 feet) => thick;
+        }
+
+        [Test] public void TheBestPlaceCounts()   // M14
+        {
+            var place = Make("bush", Vector3.zero).AddComponent<Concealment>();
+            Wake(place);
+            place.Amount = 0.4f;
+            var smoke = new Smoke { thick = 0.7f };
+            HidingPlaces.Add(smoke);
+            HidingPlaces.Add(smoke);
+            try
+            {
+                Assert.That(HidingPlaces.Around(Origin), Is.EqualTo(0.7f), "not both together");
+                smoke.thick = 0.1f;
+                Assert.That(HidingPlaces.Around(Origin), Is.EqualTo(0.4f));
+            }
+            finally { HidingPlaces.Remove(smoke); }
+            smoke.thick = 1f;
+            Assert.That(HidingPlaces.Around(Origin), Is.EqualTo(0.4f), "added twice, removed once, gone");
+            Assert.That(HidingPlaces.Around(Origin + Vector3.right * 5f), Is.Zero);
         }
 
         [Test] public void FootstepsCarryFartherTheFasterHeIs()   // M11

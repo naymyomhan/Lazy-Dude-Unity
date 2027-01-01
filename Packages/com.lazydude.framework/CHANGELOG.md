@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.52.0] - 2027-01-02
+
+- New: **places to hide**. `HidingPlaces.Around(feet)` says how much there is to hide in around somebody, from 0 to 1. A grass
+  system or anything else that knows where it is joins with `HidingPlaces.Add(IHidingPlace)`; for the rest of the level there is
+  the component **Concealment**, a box without a collider. Whether that hides somebody, for example only when he crouches, is up
+  to the game: it says so with `PerceptionTarget.Cover`.
+
 ## [0.51.0] - 2027-01-02
 
 - New: a clip that was made for another human skeleton, for example by Mixamo, can also be a **Cycle** or a **Turn**. Without a root

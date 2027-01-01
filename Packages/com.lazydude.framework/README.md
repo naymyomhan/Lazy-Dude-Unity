@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.51.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.52.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -52,6 +52,7 @@ A door, a lever, a place to rest: the thing only sends an event, and an ability 
 
 1. Add `Perception` to the AI, and `PerceptionTarget` to everybody it should notice. For a game in which one can sneak past it,
    switch on **Gradual**: then it becomes sure little by little, and the tasks Look Where Noticed and Search Around show it.
+   Where one can hide, `HidingPlaces.Around(feet)` says, from `Concealment` boxes and whatever else joins it, such as grass.
 2. Implement `IAgent` in the script of the AI: whom it is after, its `PathFollower` and the point it looks at.
    Implement `IPathMover` in the script that moves the character, and `ILinkCrosser` beside it when it can go over
    NavMesh links: the follower stops at a link and hands it over, for example to an ability that jumps down.
