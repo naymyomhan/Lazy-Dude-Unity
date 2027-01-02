@@ -34,11 +34,23 @@ namespace LazyDude.Abilities
         /// <summary>What the player reads next to the button.</summary>
         public string Words => words;
         /// <summary>What the player reads when it does not let him.</summary>
-        public string Refusal => refusal;
+        public string Refusal => lockedBecause ?? refusal;
         /// <summary>The event that goes to its user.</summary>
         public GameplayTag Sends => sends;
         /// <summary>Metres over the ground from which it can be used.</summary>
         public float Reach => reach;
+
+        string lockedBecause;
+
+        /// <summary>Nobody can use it until <see cref="Unlock"/>, for example a door that somebody guards.</summary>
+        public bool IsLocked => lockedBecause != null;
+
+        /// <summary>From now on it is found, but lets nobody use it.</summary>
+        /// <param name="because">What the player reads meanwhile.</param>
+        public void Lock(string because) => lockedBecause = because ?? "";
+
+        /// <summary>It can be used again, by whom <c>Users</c> allows.</summary>
+        public void Unlock() => lockedBecause = null;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Forget() => all.Clear();
@@ -50,7 +62,7 @@ namespace LazyDude.Abilities
         public bool IsInReach(Vector3 feet) => Mathf.Abs(feet.y - transform.position.y) <= height && LazyMath.Flat(feet - transform.position).magnitude <= reach;
 
         /// <summary>It lets this character use it now. Whether he can is another question.</summary>
-        public bool Allows(IGameplayTagged user) => users.IsEmpty || users.Matches(user);
+        public bool Allows(IGameplayTagged user) => !IsLocked && (users.IsEmpty || users.Matches(user));
 
         /// <summary>
         /// The nearest one in reach for which this character has an ability that could start now; null when there is none. It

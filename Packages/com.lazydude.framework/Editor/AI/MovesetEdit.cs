@@ -114,8 +114,17 @@ namespace LazyDude.AI.EditorTools
         {
             if (set.WithPhases == set) return;
             List<FightPhase> own = null;
+            string begins = set.Opening;
             FromCopy(set.WithPhases, copy => own = copy.phases);
-            Change(set, "Change Inherited Phases", () => (set.phases, set.ownPhases) = (own, true));
+            Change(set, "Change Inherited Phases", () => (set.phases, set.beginsWith, set.ownPhases) = (own, begins, true));
+        }
+
+        /// <summary>Chooses the move with which a fight begins.</summary>
+        /// <param name="move">Its name; empty for none.</param>
+        public static void BeginWith(Moveset set, string move)
+        {
+            OwnPhases(set);
+            Change(set, "Change Begins With", () => (set.beginsWith, set.ownPhases) = (move, true));
         }
 
         /// <summary>Adds a phase after the last one. Without a moveset it is not complete yet.</summary>
@@ -372,6 +381,7 @@ namespace LazyDude.AI.EditorTools
             var phases = All().Append(set).Distinct().SelectMany(s => s.phases.Where(p => p.beginsWith == old && (p.moveset == set || heirs.Contains(p.moveset))).Select(p => (of: s, phase: p))).ToList();
             Change(heirs.Prepend(set).Concat(phases.Select(p => p.of)).Distinct(), "Rename Move", () =>
             {
+                foreach (var one in heirs.Prepend(set)) if (one.beginsWith == old) one.beginsWith = name;
                 foreach (var (_, phase) in phases) phase.beginsWith = name;
                 foreach (var one in heirs.Prepend(set))
                 {

@@ -104,7 +104,9 @@ namespace LazyDude.AI
     {
         /// <summary>How many phases have come after the first one.</summary>
         public int Phase;
-        /// <summary>The move that announces the phase is still to come.</summary>
+        /// <summary>The fight has begun.</summary>
+        public bool HasBegun;
+        /// <summary>The move that announces the phase, or that begins the fight, is still to come.</summary>
         public bool Announces;
         /// <summary>The next phase comes whatever it says about when.</summary>
         public bool GoesOn;
@@ -112,7 +114,7 @@ namespace LazyDude.AI
         /// <summary>As if it had never fought.</summary>
         public void Clear()
         {
-            (Phase, Announces, GoesOn) = (0, false, false);
+            (Phase, HasBegun, Announces, GoesOn) = (0, false, false, false);
             movesReadyAt.Clear();
             situationsReadyAt.Clear();
             passed.Clear();
@@ -275,12 +277,13 @@ namespace LazyDude.AI
         /// <returns>False when there is none any more.</returns>
         public bool GoOn() => memory.GoesOn = Asset && memory.Phase < Asset.Phases.Count;
 
-        // Whether the move that announces a phase has begun now. A phase cuts a walk short, but no attack, and what it knew
-        // about its moves before goes on.
+        // Whether the move that announces a phase, or begins the fight, has begun now. A phase cuts a walk short, but no attack,
+        // and what it knew about its moves before goes on.
         bool Announce()
         {
             var all = Asset.Phases;
-            if (all.Count == 0 || fighter.IsBusy || current is { Kind: MoveKind.Attack } or { IsCommitted: true } || current != null && current == announcement) return false;
+            if (!memory.HasBegun) (memory.HasBegun, memory.Announces) = (true, Asset.Opening != "");
+            if (all.Count == 0 && !memory.Announces || fighter.IsBusy || current is { Kind: MoveKind.Attack } or { IsCommitted: true } || current != null && current == announcement) return false;
             TakeOver();
             if (!memory.Announces && memory.Phase < all.Count && (memory.GoesOn || whole.Phases[memory.Phase].when is { Count: > 0 } when && AllHold(when)))
             {
@@ -290,12 +293,18 @@ namespace LazyDude.AI
                 TakeOver();
             }
             if (!memory.Announces) return false;
-            var phase = memory.Phase <= all.Count ? all[memory.Phase - 1] : null;
-            if (phase == null || copy.FindMove(phase.beginsWith) is not { does: { } } move) { memory.Announces = false; return false; }
-            if ((move.does as IMoveTask)?.WhyNot() != null) return false;
+            bool opens = memory.Phase == 0;
+            var phase = !opens && memory.Phase <= all.Count ? all[memory.Phase - 1] : null;
+            if (copy.FindMove(opens ? Asset.Opening : phase?.beginsWith ?? "") is not { does: { } } move) { memory.Announces = false; return false; }
+            if ((move.does as IMoveTask)?.WhyNot() != null)
+            {
+                // A beginning that comes later is none.
+                if (opens) memory.Announces = false;
+                return false;
+            }
             End(MoveEnd.NextPhase);
             announcement = move;
-            Take(move, phase.name);
+            Take(move, opens ? "The fight begins" : phase.name);
             return Begin();
         }
         #endregion
@@ -446,7 +455,7 @@ namespace LazyDude.AI
             if (current == null) return;
             var over = current;
             // Something that stopped it takes nothing away from it: it comes again.
-            if (over == announcement) (announcement, memory.Announces) = (null, why != MoveEnd.Done && !(over.Kind == MoveKind.Attack && over.IsCommitted) && !(over.does is IMoveTask { WasDone: true }));
+            if (over == announcement) (announcement, memory.Announces) = (null, memory.Phase > 0 && why != MoveEnd.Done && !(over.Kind == MoveKind.Attack && over.IsCommitted) && !(over.does is IMoveTask { WasDone: true }));
             // Nothing follows an attack that never swung, or another move that was not done to its end. What still was to follow
             // is off as soon as something comes in between.
             if (over.Kind == MoveKind.Attack) (afterAttack, afterMove) = (over.IsCommitted || why == MoveEnd.Done ? new Sequel(over) : default, default);

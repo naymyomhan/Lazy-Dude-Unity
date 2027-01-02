@@ -29,6 +29,8 @@ namespace LazyDude.AI.EditorTools
         /// <inheritdoc cref="Of(Moveset, Move, Action{object}, IReadOnlyList{PartFind})"/>
         public static VisualElement Of(Moveset set, Situation situation, int band, Action<object> go, CatalogPage page = null) => new MovesetDetails(set, MovesetEdit.OwnerOf(set, situation), go, page).Build(situation, band);
 
+        /// <summary>How a fight begins: the first phase, which is the moveset itself.</summary>
+        public static VisualElement OfBeginning(Moveset set, Action<object> go) => new MovesetDetails(set, set.WithPhases, go).BuildBeginning();
         /// <summary>A later phase of the moveset; 0 is the first one in its list.</summary>
         public static VisualElement OfPhase(Moveset set, int phase, Action<object> go) => new MovesetDetails(set, set.WithPhases, go).Build(phase);
 
@@ -69,24 +71,44 @@ namespace LazyDude.AI.EditorTools
         }
 
         #region A phase
+        VisualElement BuildBeginning()
+        {
+            Add(EditorUi.Box("parts__title", new Label("Phase 1") { name = "title" }));
+            InheritedPhases(() => null);
+            Fields(EditorUi.Section("Begins With", EditorUi.Hint("The first thing that it does in a fight, as soon as it is free, and once. What cuts it short is not made up for."),
+                EditorUi.Box("moveset__line", Begins(set.Opening, set.AllMoves, "The move with which a fight begins.", name => { MovesetEdit.BeginWith(set, name); go(null); }))));
+            return this;
+        }
+
+        // The head when the phases are those of another one.
+        void InheritedPhases(Func<object> shows)
+        {
+            if (IsOwn) return;
+            Add(EditorUi.Box("summary", new Label($"The phases come from {owner.name}. A change there counts for everyone who is based on it.")));
+            Add(EditorUi.Row(EditorUi.Button("Change Them Here", $"{set.name} gets its own phases; the others keep theirs.", () => { MovesetEdit.OwnPhases(set); go(shows()); })));
+        }
+
+        // A button that says with which move something begins, and lets one choose another.
+        static Button Begins(string now, IReadOnlyList<Move> moves, string tooltip, Action<string> choose)
+        {
+            bool lost = now != "" && moves.All(m => m.name != now);
+            Button button = null;
+            button = EditorUi.Button(now == "" ? "Nothing" : lost ? $"{now} (lost)" : now, tooltip,
+                () => EditorUi.DropDown(button, moves.Select(m => (Plain(m.name), m.name == now, (Action)(() => choose(m.name)))).Prepend(("Nothing", now == "", () => choose(""))).ToArray()));
+            button.AddToClassList("moveset__choice");
+            return button;
+        }
+
         VisualElement Build(int index)
         {
             var phase = set.Phases[index];
             Add(EditorUi.Box("parts__title", new Label(MovesetText.Phase(phase, index)) { name = "title" }));
-            if (!IsOwn)
-            {
-                Add(EditorUi.Box("summary", new Label($"The phases come from {owner.name}. A change there counts for everyone who is based on it.")));
-                Add(EditorUi.Row(EditorUi.Button("Change Them Here", $"{set.name} gets its own phases; the others keep theirs.", () => { MovesetEdit.OwnPhases(set); go(set.Phases[index]); })));
-            }
+            InheritedPhases(() => set.Phases[index]);
             var property = serialized.FindProperty("phases").GetArrayElementAtIndex(index);
             var name = new TextField("Name") { value = phase.name, isDelayed = true };
             name.RegisterValueChangedCallback(e => Do("Rename Phase", () => phase.name = e.newValue.Trim()));
-            Button begins = null;
-            var moves = phase.moveset ? phase.moveset.AllMoves : Array.Empty<Move>();
-            bool lost = phase.beginsWith != "" && moves.All(m => m.name != phase.beginsWith);
-            begins = EditorUi.Button(phase.beginsWith == "" ? "Nothing" : lost ? $"{phase.beginsWith} (lost)" : phase.beginsWith, "The move that announces it. It is done as soon as the phase comes, and again when something cut it short. Choose one of the moves of the phase.",
-                () => EditorUi.DropDown(begins, moves.Select(m => (Plain(m.name), m.name == phase.beginsWith, (Action)(() => Do("Change Begins With", () => phase.beginsWith = m.name)))).Prepend(("Nothing", phase.beginsWith == "", () => Do("Change Begins With", () => phase.beginsWith = ""))).ToArray()));
-            begins.AddToClassList("moveset__choice");
+            var begins = Begins(phase.beginsWith, phase.moveset ? phase.moveset.AllMoves : Array.Empty<Move>(), "The move that announces it. It is done as soon as the phase comes, and again when something cut it short. Choose one of the moves of the phase.",
+                name => Do("Change Begins With", () => phase.beginsWith = name));
             var fights = new ObjectField("Moveset") { objectType = typeof(Moveset), value = phase.moveset, tooltip = "How it fights from then on." };
             fights.RegisterValueChangedCallback(e => Do("Change Moveset", () => phase.moveset = (Moveset)e.newValue));
             Fields(

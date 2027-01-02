@@ -7,7 +7,7 @@ Gameplay systems and editor tools for action games in Unity 6000.7 or newer.
 In the Package Manager window press **+**, choose **Install package from git URL** and enter:
 
 ```
-https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.53.0
+https://github.com/naymyomhan/Lazy-Dude-Unity.git?path=/Packages/com.lazydude.framework#v0.54.0
 ```
 
 The end of the address is the version; write a newer one there to update.
@@ -48,6 +48,8 @@ A door, a lever, a place to rest: the thing only sends an event, and an ability 
 3. `Interactable.FindFor(abilities)` is the nearest one that could be used now, for the words on the screen;
    `thing.Use(abilities)` uses it, and says no when it is not allowed (`thing.Refusal`).
 
+`thing.Lock("It does not open")` closes it for everybody until `thing.Unlock()`, for example a door that somebody guards.
+
 ## An AI in five steps
 
 1. Add `Perception` to the AI, and `PerceptionTarget` to everybody it should notice. For a game in which one can sneak past it,
@@ -86,6 +88,7 @@ A fight can have **phases**. **+ Phase** on the left makes the next one: **When*
 60 %, the move that it **Begins With**, such as a roar, and a moveset that holds what is different from then on. It waits until
 the character is free, never comes in the middle of an attack, and there is no way back in the same fight. When the fight is
 over for good, for example because the character went home, call `StateTreeInstance.ForgetFight()`.
+The chip **Phase 1** holds the move with which every fight begins, if it has one.
 
 The map at the top of the window shows the moveset from above: drag the target to see what is chosen there. Beside it a move is
 played with the character that does it. What your characters hold and play for moves that are no attacks, tell it once with a

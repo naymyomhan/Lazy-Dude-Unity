@@ -197,9 +197,10 @@ namespace LazyDude.AI.EditorTools
         }
 
         // A phase has its settings in the moveset that it follows, and its moves in one of its own: both are shown.
+        // So is the first one, by index -1: how a fight begins.
         void ShowPhase(Moveset of, int index)
         {
-            var later = of.Phases[index].moveset;
+            var later = index < 0 ? of : of.Phases[index].moveset;
             Load(later && later != of ? later : of);
             (phasesOf, phase, phaseAt, move, situation, band) = (of, true, index, "", "", -1);
             Rebuild();
@@ -210,7 +211,11 @@ namespace LazyDude.AI.EditorTools
         {
             if (!set) return;
             if (set.FindMove(name) == null && set.FindSituation(name) == null)
-                for (int i = 0; i < set.Phases.Count; i++) if (set.Phases[i].name == name) { ShowPhase(set, i); return; }
+            {
+                var first = phasesOf ? phasesOf : set;   // perhaps a later phase is shown now
+                if (name == "Phase 1") { ShowPhase(first, -1); return; }
+                for (int i = 0; i < first.Phases.Count; i++) if (name != "" && (first.Phases[i].name == name || first.Phases[i].beginsWith == name)) { ShowPhase(first, i); return; }
+            }
             bool isMove = set.FindMove(name) != null;
             Select(isMove ? name : "", isMove ? "" : name, -1);
         }
@@ -284,7 +289,7 @@ namespace LazyDude.AI.EditorTools
             set.Validate(found);
             foreach (string problem in found) problems.Add(EditorUi.Box("summary summary--problem", new Label(problem)));
             details.Clear();
-            details.Add(phase ? MovesetDetails.OfPhase(phasesOf, phaseAt, Go) : chosen != null ? MovesetDetails.Of(set, chosen, Go, parts.Of(chosen)) : row != null ? MovesetDetails.Of(set, row, band, Go) : EditorUi.Hint("Select a move on the left, or a situation on the ruler, to see its settings."));
+            details.Add(phase ? phaseAt < 0 ? MovesetDetails.OfBeginning(phasesOf, Go) : MovesetDetails.OfPhase(phasesOf, phaseAt, Go) : chosen != null ? MovesetDetails.Of(set, chosen, Go, parts.Of(chosen)) : row != null ? MovesetDetails.Of(set, row, band, Go) : EditorUi.Hint("Select a move on the left, or a situation on the ruler, to see its settings."));
             // Fields that are bound change the asset by themselves; the rest of the window has to follow.
             if (phase || chosen != null || row != null)
             {
@@ -354,7 +359,7 @@ namespace LazyDude.AI.EditorTools
             var all = phasesOf.Phases;
             if (phaseAt >= all.Count) phase = false;
             phases.Clear();
-            if (all.Count > 0) phases.Add(Chip("Phase 1", $"How it fights first: {phasesOf.name}.", set == phasesOf && !phase, () => { Load(phasesOf); Select("", "", -1); }));
+            phases.Add(Chip("Phase 1", $"How a fight begins, and how it fights first: {phasesOf.name}.", set == phasesOf && !(phase && phaseAt >= 0), () => ShowPhase(phasesOf, -1)));
             for (int i = 0; i < all.Count; i++)
             {
                 int at = i;

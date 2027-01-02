@@ -158,6 +158,18 @@ namespace LazyDude.Tests
             Assert.That(Problems(set).Where(p => !p.Contains("when it comes")), Is.Empty);
         }
 
+        [Test] public void FP15_TheBeginningIsChosenAndRenamed()
+        {
+            Save(set);
+            MovesetEdit.BeginWith(set, "Circle");
+            var later = New(set);
+            MovesetEdit.OwnPhases(later);
+            Assert.That(later.beginsWith, Is.EqualTo("Circle"), "its own, as it was");
+            Save(later);
+            Assert.That(MovesetEdit.Rename(set, set.FindMove("Circle"), "Prowl"));
+            Assert.That((set.beginsWith, later.beginsWith), Is.EqualTo(("Prowl", "Prowl")));
+        }
+
         [Test] public void AsksEarlierOrLater()   // E7
         {
             MovesetEdit.AddSituation(set, "Behind");

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.54.0] - 2027-01-02
+
+- New: a fight can **begin with a move** of its own, for example getting up and drawing the sword. Select **Phase 1** in the Moveset
+  window and choose it below **Begins With**. It is done once, as soon as the character is free; what cuts it short is not made up
+  for. It is inherited together with the phases. The chip Phase 1 is now always there, also when there is no later phase.
+- New: a script can **lock** an `Interactable`, for example a door that somebody guards: `Lock("It does not open")` and `Unlock()`.
+  While it is locked it is found, lets nobody use it and says why in `Refusal`.
+
 ## [0.53.0] - 2027-01-02
 
 - New: a fight can have **phases**. A `Moveset` has a list of them: when each comes, the move that announces it, and the moveset

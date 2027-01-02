@@ -13,7 +13,7 @@ using Object = UnityEngine.Object;
 
 namespace LazyDude.Tests
 {
-    /// <summary>Movesets: M1 to M61 and FP1 to FP10 of the test tables.</summary>
+    /// <summary>Movesets: M1 to M61 and FP1 to FP15 of the test tables.</summary>
     [NoAutoStaticsCleanup]
     public class MovesetTests
     {
@@ -1984,6 +1984,73 @@ namespace LazyDude.Tests
             Assert.That(MovesetEdit.AddPhase(heir, null).name, Is.EqualTo("Phase 2"));
         }
 
+        void Opening(string move, bool phases = false)
+        {
+            if (phases) TwoPhases();
+            else
+            {
+                Add(set, "Walk");
+                When(set, "Usual", Band(1f, ("Walk", 1f)));
+            }
+            Add(set, "Bow");
+            set.beginsWith = move;
+            set.Changed();
+        }
+
+        [Test] public void FP12_AFightBeginsWithItsMove_Once()
+        {
+            Opening("Bow");
+            fighter.IsBusy = true;
+            Begin();
+            Play(0.2f);
+            Assert.That(Now, Is.Not.EqualTo("Bow"), "it waits until it is free");
+            fighter.IsBusy = false;
+            Step();
+            Assert.That((Now, run.Moves.Decision.Situation, run.Moves.Phase), Is.EqualTo(("Bow", "The fight begins", 1)));
+            Results["Bow"] = TaskResult.Succeeded;
+            Step();
+            Assert.That(Now, Is.EqualTo("Walk"));
+            run.Stop();
+            run.Start();
+            Play(0.2f);
+            Assert.That(Log.Count(l => l == "+Bow"), Is.EqualTo(1), "a pause is not a new fight");
+            run.Stop();
+            run.ForgetFight();
+            run.Start();
+            Step();
+            Assert.That(Log.Count(l => l == "+Bow"), Is.EqualTo(2));
+        }
+
+        [Test] public void FP13_ABeginningThatIsCutShortIsNotMadeUpFor_AndThePhasesComeAfterIt()
+        {
+            Opening("Bow", true);
+            Begin();
+            Step();
+            Assert.That(Now, Is.EqualTo("Bow"));
+            fighter.IsBusy = true;
+            Step();
+            fighter.IsBusy = false;
+            Play(0.2f);
+            Assert.That(Now, Is.EqualTo("Walk"));
+            Flags.Add("angry");
+            Step();
+            Assert.That((Now, run.Moves.Phase), Is.EqualTo(("Roar", 2)));
+            Assert.That(Log.Count(l => l == "+Bow"), Is.EqualTo(1));
+        }
+
+        [Test] public void FP14_TheBeginningIsInheritedAndChecked()
+        {
+            Opening("Bow", true);
+            var child = NewSet(set);
+            Assert.That(child.Opening, Is.EqualTo("Bow"));
+            child.ownPhases = true;
+            Assert.That(child.Opening, Is.Empty, "it has a beginning of its own: none");
+            child.beginsWith = "Nod";
+            var problems = new List<string>();
+            child.Validate(problems);
+            Assert.That(problems, Does.Contain("A fight begins with 'Nod', but it has no such move."));
+        }
+
         [Test] public void FP10_TheWindowShowsAPhaseWithItsMoves()
         {
             var later = TwoPhases();
@@ -1993,6 +2060,12 @@ namespace LazyDude.Tests
             {
                 List<string> Chips() => window.rootVisualElement.Q(className: "moveset__phases").Query<Button>().ToList().Select(b => b.text + (b.ClassListContains("chip__add--on") ? "*" : "")).ToList();
                 Assert.That(Chips(), Is.EqualTo(new[] { "Phase 1*", "Phase 2: Angry", "+ Phase" }));
+                window.Select("Phase 1");
+                Assert.That(Chips(), Is.EqualTo(new[] { "Phase 1*", "Phase 2: Angry", "+ Phase" }));
+                Assert.That(window.rootVisualElement.Query<TextElement>().ToList().Select(t => t.text), Does.Contain("Begins With"), "how the fight begins");
+                window.Select("Roar");
+                Assert.That(Chips(), Is.EqualTo(new[] { "Phase 1", "Phase 2: Angry*", "+ Phase" }), "the phase that it announces");
+                window.Select("Phase 1");
                 window.Select("Angry");
                 Assert.That(Chips(), Is.EqualTo(new[] { "Phase 1", "Phase 2: Angry*", "+ Phase" }));
                 Assert.That(window.Find(""), Does.Contain("Leap"), "the moves of the phase");

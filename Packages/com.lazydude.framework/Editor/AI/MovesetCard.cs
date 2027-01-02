@@ -86,6 +86,8 @@ namespace LazyDude.AI.EditorTools
             foreach (var some in chosen.GroupBy(c => c.move))
                 if (set.FindMove(some.Key)?.Missing(page.Entry) is { } missing)
                     problems.Add($"{Title}: it may choose '{some.Key}' in {string.Join(", ", some.Select(c => $"'{c.situation}'"))}, but {missing}. Give it what is missing, or take the move out there.");
+            string begins = phaseOf ? phase < phaseOf.Phases.Count ? phaseOf.Phases[phase].beginsWith : "" : set.Opening;
+            if (set.FindMove(begins)?.Missing(page.Entry) is { } lacks) problems.Add($"{Title}: it begins with '{begins}', but {lacks}. Give it what is missing, or choose another move.");
         }
 
         /// <inheritdoc/>
@@ -93,7 +95,7 @@ namespace LazyDude.AI.EditorTools
         {
             if (!set) return EditorUi.Hint("It has no moveset.");
             Show();
-            return EditorUi.Box("moveset__card", phaseOf ? comes : null, rows, EditorUi.Button("Open the Moveset Window", "To add moves and situations, and to see them all on one ruler.", () => MovesetWindow.Open(set)).Also(b => b.AddToClassList("cards__add")));
+            return EditorUi.Box("moveset__card", comes, rows, EditorUi.Button("Open the Moveset Window", "To add moves and situations, and to see them all on one ruler.", () => MovesetWindow.Open(set)).Also(b => b.AddToClassList("cards__add")));
         }
 
         /// <inheritdoc/>
@@ -105,7 +107,12 @@ namespace LazyDude.AI.EditorTools
 
         void Show()
         {
-            if (phaseOf && phase < phaseOf.Phases.Count) comes.text = $"Comes when: {phaseOf.Phases[phase].Describe()}. {(Shown.Count == 0 ? "It fights as before." : set.basedOn ? "Only what is different from before is shown." : "")}";
+            if (!phaseOf)
+            {
+                comes.text = $"A fight begins with {set.Opening}.";
+                EditorUi.Show(comes, set.Opening != "");
+            }
+            else if (phase < phaseOf.Phases.Count) comes.text = $"Comes when: {phaseOf.Phases[phase].Describe()}. {(Shown.Count == 0 ? "It fights as before." : set.basedOn ? "Only what is different from before is shown." : "")}";
             string now = string.Join("\n", Shown.Select(s => $"{s.name}|{s.when}|{set.situations.Contains(s)}"));
             if (now == order && built.All(r => r.situation == set.FindSituation(r.situation.name))) { foreach (var row in built) Update(row); return; }
             order = now;

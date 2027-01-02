@@ -214,8 +214,10 @@ namespace LazyDude.AI
         /// <summary>Metres: the time counts while the target is this near.</summary>
         [Tooltip("Metres between the two bodies. The time counts while the target is this near.")]
         [Min(0f)] public float restWithin = 3f;
-        /// <summary>It has phases of its own, instead of the inherited ones.</summary>
+        /// <summary>It has a beginning and phases of its own, instead of the inherited ones.</summary>
         public bool ownPhases;
+        /// <summary>Name of the move with which a fight begins, once, as soon as the character is free. Empty: it begins as the table says.</summary>
+        public string beginsWith = "";
         /// <summary>The stages of the fight after the first one, in their order. The first one is this moveset itself.</summary>
         public List<FightPhase> phases = new List<FightPhase>();
         /// <summary>The moves it adds, or has in its own way.</summary>
@@ -268,6 +270,8 @@ namespace LazyDude.AI
 
         /// <summary>The one whose phases count: this one, or one that it is based on.</summary>
         public Moveset WithPhases { get { var set = this; for (int depth = 0; !set.ownPhases && set.basedOn && depth < MaxAncestors; depth++) set = set.basedOn; return set; } }
+        /// <summary>Name of the move with which a fight begins, its own or the inherited one; empty for none.</summary>
+        public string Opening => WithPhases.beginsWith;
         /// <summary>The stages of the fight after the first one, its own or the inherited ones. None for a moveset that is one of these stages itself.</summary>
         public IReadOnlyList<FightPhase> Phases
         {
@@ -376,6 +380,7 @@ namespace LazyDude.AI
         void CheckPhases(List<string> problems)
         {
             if (WithPhases != this) return;
+            if (beginsWith != "" && FindMove(beginsWith) == null) problems.Add($"A fight begins with '{beginsWith}', but it has no such move.");
             for (int i = 0; i < phases.Count; i++)
             {
                 var phase = phases[i];

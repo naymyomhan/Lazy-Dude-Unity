@@ -108,6 +108,22 @@ namespace LazyDude.Tests
             Assert.IsTrue(fire.Use(hero));
         }
 
+        [Test] public void A_locked_one_is_found_and_says_why_but_nobody_can_use_it()
+        {
+            var open = Learn(Rest);
+            var door = Thing("door", Vector3.right, Rest, hunted: false);
+            string usual = door.Refusal;
+            door.Lock("Somebody guards it");
+            Assert.AreSame(door, Interactable.FindFor(hero));
+            Assert.AreEqual((true, "Somebody guards it"), (door.IsLocked, door.Refusal));
+            Assert.IsFalse(door.Allows(hero.Tags));
+            Assert.IsFalse(door.Use(hero));
+            door.Unlock();
+            Assert.AreEqual((false, usual), (door.IsLocked, door.Refusal));
+            Assert.IsTrue(door.Use(hero));
+            Assert.IsTrue(open.IsActive);
+        }
+
         [Test] public void What_is_missing_is_said()
         {
             var problems = new List<string>();
