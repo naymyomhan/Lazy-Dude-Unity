@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.53.0] - 2027-01-02
+
+- New: a fight can have **phases**. A `Moveset` has a list of them: when each comes, the move that announces it, and the moveset
+  by which the character fights from then on. It comes as soon as the character is free, never in the middle of an attack; what
+  announces it is done again when something cut it short before it did what it is there for (`IMoveTask.WasDone`). Several that
+  hold at once come one after the other.
+- New: `StateTreeInstance.ForgetFight()` lets the next fight begin anew, in the first phase and with every move ready;
+  `MovesetInstance.GoOn()` lets the next phase come now, to try it out. `MovesetInstance.InUse` and `Phase` say where it is.
+- New: the Moveset window shows the phases of a fight beside each other and goes along with the character that it follows. In the
+  Data Catalog each later phase has a card with what is different in it.
+
 ## [0.52.0] - 2027-01-02
 
 - New: **places to hide**. `HidingPlaces.Around(feet)` says how much there is to hide in around somebody, from 0 to 1. A grass

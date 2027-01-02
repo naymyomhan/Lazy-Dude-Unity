@@ -15,12 +15,14 @@ namespace LazyDude.AI.EditorTools
     {
         /// <summary>
         /// A card with the situations of a moveset: each can be switched on and off, shows what is done in it at which distance
-        /// and how often, and can be unfolded to change that.
+        /// and how often, and can be unfolded to change that. Every later phase of the fight gets a card below it, with what is
+        /// different in it.
         /// </summary>
         public static MovesetCard Moveset(this CatalogPage page, string title, Moveset moveset)
         {
             var card = new MovesetCard(title, moveset, page);
             page.Add(card);
+            if (moveset) for (int i = 0; i < moveset.Phases.Count; i++) page.Add(new MovesetCard(MovesetText.Phase(moveset.Phases[i], i), moveset.Phases[i].moveset, page, moveset, i));
             return card;
         }
 
@@ -45,13 +47,16 @@ namespace LazyDude.AI.EditorTools
 
         readonly Moveset set;
         readonly CatalogPage page;
+        readonly Moveset phaseOf;   // null: it is no later phase
+        readonly int phase;
+        readonly Label comes = EditorUi.Hint("");
         readonly List<(string situation, Object asset, string[] fields)> with = new List<(string, Object, string[])>();
         readonly VisualElement rows = new VisualElement();
         readonly List<Row> built = new List<Row>();
         readonly HashSet<string> open = new HashSet<string>();
         string order;
 
-        internal MovesetCard(string title, Moveset set, CatalogPage page) : base(title) => (this.set, this.page) = (set, page);
+        internal MovesetCard(string title, Moveset set, CatalogPage page, Moveset phaseOf = null, int phase = 0) : base(title) => (this.set, this.page, this.phaseOf, this.phase) = (set, page, phaseOf, phase);
 
         /// <summary>What it shows.</summary>
         internal Moveset Set => set;
@@ -88,7 +93,7 @@ namespace LazyDude.AI.EditorTools
         {
             if (!set) return EditorUi.Hint("It has no moveset.");
             Show();
-            return EditorUi.Box("moveset__card", rows, EditorUi.Button("Open the Moveset Window", "To add moves and situations, and to see them all on one ruler.", () => MovesetWindow.Open(set)).Also(b => b.AddToClassList("cards__add")));
+            return EditorUi.Box("moveset__card", phaseOf ? comes : null, rows, EditorUi.Button("Open the Moveset Window", "To add moves and situations, and to see them all on one ruler.", () => MovesetWindow.Open(set)).Also(b => b.AddToClassList("cards__add")));
         }
 
         /// <inheritdoc/>
@@ -100,19 +105,23 @@ namespace LazyDude.AI.EditorTools
 
         void Show()
         {
-            string now = string.Join("\n", set.KnownSituations.Select(s => $"{s.name}|{s.when}|{set.situations.Contains(s)}"));
+            if (phaseOf && phase < phaseOf.Phases.Count) comes.text = $"Comes when: {phaseOf.Phases[phase].Describe()}. {(Shown.Count == 0 ? "It fights as before." : set.basedOn ? "Only what is different from before is shown." : "")}";
+            string now = string.Join("\n", Shown.Select(s => $"{s.name}|{s.when}|{set.situations.Contains(s)}"));
             if (now == order && built.All(r => r.situation == set.FindSituation(r.situation.name))) { foreach (var row in built) Update(row); return; }
             order = now;
             rows.Clear();
             built.Clear();
             foreach (var group in new[] { SituationTrigger.Event, SituationTrigger.AfterMove, SituationTrigger.NextMove })
             {
-                var some = set.KnownSituations.Where(s => s.when == group).ToList();
+                var some = Shown.Where(s => s.when == group).ToList();
                 if (some.Count == 0) continue;
                 rows.Add(EditorUi.Text(MovesetText.Group(group), "ruler__group"));
                 foreach (var situation in some) rows.Add(Make(situation).root);
             }
         }
+
+        // Of a later phase only what it says itself.
+        IReadOnlyList<Situation> Shown => !phaseOf ? set.KnownSituations : set.KnownSituations.Where(s => set.situations.Contains(s) || set.off.Contains(s.name)).ToList();
 
         Row Make(Situation situation)
         {

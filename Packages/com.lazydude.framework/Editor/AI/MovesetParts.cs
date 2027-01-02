@@ -6,7 +6,7 @@ using Object = UnityEngine.Object;
 
 namespace LazyDude.AI.EditorTools
 {
-    /// <summary>Of a moveset the situations that are asked count, and the moves that they choose, its own and inherited ones.</summary>
+    /// <summary>Of a moveset the situations that are asked count, the moves that they choose and the later phases, its own and inherited ones.</summary>
     sealed class MovesetParts : PartSource
     {
         internal override bool Knows(Object asset) => asset is Moveset;
@@ -15,7 +15,7 @@ namespace LazyDude.AI.EditorTools
         {
             var set = (Moveset)asset;
             var chosen = set.AllSituations.SelectMany(s => s.bands).SelectMany(b => b.choices).Where(c => c.weight > 0f).Select(c => c.move).ToHashSet();
-            return set.AllSituations.Concat<object>(set.AllMoves.Where(m => chosen.Contains(m.name)));
+            return set.AllSituations.Concat<object>(set.AllMoves.Where(m => chosen.Contains(m.name))).Concat(set.Phases);
         }
 
         internal override bool Open(Object asset, string place) { MovesetWindow.Open((Moveset)asset).Select(place); return true; }

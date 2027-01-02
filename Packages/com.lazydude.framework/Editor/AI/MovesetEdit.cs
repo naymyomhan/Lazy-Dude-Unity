@@ -26,8 +26,9 @@ namespace LazyDude.AI.EditorTools
 
         #region The family
         /// <summary>All movesets of the project that are based on this one, directly or not.</summary>
-        public static List<Moveset> Descendants(Moveset set) => AssetDatabase.FindAssets("t:Moveset")
-            .Select(id => AssetDatabase.LoadAssetAtPath<Moveset>(AssetDatabase.GUIDToAssetPath(id))).Where(s => s && s != set && s.DescendsFrom(set)).OrderBy(s => s.name).ToList();
+        public static List<Moveset> Descendants(Moveset set) => All().Where(s => s != set && s.DescendsFrom(set)).OrderBy(s => s.name).ToList();
+
+        static IEnumerable<Moveset> All() => AssetDatabase.FindAssets("t:Moveset").Select(id => AssetDatabase.LoadAssetAtPath<Moveset>(AssetDatabase.GUIDToAssetPath(id))).Where(s => s);
 
         /// <summary>Where a move of the moveset comes from: itself, or the nearest one it is based on.</summary>
         public static Moveset OwnerOf(Moveset set, Move move) => Chain(set).FirstOrDefault(s => s.moves.Contains(move));
@@ -101,6 +102,38 @@ namespace LazyDude.AI.EditorTools
             });
         }
 
+        /// <summary>The moveset whose phases a moveset belongs to, as the first one or as a later one; itself when there is no other.</summary>
+        public static Moveset PhasesOf(Moveset set)
+        {
+            bool Leads(Moveset one) => one && one != set && one.Phases.Any(p => p.moveset == set);
+            return Chain(set).FirstOrDefault(Leads) ?? All().FirstOrDefault(Leads) ?? set;
+        }
+
+        /// <summary>Gives a moveset a copy of the phases that it inherits, to have them in its own way.</summary>
+        public static void OwnPhases(Moveset set)
+        {
+            if (set.WithPhases == set) return;
+            List<FightPhase> own = null;
+            FromCopy(set.WithPhases, copy => own = copy.phases);
+            Change(set, "Change Inherited Phases", () => (set.phases, set.ownPhases) = (own, true));
+        }
+
+        /// <summary>Adds a phase after the last one. Without a moveset it is not complete yet.</summary>
+        public static FightPhase AddPhase(Moveset set, Moveset moveset)
+        {
+            OwnPhases(set);
+            var phase = new FightPhase { name = $"Phase {set.phases.Count + 2}", moveset = moveset };
+            Change(set, "Add Phase", () => { set.phases.Add(phase); set.ownPhases = true; });
+            return phase;
+        }
+
+        /// <summary>Takes a phase out. The moveset that it used stays in the project.</summary>
+        public static void RemovePhase(Moveset set, int index)
+        {
+            OwnPhases(set);
+            Change(set, "Remove Phase", () => set.phases.RemoveAt(index));
+        }
+
         /// <summary>
         /// The assets of one kind that the moves of a moveset name, at any depth, with the moves that do: an attack that two
         /// moves use is there once. In the order of the moves.
@@ -130,23 +163,27 @@ namespace LazyDude.AI.EditorTools
         internal static void OverrideWith(Moveset set, UnityEngine.Object asset)
         {
             foreach (var part in Named(set, InheritedParts(set)).Where(p => p.assets.Contains(asset)).Select(p => p.part))
-                if (part is Move move) Override(set, move); else Override(set, (Situation)part);
+                if (part is Move move) Override(set, move); else if (part is Situation situation) Override(set, situation); else OwnPhases(set);
         }
 
         static List<object> InheritedParts(Moveset set) => !set.basedOn ? new List<object>()
-            : set.AllMoves.Where(m => !set.moves.Contains(m)).Concat<object>(set.KnownSituations.Where(s => !set.situations.Contains(s))).ToList();
+            : set.AllMoves.Where(m => !set.moves.Contains(m)).Concat<object>(set.KnownSituations.Where(s => !set.situations.Contains(s))).Concat(set.WithPhases != set ? set.Phases : Array.Empty<FightPhase>()).ToList();
 
-        // The assets that moves and situations of a moveset name, at any depth, wherever these come from.
+        // The assets that moves, situations and phases of a moveset name, at any depth, wherever these come from.
         static List<(object part, List<UnityEngine.Object> assets)> Named(Moveset set, IEnumerable<object> parts)
         {
             var found = new List<(object, List<UnityEngine.Object>)>();
             var opened = new Dictionary<Moveset, SerializedObject>();
             foreach (var part in parts)
             {
-                var move = part as Move;
-                var owner = move != null ? OwnerOf(set, move) : OwnerOf(set, (Situation)part);
+                var (owner, list, index) = part switch
+                {
+                    Move move when OwnerOf(set, move) is var of => (of, "moves", of.moves.IndexOf(move)),
+                    Situation situation when OwnerOf(set, situation) is var of => (of, "situations", of.situations.IndexOf(situation)),
+                    _ => (set.WithPhases, "phases", set.WithPhases.phases.IndexOf((FightPhase)part)),
+                };
                 if (!opened.TryGetValue(owner, out var data)) opened[owner] = data = new SerializedObject(owner);
-                var field = data.FindProperty(move != null ? "moves" : "situations").GetArrayElementAtIndex(move != null ? owner.moves.IndexOf(move) : owner.situations.IndexOf((Situation)part));
+                var field = data.FindProperty(list).GetArrayElementAtIndex(index);
                 var end = field.GetEndProperty();
                 var assets = new List<UnityEngine.Object>();
                 for (bool inside = true; field.Next(inside) && !SerializedProperty.EqualContents(field, end);)
@@ -325,15 +362,17 @@ namespace LazyDude.AI.EditorTools
             });
         }
 
-        /// <summary>Gives a move another name, everywhere: also where it is chosen, and in every moveset that is based on this one.</summary>
+        /// <summary>Gives a move another name, everywhere: also where it is chosen, where a phase begins with it, and in every moveset that is based on this one.</summary>
         /// <returns>False when the name is empty or taken.</returns>
         public static bool Rename(Moveset set, Move move, string name)
         {
             string old = move.name;
             if (string.IsNullOrWhiteSpace(name) || name == old || set.FindMove(name) != null) return false;
             var heirs = Replaces(set, move) ? new List<Moveset>() : Descendants(set);
-            Change(heirs.Prepend(set), "Rename Move", () =>
+            var phases = All().Append(set).Distinct().SelectMany(s => s.phases.Where(p => p.beginsWith == old && (p.moveset == set || heirs.Contains(p.moveset))).Select(p => (of: s, phase: p))).ToList();
+            Change(heirs.Prepend(set).Concat(phases.Select(p => p.of)).Distinct(), "Rename Move", () =>
             {
+                foreach (var (_, phase) in phases) phase.beginsWith = name;
                 foreach (var one in heirs.Prepend(set))
                 {
                     foreach (var known in one.moves.Where(m => m.name == old)) known.name = name;

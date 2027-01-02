@@ -79,6 +79,7 @@ namespace LazyDude.AI
             if (Instance.Moves is { } moves)
             {
                 page.Group("Moves");
+                if (moves.Asset && moves.Asset.Phases.Count > 0) page.Row("Phase", $"{moves.Phase} of {moves.Asset.Phases.Count + 1}, {moves.InUse.name}");
                 for (int i = moves.Decisions.Count - 1; i >= Mathf.Max(0, moves.Decisions.Count - 4); i--)
                 {
                     var choice = moves.Decisions[i];

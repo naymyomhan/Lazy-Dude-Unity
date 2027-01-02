@@ -158,6 +158,30 @@ namespace LazyDude.AI
     }
 
     /// <summary>
+    /// A stage of a fight after the first one. It comes when its conditions hold and the character is free: never in the
+    /// middle of an attack. It begins with a move that announces it, and from then on the character fights by another
+    /// moveset. In the same fight there is no way back.
+    /// </summary>
+    [Serializable] public class FightPhase
+    {
+        /// <summary>What it is called in the editor.</summary>
+        public string name = "Phase 2";
+        /// <summary>It comes when all of these hold, for example health below 60 %. None: never by itself, only when a script says so.</summary>
+        [SerializeReference, SubclassPicker] public List<StateCondition> when = new List<StateCondition>();
+        /// <summary>Name of the move of its moveset that announces it. It is done again until it was done to its end. Empty: none.</summary>
+        public string beginsWith = "";
+        /// <summary>How the character fights from then on. Base it on the one before, and it only holds what is different.</summary>
+        public Moveset moveset;
+
+        /// <summary>When it comes and how it begins, in a few words.</summary>
+        public string Describe()
+        {
+            var texts = when.ConvertAll(c => c == null ? "?" : c.Text);
+            return (texts.Count == 0 ? "never by itself" : string.Join(" and ", texts)) + (beginsWith == "" ? "" : $", begins with {beginsWith}");
+        }
+    }
+
+    /// <summary>
     /// How a character fights, as one table: the moves it knows, and for every situation how often it chooses which of
     /// them, by the distance of its target. Based on another one it only holds what is different, so a hundred kinds of
     /// enemies can share what they have in common. Open it with a double click; a <see cref="MovesetTask"/> in a State Tree
@@ -190,6 +214,10 @@ namespace LazyDude.AI
         /// <summary>Metres: the time counts while the target is this near.</summary>
         [Tooltip("Metres between the two bodies. The time counts while the target is this near.")]
         [Min(0f)] public float restWithin = 3f;
+        /// <summary>It has phases of its own, instead of the inherited ones.</summary>
+        public bool ownPhases;
+        /// <summary>The stages of the fight after the first one, in their order. The first one is this moveset itself.</summary>
+        public List<FightPhase> phases = new List<FightPhase>();
         /// <summary>The moves it adds, or has in its own way.</summary>
         public List<Move> moves = new List<Move>();
         /// <summary>The situations it adds, or answers in its own way. The first one that fits is taken.</summary>
@@ -237,6 +265,29 @@ namespace LazyDude.AI
 
         /// <summary>The one whose limit for resting counts: this one, or one that it is based on.</summary>
         public Moveset WithRest { get { var set = this; for (int depth = 0; !set.ownRest && set.basedOn && depth < MaxAncestors; depth++) set = set.basedOn; return set; } }
+
+        /// <summary>The one whose phases count: this one, or one that it is based on.</summary>
+        public Moveset WithPhases { get { var set = this; for (int depth = 0; !set.ownPhases && set.basedOn && depth < MaxAncestors; depth++) set = set.basedOn; return set; } }
+        /// <summary>The stages of the fight after the first one, its own or the inherited ones. None for a moveset that is one of these stages itself.</summary>
+        public IReadOnlyList<FightPhase> Phases
+        {
+            get
+            {
+                var all = WithPhases.phases;
+                foreach (var phase in all) if (phase.moveset == this) return Array.Empty<FightPhase>();
+                return all;
+            }
+        }
+
+        /// <summary>All by which it fights, one after the other: itself, and those of its later phases.</summary>
+        public IEnumerable<Moveset> Stages
+        {
+            get
+            {
+                yield return this;
+                foreach (var phase in Phases) if (phase.moveset) yield return phase.moveset;
+            }
+        }
 
         /// <summary>A move by name, also an inherited one; null when there is none.</summary>
         public Move FindMove(string move) { foreach (var known in AllMoves) if (known.name == move) return known; return null; }
@@ -319,6 +370,23 @@ namespace LazyDude.AI
             if (AllMoves.Count == 0) problems.Add("It has no moves. Add one.");
             else CheckCover(problems);
             CheckRings(problems);
+            CheckPhases(problems);
+        }
+
+        void CheckPhases(List<string> problems)
+        {
+            if (WithPhases != this) return;
+            for (int i = 0; i < phases.Count; i++)
+            {
+                var phase = phases[i];
+                string at = $"Phase {i + 2} '{phase.name}': ";
+                if (!phase.moveset) problems.Add(at + "choose the moveset that it fights by from then on.");
+                else if (phase.moveset == this) problems.Add(at + "it fights by this same moveset, so nothing changes. Make one that is based on it.");
+                else if (phase.beginsWith != "" && phase.moveset.FindMove(phase.beginsWith) == null) problems.Add(at + $"it begins with '{phase.beginsWith}', but {phase.moveset.name} has no such move.");
+                if (phase.when.Count == 0) problems.Add(at + "it does not say when it comes, so it never does by itself. Add a condition.");
+                if (phase.when.Contains(null)) problems.Add(at + "a condition has lost its class. Remove it.");
+                foreach (var condition in phase.when) if (condition != null) Tell(at, condition.Validate, problems);
+            }
         }
 
         static void Tell(string at, Action<List<string>> validate, List<string> problems)

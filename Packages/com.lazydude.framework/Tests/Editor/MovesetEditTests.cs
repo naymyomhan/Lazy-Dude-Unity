@@ -143,6 +143,21 @@ namespace LazyDude.Tests
             Assert.That(grandchild.situations[0].name, Is.EqualTo("Always"));
         }
 
+        [Test] public void FP9_ARenameReachesThePhaseThatBeginsWithTheMove()
+        {
+            Save(set);
+            var later = New(set);
+            MovesetEdit.AddMove(later, "Roar", new WaitTask());
+            Save(later);
+            MovesetEdit.AddPhase(set, later).beginsWith = "Roar";
+            Assert.That(MovesetEdit.Rename(later, later.FindMove("Roar"), "Shout"));
+            Assert.That(set.phases[0].beginsWith, Is.EqualTo("Shout"));
+            set.phases[0].beginsWith = "Circle";
+            Assert.That(MovesetEdit.Rename(set, set.FindMove("Circle"), "Prowl"));
+            Assert.That(set.phases[0].beginsWith, Is.EqualTo("Prowl"), "one that the phase inherits");
+            Assert.That(Problems(set).Where(p => !p.Contains("when it comes")), Is.Empty);
+        }
+
         [Test] public void AsksEarlierOrLater()   // E7
         {
             MovesetEdit.AddSituation(set, "Behind");

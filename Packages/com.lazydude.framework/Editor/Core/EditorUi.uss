@@ -33,6 +33,7 @@
 .chip__remove { width: 14px; height: 14px; margin: 0 0 0 3px; padding: 0; font-size: 10px; border-width: 0; border-radius: 7px; background-color: rgba(0, 0, 0, 0); }
 .chip__remove:hover { background-color: rgba(0, 0, 0, 0.35); }
 .chip__add { height: 18px; margin: 1px 0; padding: 0 7px; border-radius: 9px; font-size: 11px; }
+.chip__add--on { background-color: rgba(94, 150, 206, 0.55); -unity-font-style: bold; }
 
 /* Tag tree */
 .tag-tree { flex-grow: 1; }
@@ -150,6 +151,8 @@
 .moveset__setting > Toggle { margin: 0 4px 0 3px; flex-shrink: 0; }
 .moveset__number { width: 42px; flex-shrink: 0; margin: 1px 0; }
 .moveset__moves ToolbarSearchField { width: auto; flex-shrink: 0; margin: 0 0 2px 0; }
+.moveset__phases { flex-shrink: 0; margin: 4px 0 0 2px; }
+.moveset__phases > .chip__add { margin-right: 3px; }
 .moveset__group { margin: 6px 4px 1px 6px; font-size: 11px; opacity: 0.6; }
 .moveset__move { flex-direction: row; align-items: center; height: 23px; padding: 0 6px 0 5px; border-left-width: 3px; border-left-color: rgba(0, 0, 0, 0); }
 .moveset__name { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; padding: 0; }

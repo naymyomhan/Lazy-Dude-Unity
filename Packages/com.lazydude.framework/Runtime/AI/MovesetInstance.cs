@@ -27,6 +27,8 @@ namespace LazyDude.AI
         Stopped,
         /// <summary>It had rested long enough beside its target, and an attack could be done.</summary>
         RestIsOver,
+        /// <summary>Another phase of the fight began.</summary>
+        NextPhase,
     }
 
     /// <summary>A move that could have been chosen, and what spoke against it.</summary>
@@ -81,6 +83,7 @@ namespace LazyDude.AI
             MoveEnd.Interrupted => $"{Seconds:0.0} s, it was hit or kept busy",
             MoveEnd.Event => $"{Seconds:0.0} s, it answered an event",
             MoveEnd.RestIsOver => $"{Seconds:0.0} s, it had rested enough",
+            MoveEnd.NextPhase => $"{Seconds:0.0} s, the next phase began",
             _ => $"{Seconds:0.0} s, the fight was over",
         };
 
@@ -96,9 +99,25 @@ namespace LazyDude.AI
         }
     }
 
-    /// <summary>When a character used its moves and answered to events. It outlives a state, and a change of the moveset.</summary>
+    /// <summary>When a character used its moves and answered to events, and how far the fight has come. It outlives a state, and a change of the moveset.</summary>
     class MoveMemory
     {
+        /// <summary>How many phases have come after the first one.</summary>
+        public int Phase;
+        /// <summary>The move that announces the phase is still to come.</summary>
+        public bool Announces;
+        /// <summary>The next phase comes whatever it says about when.</summary>
+        public bool GoesOn;
+
+        /// <summary>As if it had never fought.</summary>
+        public void Clear()
+        {
+            (Phase, Announces, GoesOn) = (0, false, false);
+            movesReadyAt.Clear();
+            situationsReadyAt.Clear();
+            passed.Clear();
+        }
+
         readonly Dictionary<string, float> movesReadyAt = new Dictionary<string, float>(), situationsReadyAt = new Dictionary<string, float>();
         readonly Dictionary<string, (int times, float at)> passed = new Dictionary<string, (int, float)>();   // how often in a row it did not answer, and when that was
 
@@ -150,9 +169,9 @@ namespace LazyDude.AI
         readonly HashSet<string> barred = new HashSet<string>();
         readonly List<MoveDecision> decisions = new List<MoveDecision>();
 
-        Moveset copy;
+        Moveset copy, whole;   // of the one it fights by now, and of the one that holds the phases
         int builtFor;
-        Move current;
+        Move current, announcement;   // the announcement while it runs
         MoveDecision decision;
         float endOfBand, begunAt, lookAgainAt, wideness, changesSpaceAt, strikesAgainAt;
         bool onlyAttacks, couldRest;   // while it chooses: nothing else counts, and there would have been something else
@@ -161,8 +180,12 @@ namespace LazyDude.AI
         Situation pending;
         float pendingAt, pendingUntil;
 
-        /// <summary>The asset it fights by.</summary>
+        /// <summary>The asset it fights by; it holds the phases.</summary>
         public Moveset Asset { get; private set; }
+        /// <summary>The asset that says what it does now: that of its phase, or <see cref="Asset"/> itself in the first one.</summary>
+        public Moveset InUse => Asset && memory.Phase > 0 && Asset.Phases is var all && memory.Phase <= all.Count && all[memory.Phase - 1].moveset is var later && later ? later : Asset;
+        /// <summary>Which phase of the fight it is in: 1 is the first one.</summary>
+        public int Phase => memory.Phase + 1;
         /// <summary>Its last choices, the newest at the end.</summary>
         public IReadOnlyList<MoveDecision> Decisions => decisions;
         /// <summary>Name of the move that runs now; null for none.</summary>
@@ -232,11 +255,47 @@ namespace LazyDude.AI
                 if (tree.Time >= (orderUntil ??= tree.Time + orderFor)) ordered = null;
                 return false;
             }
-            float gap = fighter.TargetGap;
             End(MoveEnd.Event);
-            (current, endOfBand, ordered) = (move, float.PositiveInfinity, null);
-            decision = new MoveDecision { Time = tree.Time, Gap = gap, Situation = "Ordered", Move = move.name, Kind = move.Kind, Options = new[] { new MoveOption(move.name, move.Kind, 1f, null) } };
+            ordered = null;
+            Take(move, "Ordered");
+            return Begin();
+        }
+
+        // Without a choice: there is only this one.
+        void Take(Move move, string because)
+        {
+            (current, endOfBand) = (move, float.PositiveInfinity);
+            decision = new MoveDecision { Time = tree.Time, Gap = fighter.TargetGap, Situation = because, Move = move.name, Kind = move.Kind, Options = new[] { new MoveOption(move.name, move.Kind, 1f, null) } };
             Remember(decision);
+        }
+        #endregion
+
+        #region Phases
+        /// <summary>Lets the next phase come as soon as it is free, whatever that one says about when: to try something out while the game runs.</summary>
+        /// <returns>False when there is none any more.</returns>
+        public bool GoOn() => memory.GoesOn = Asset && memory.Phase < Asset.Phases.Count;
+
+        // Whether the move that announces a phase has begun now. A phase cuts a walk short, but no attack, and what it knew
+        // about its moves before goes on.
+        bool Announce()
+        {
+            var all = Asset.Phases;
+            if (all.Count == 0 || fighter.IsBusy || current is { Kind: MoveKind.Attack } or { IsCommitted: true } || current != null && current == announcement) return false;
+            TakeOver();
+            if (!memory.Announces && memory.Phase < all.Count && (memory.GoesOn || whole.Phases[memory.Phase].when is { Count: > 0 } when && AllHold(when)))
+            {
+                End(MoveEnd.NextPhase);
+                (memory.Phase, memory.Announces, memory.GoesOn) = (memory.Phase + 1, true, false);
+                (pending, lookAgainAt) = (null, 0f);
+                TakeOver();
+            }
+            if (!memory.Announces) return false;
+            var phase = memory.Phase <= all.Count ? all[memory.Phase - 1] : null;
+            if (phase == null || copy.FindMove(phase.beginsWith) is not { does: { } } move) { memory.Announces = false; return false; }
+            if ((move.does as IMoveTask)?.WhyNot() != null) return false;
+            End(MoveEnd.NextPhase);
+            announcement = move;
+            Take(move, phase.name);
             return Begin();
         }
         #endregion
@@ -246,7 +305,7 @@ namespace LazyDude.AI
         {
             Asset = asset;
             (changesSpaceAt, strikesAgainAt, Rested, LastSide) = (0f, 0f, 0f, 0);
-            (current, decision, pending) = (null, null, null);
+            (current, decision, pending, announcement) = (null, null, null, null);
             (afterAttack, afterMove, Reacts, interrupted) = (default, default, false, false);
             lookAgainAt = 0f;
             (ordered, OrderWaitsFor) = (null, null);
@@ -264,7 +323,7 @@ namespace LazyDude.AI
             foreach (var set in copies)
                 if (Application.isPlaying) Object.Destroy(set); else Object.DestroyImmediate(set);
             copies.Clear();
-            copy = null;
+            copy = whole = null;
         }
 
         /// <summary>Lets the move work, and goes on with the next one.</summary>
@@ -281,7 +340,7 @@ namespace LazyDude.AI
             // Something that could not be cut short until now is perhaps done, whatever happened meanwhile: it is asked first.
             if (why != MoveEnd.None && !wasCommitted) End(why);
             if (pending != null && TryToReact()) (why, cameClose) = (MoveEnd.None, false);
-            if (!oneAttack && (Obey() || TryToStrike())) return TaskResult.Running;
+            if (!oneAttack && (Obey() || Announce() || TryToStrike())) return TaskResult.Running;
             if (current != null)
             {
                 if (fighter.IsBusy && !current.IsCommitted) { interrupted = true; return TaskResult.Running; }
@@ -386,6 +445,8 @@ namespace LazyDude.AI
             if (why == MoveEnd.Event) (afterAttack, afterMove) = (default, default);   // also when what they follow was over already
             if (current == null) return;
             var over = current;
+            // Something that stopped it takes nothing away from it: it comes again.
+            if (over == announcement) (announcement, memory.Announces) = (null, why != MoveEnd.Done && !(over.Kind == MoveKind.Attack && over.IsCommitted) && !(over.does is IMoveTask { WasDone: true }));
             // Nothing follows an attack that never swung, or another move that was not done to its end. What still was to follow
             // is off as soon as something comes in between.
             if (over.Kind == MoveKind.Attack) (afterAttack, afterMove) = (over.IsCommitted || why == MoveEnd.Done ? new Sequel(over) : default, default);
@@ -407,10 +468,14 @@ namespace LazyDude.AI
         // The parts keep their state in fields, so every character needs its own copy of the assets, and a new one when they change.
         void TakeOver()
         {
-            if (copy && builtFor == Asset.Stamp) return;
+            var now = InUse;
+            int stamp = now == Asset ? Asset.Stamp : unchecked(Asset.Stamp * 397 + now.Stamp);
+            if (copy && builtFor == stamp) return;
             Dispose();
-            builtFor = Asset.Stamp;
-            copy = Copy(Asset, 0);
+            builtFor = stamp;
+            whole = Copy(Asset, 0);
+            copy = now == Asset ? whole : Copy(now, 0);
+            foreach (var phase in whole.Phases) foreach (var condition in phase.when) condition?.Bind(tree, state);
             foreach (var move in copy.AllMoves)
             {
                 move.does?.Bind(tree, state);

@@ -36,6 +36,10 @@ namespace LazyDude.AI
         /// <summary>The moveset that a <see cref="MovesetTask"/> runs now; null for none.</summary>
         public MovesetInstance Moves { get; internal set; }
         internal MoveMemory MoveMemory { get; } = new MoveMemory();
+        /// <summary>Which phase of its <see cref="Moveset"/> the fight has come to: 1 is the first one. It stays while the character does something else, until <see cref="ForgetFight"/>.</summary>
+        public int FightPhase => MoveMemory.Phase + 1;
+        /// <summary>The next fight begins anew: in the first phase, and with every move and answer ready. For a character that has gone home and is as good as new.</summary>
+        public void ForgetFight() => MoveMemory.Clear();
         /// <summary>Where the object stood when the tree started.</summary>
         public Vector3 StartPosition { get; private set; }
 

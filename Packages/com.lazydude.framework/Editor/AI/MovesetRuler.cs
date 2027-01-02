@@ -278,6 +278,9 @@ namespace LazyDude.AI.EditorTools
     {
         public static string ColourOf(MoveKind kind) => "move--" + kind.ToString().ToLowerInvariant();
 
+        /// <summary>A later phase by its number, and its name when it says more.</summary>
+        public static string Phase(FightPhase phase, int index) => phase.name == "" || phase.name == $"Phase {index + 2}" ? $"Phase {index + 2}" : $"Phase {index + 2}: {phase.name}";
+
         /// <summary>From where to where a stretch goes.</summary>
         public static string Distance(Situation situation, int band)
             => float.IsPositiveInfinity(situation.EndOf(band)) ? $"from {situation.StartOf(band):0.##} m on" : $"{situation.StartOf(band):0.##} to {situation.EndOf(band):0.##} m";

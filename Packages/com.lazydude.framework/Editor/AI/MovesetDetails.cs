@@ -29,6 +29,9 @@ namespace LazyDude.AI.EditorTools
         /// <inheritdoc cref="Of(Moveset, Move, Action{object}, IReadOnlyList{PartFind})"/>
         public static VisualElement Of(Moveset set, Situation situation, int band, Action<object> go, CatalogPage page = null) => new MovesetDetails(set, MovesetEdit.OwnerOf(set, situation), go, page).Build(situation, band);
 
+        /// <summary>A later phase of the moveset; 0 is the first one in its list.</summary>
+        public static VisualElement OfPhase(Moveset set, int phase, Action<object> go) => new MovesetDetails(set, set.WithPhases, go).Build(phase);
+
         bool IsOwn => owner == set;
 
         // The head says where it comes from, and what can be done about it.
@@ -64,6 +67,40 @@ namespace LazyDude.AI.EditorTools
             field.RegisterValueChangedCallback(e => { if (!rename(e.newValue)) field.SetValueWithoutNotify(name); });
             return field;
         }
+
+        #region A phase
+        VisualElement Build(int index)
+        {
+            var phase = set.Phases[index];
+            Add(EditorUi.Box("parts__title", new Label(MovesetText.Phase(phase, index)) { name = "title" }));
+            if (!IsOwn)
+            {
+                Add(EditorUi.Box("summary", new Label($"The phases come from {owner.name}. A change there counts for everyone who is based on it.")));
+                Add(EditorUi.Row(EditorUi.Button("Change Them Here", $"{set.name} gets its own phases; the others keep theirs.", () => { MovesetEdit.OwnPhases(set); go(set.Phases[index]); })));
+            }
+            var property = serialized.FindProperty("phases").GetArrayElementAtIndex(index);
+            var name = new TextField("Name") { value = phase.name, isDelayed = true };
+            name.RegisterValueChangedCallback(e => Do("Rename Phase", () => phase.name = e.newValue.Trim()));
+            Button begins = null;
+            var moves = phase.moveset ? phase.moveset.AllMoves : Array.Empty<Move>();
+            bool lost = phase.beginsWith != "" && moves.All(m => m.name != phase.beginsWith);
+            begins = EditorUi.Button(phase.beginsWith == "" ? "Nothing" : lost ? $"{phase.beginsWith} (lost)" : phase.beginsWith, "The move that announces it. It is done as soon as the phase comes, and again when something cut it short. Choose one of the moves of the phase.",
+                () => EditorUi.DropDown(begins, moves.Select(m => (Plain(m.name), m.name == phase.beginsWith, (Action)(() => Do("Change Begins With", () => phase.beginsWith = m.name)))).Prepend(("Nothing", phase.beginsWith == "", () => Do("Change Begins With", () => phase.beginsWith = ""))).ToArray()));
+            begins.AddToClassList("moveset__choice");
+            var fights = new ObjectField("Moveset") { objectType = typeof(Moveset), value = phase.moveset, tooltip = "How it fights from then on." };
+            fights.RegisterValueChangedCallback(e => Do("Change Moveset", () => phase.moveset = (Moveset)e.newValue));
+            Fields(
+                EditorUi.Box("section", name),
+                EditorUi.Section("Comes When", EditorUi.Hint("All of these hold and it is free. Never in the middle of an attack."), new CardList(property.FindPropertyRelative("when"), "Condition", typeof(StateCondition))),
+                EditorUi.Section("Begins With", EditorUi.Box("moveset__line", begins)),
+                EditorUi.Section("From Then On", fights),
+                EditorUi.Row(EditorUi.Button("Remove This Phase", "Takes it out. Its moveset stays in the project.", () => { MovesetEdit.RemovePhase(set, index); go(set); })));
+            this.Bind(serialized);
+            return this;
+
+            void Do(string what, Action change) { MovesetEdit.Change(set, what, change); go(phase); }
+        }
+        #endregion
 
         #region A move
         VisualElement Build(Move move, IReadOnlyList<PartFind> made)

@@ -279,6 +279,8 @@ namespace LazyDude.AI
         /// <inheritdoc/>
         public bool IsCommitted => spec is { IsActive: true };
         /// <inheritdoc/>
+        public bool WasDone => spec?.Ability is T { WasDone: true };
+        /// <inheritdoc/>
         public string WhyNot() => spec == null ? $"has no ability {Name}" : abilities.CanActivate(spec, out _) ? null : "cannot do it now";
         /// <inheritdoc/>
         public string Missing(UnityEngine.Object entry) => PartOf<IAbilityUser>(entry) is { } user && !user.KnownAbilities.Any(a => a is T) ? $"needs the ability {Name}" : null;
@@ -303,7 +305,7 @@ namespace LazyDude.AI
         protected internal override TaskResult OnTick(float dt)
         {
             Agent.LookAt = Agent.Target.position;
-            return spec.IsActive ? TaskResult.Running : !Fighter.IsBusy && spec.Ability is T { WasDone: true } ? TaskResult.Succeeded : TaskResult.Failed;
+            return spec.IsActive ? TaskResult.Running : !Fighter.IsBusy && WasDone ? TaskResult.Succeeded : TaskResult.Failed;
         }
 
         /// <inheritdoc/>

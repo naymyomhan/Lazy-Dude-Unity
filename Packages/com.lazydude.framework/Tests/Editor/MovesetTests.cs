@@ -8,11 +8,12 @@ using NUnit.Framework;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
 namespace LazyDude.Tests
 {
-    /// <summary>Movesets: M1 to M61 of the test table.</summary>
+    /// <summary>Movesets: M1 to M61 and FP1 to FP10 of the test tables.</summary>
     [NoAutoStaticsCleanup]
     public class MovesetTests
     {
@@ -49,6 +50,7 @@ namespace LazyDude.Tests
             protected override void OnExit() => Log.Add("-" + label);
             public MoveKind Kind => kind;
             public bool IsCommitted => Committed.Contains(label);
+            public bool WasDone => Flags.Contains(label + " was done");
             public string WhyNot() => Objections.TryGetValue(label, out string why) ? why : null;
         }
 
@@ -1774,6 +1776,232 @@ namespace LazyDude.Tests
                 UnityEditor.Undo.PerformUndo();
                 Assert.That(heir.situations[0].EndOf(0), Is.EqualTo(3f).Within(1e-4f));
                 Assert.That(JsonUtility.ToJson(set), Is.EqualTo(before));
+            }
+            finally { window.Close(); }
+        }
+        #endregion
+
+        #region Phases of a fight
+        // A second phase that is angry, based on the first: "Walk" and "Slash" before, "Roar" to begin with, "Leap" afterwards.
+        Moveset TwoPhases(string beginsWith = "Roar")
+        {
+            Add(set, "Walk"); Add(set, "Slash", MoveKind.Attack);
+            When(set, "Usual", Band(1f, ("Walk", 1f)));
+            var later = NewSet(set);
+            Add(later, "Roar"); Add(later, "Leap");
+            When(later, "Usual", Band(1f, ("Leap", 1f)));
+            set.phases.Add(new FightPhase { name = "Angry", when = { new Flag { flag = "angry" } }, beginsWith = beginsWith, moveset = later });
+            set.Changed();
+            return later;
+        }
+
+        [Test] public void FP1_ANewPhaseBeginsWithItsMoveAndFightsByItsOwnSet()
+        {
+            var later = TwoPhases();
+            Begin();
+            Step();
+            Assert.That((Now, run.Moves.Phase, run.FightPhase, run.Moves.InUse), Is.EqualTo(("Walk", 1, 1, set)));
+            Flags.Add("angry");
+            Step();
+            Assert.That((Now, run.Moves.Phase, run.Moves.InUse), Is.EqualTo(("Roar", 2, later)), "at once: a walk is cut short");
+            Assert.That(run.Moves.Decisions[^2].End, Is.EqualTo(MoveEnd.NextPhase));
+            Assert.That(run.Moves.Decision.Situation, Is.EqualTo("Angry"));
+            Play(0.2f);
+            Assert.That(Now, Is.EqualTo("Roar"), "it is not begun anew while it runs");
+            Results["Roar"] = TaskResult.Succeeded;
+            Step();
+            Assert.That(Now, Is.EqualTo("Leap"));
+            Flags.Remove("angry");
+            Results["Leap"] = TaskResult.Succeeded;
+            Play(0.2f);
+            Assert.That((Now, run.Moves.Phase), Is.EqualTo(("Leap", 2)), "there is no way back");
+            Assert.That(Log.Count(l => l == "+Roar"), Is.EqualTo(1));
+        }
+
+        [Test] public void FP2_AnAttackAndABusyBodyAreWaitedFor()
+        {
+            TwoPhases();
+            set.situations[0].bands[0].choices[0].move = "Slash";
+            set.Changed();
+            Begin();
+            Step();
+            Flags.Add("angry");
+            Play(0.2f);
+            Assert.That((Now, run.Moves.Phase), Is.EqualTo(("Slash", 1)), "not in the middle of an attack");
+            fighter.IsBusy = true;
+            Results["Slash"] = TaskResult.Succeeded;
+            Play(0.2f);
+            Assert.That(run.Moves.Phase, Is.EqualTo(1), "nor while it reels");
+            fighter.IsBusy = false;
+            Play(0.05f);
+            Assert.That((Now, run.Moves.Phase), Is.EqualTo(("Roar", 2)));
+        }
+
+        [Test] public void FP3_WhatAnnouncesItIsDoneUntilItWasDone()
+        {
+            TwoPhases();
+            Flags.Add("angry");
+            Objections["Roar"] = "no room";
+            Begin();
+            Play(0.1f);
+            Assert.That((Now, run.Moves.Phase), Is.EqualTo(("Leap", 2)), "it fights on while it cannot");
+            Objections.Clear();
+            Step();
+            Assert.That(Now, Is.EqualTo("Roar"));
+            fighter.IsBusy = true;   // thrown out of it, for example by a broken stance
+            Step();
+            fighter.IsBusy = false;
+            Step();
+            Step();
+            Assert.That(Now, Is.EqualTo("Roar"));
+            Assert.That(Log.Count(l => l == "+Roar"), Is.EqualTo(2), "it comes again");
+            run.Stop();
+            run.Start();
+            Step();
+            Assert.That((Now, run.Moves.Phase), Is.EqualTo(("Roar", 2)), "also in the next state that fights");
+            Results["Roar"] = TaskResult.Succeeded;
+            Play(0.1f);
+            Assert.That(Log.Count(l => l == "+Roar"), Is.EqualTo(3));
+        }
+
+        [Test] public void FP3_WhatWasDoneBeforeItWasCutShortDoesNotComeAgain()
+        {
+            TwoPhases();
+            Flags.Add("angry");
+            Begin();
+            Step();
+            Flags.Add("Roar was done");
+            fighter.IsBusy = true;
+            Step();
+            fighter.IsBusy = false;
+            Play(0.1f);
+            Assert.That(Now, Is.EqualTo("Leap"));
+            Assert.That(Log.Count(l => l == "+Roar"), Is.EqualTo(1));
+        }
+
+        [Test] public void FP4_PhasesThatHoldTogetherComeOneAfterTheOther()
+        {
+            var later = TwoPhases();
+            var last = NewSet(later);
+            Add(last, "Howl"); Add(last, "Storm");
+            When(last, "Usual", Band(1f, ("Storm", 1f)));
+            set.phases.Add(new FightPhase { name = "Furious", when = { new Flag { flag = "angry" } }, beginsWith = "Howl", moveset = last });
+            set.Changed();
+            Flags.Add("angry");
+            Begin();
+            Step();
+            Assert.That(Now, Is.EqualTo("Roar"));
+            Results["Roar"] = TaskResult.Succeeded;
+            Step();
+            Step();
+            Assert.That((Now, run.Moves.Phase), Is.EqualTo(("Howl", 3)));
+            Results["Howl"] = TaskResult.Succeeded;
+            Play(0.1f);
+            Assert.That(Now, Is.EqualTo("Storm"));
+        }
+
+        [Test] public void FP5_WithoutAMoveItChangesAtOnce_AndWithoutAConditionOnlyWhenTold()
+        {
+            TwoPhases("");
+            set.phases[0].when.Clear();
+            set.Changed();
+            Begin();
+            Play(0.2f);
+            Assert.That(run.Moves.Phase, Is.EqualTo(1));
+            Assert.That(run.Moves.GoOn());
+            Step();
+            Assert.That((Now, run.Moves.Phase), Is.EqualTo(("Leap", 2)));
+            Assert.That(run.Moves.GoOn(), Is.False, "that was the last one");
+        }
+
+        [Test] public void FP6_TheNextFightBeginsAnew()
+        {
+            TwoPhases();
+            set.FindMove("Walk").cooldown = 100f;
+            When(set, "Rest", Band(1f, ("Slash", 1f)));
+            set.Changed();
+            Flags.Add("angry");
+            Begin();
+            Play(0.1f);
+            run.Stop();
+            run.Start();
+            Step();
+            Assert.That(run.FightPhase, Is.EqualTo(2), "a pause changes nothing");
+            run.Stop();
+            Flags.Clear();
+            run.ForgetFight();
+            run.Start();
+            Step();
+            Assert.That((Now, run.FightPhase), Is.EqualTo(("Walk", 1)), "and no cooldown is left");
+        }
+
+        [Test] public void FP7_WhatItSaysWhenSomethingIsMissing()
+        {
+            var later = TwoPhases("Nod");
+            List<string> Problems(Moveset of) { var list = new List<string>(); of.Validate(list); return list.Where(p => p.StartsWith("Phase")).ToList(); }
+            later.name = "Later";
+            Assert.That(Problems(set).Single(), Is.EqualTo("Phase 2 'Angry': it begins with 'Nod', but Later has no such move."));
+            Assert.That(Problems(later), Is.Empty, "what it inherits is a matter of the other one");
+            set.phases[0].beginsWith = "";
+            Assert.That(Problems(set), Is.Empty);
+            set.phases[0].when.Clear();
+            Assert.That(Problems(set).Single(), Does.Contain("never does by itself"));
+            set.phases.Add(new FightPhase { name = "Empty", when = { new Flag() } });
+            set.phases.Add(new FightPhase { name = "Same", when = { new Flag() }, moveset = set });
+            Assert.That(Problems(set).Skip(1), Is.EqualTo(new[] { "Phase 3 'Empty': choose the moveset that it fights by from then on.", "Phase 4 'Same': it fights by this same moveset, so nothing changes. Make one that is based on it." }));
+        }
+
+        [Test] public void FP8_PhasesAreInherited_ButNotByAPhase()
+        {
+            var later = TwoPhases();
+            Assert.That(later.Phases, Is.Empty);
+            var heir = NewSet(set);
+            Assert.That(heir.Phases, Is.EqualTo(set.phases));
+            heir.ownPhases = true;
+            Assert.That(heir.Phases, Is.Empty);
+            fighter.moveset = NewSet(set);
+            Flags.Add("angry");
+            Begin();
+            Step();
+            Assert.That((Now, run.Moves.InUse), Is.EqualTo(("Roar", later)));
+            Assert.That(heir.Stages, Is.EqualTo(new[] { heir }));
+            Assert.That(set.Stages, Is.EqualTo(new[] { set, later }));
+        }
+
+        [Test] public void FP9_PhasesAreEditedAsEverythingElse()
+        {
+            var later = TwoPhases();
+            Assert.That(MovesetEdit.PhasesOf(later), Is.EqualTo(set));
+            Assert.That(MovesetEdit.PhasesOf(set), Is.EqualTo(set));
+            var heir = NewSet(set);
+            Assert.That(MovesetEdit.Inherited(heir), Is.EqualTo(new Object[] { later }));
+            MovesetEdit.OverrideWith(heir, later);
+            Assert.That(heir.ownPhases && heir.phases.Count == 1 && heir.phases[0] != set.phases[0]);
+            Assert.That(heir.phases[0].when[0], Is.Not.SameAs(set.phases[0].when[0]));
+            Assert.That(MovesetEdit.Inherited(heir), Is.Empty);
+            MovesetEdit.RemovePhase(heir, 0);
+            Assert.That((heir.Phases.Count, set.Phases.Count), Is.EqualTo((0, 1)));
+            Assert.That(MovesetEdit.AddPhase(heir, null).name, Is.EqualTo("Phase 2"));
+        }
+
+        [Test] public void FP10_TheWindowShowsAPhaseWithItsMoves()
+        {
+            var later = TwoPhases();
+            (set.name, later.name) = ("First", "Later");
+            var window = MovesetWindow.Open(set);
+            try
+            {
+                List<string> Chips() => window.rootVisualElement.Q(className: "moveset__phases").Query<Button>().ToList().Select(b => b.text + (b.ClassListContains("chip__add--on") ? "*" : "")).ToList();
+                Assert.That(Chips(), Is.EqualTo(new[] { "Phase 1*", "Phase 2: Angry", "+ Phase" }));
+                window.Select("Angry");
+                Assert.That(Chips(), Is.EqualTo(new[] { "Phase 1", "Phase 2: Angry*", "+ Phase" }));
+                Assert.That(window.Find(""), Does.Contain("Leap"), "the moves of the phase");
+                string says = string.Join("|", window.rootVisualElement.Query<TextElement>().ToList().Select(t => t.text));
+                Assert.That(says, Does.Contain("Comes When").And.Contain("Begins With").And.Contain("Roar"));
+                window.Select("Leap");
+                Assert.That(Chips()[1], Is.EqualTo("Phase 2: Angry*"), "still in that phase");
+                window.Load(set);
+                Assert.That(Chips()[0], Is.EqualTo("Phase 1*"));
             }
             finally { window.Close(); }
         }

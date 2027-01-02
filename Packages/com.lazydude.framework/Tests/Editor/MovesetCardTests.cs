@@ -88,6 +88,21 @@ namespace LazyDude.Tests
 
         static VisualElement Details(VisualElement entry) => entry.Q(className: "moveset__card-details")[0];
 
+        [Test] public void FP11_ALaterPhaseHasACardWithWhatIsDifferentInIt()
+        {
+            child.situations.Add(Answer("Hit", 90f, "Parry"));
+            child.Changed();
+            parent.phases.Add(new FightPhase { name = "Angry", beginsWith = "Parry", moveset = child });
+            parent.Changed();
+            var cards = CatalogPage.Of(movesets, parent).Cards.OfType<MovesetCard>().ToList();
+            Assert.That(cards.Select(c => c.Title), Is.EqualTo(new[] { "Behaviour", "Phase 2: Angry" }));
+            var built = cards[1].Build();
+            Assert.That(Texts(built), Does.Contain("Comes when: never by itself, begins with Parry. Only what is different from before is shown."));
+            Assert.That(built.Query(className: "moveset__card-entry").ToList().Count, Is.EqualTo(1), "only the answer that it gives in its own way");
+            Assert.That(MovesetGate.Users(child, new DataCatalog[] { movesets }), Is.EqualTo(new Object[] { child, parent }));
+            Assert.That(CatalogPage.Of(movesets, child).Cards.OfType<MovesetCard>().Count(), Is.EqualTo(1));
+        }
+
         [Test] public void FieldsOfAnotherAssetStandWithTheirSituation()   // DC13
         {
             var other = Asset<CatalogSample>("Other");

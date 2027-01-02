@@ -22,6 +22,10 @@ namespace LazyDude.AI.EditorTools
         // What is selected, by name, so that it outlives Undo and a new start of the editor.
         [SerializeField] string move = "", situation = "";
         [SerializeField] int band = -1;
+        // The moveset whose phases are shown: this one, or the one of which it is a later phase. And whether that phase is selected.
+        [SerializeField] Moveset phasesOf;
+        [SerializeField] bool phase;
+        [SerializeField] int phaseAt;
         // The situation that the map is asked about; empty for none.
         [SerializeField] string asked = "";
         // The character that shows the moves, among those that fight by the moveset.
@@ -33,7 +37,7 @@ namespace LazyDude.AI.EditorTools
         MoveFilmView film;
         Button whose;
         List<GameObject> fighters;
-        VisualElement content, empty, moves, heirs, without, withoutBox, problems, live, log;
+        VisualElement content, empty, moves, phases, heirs, without, withoutBox, problems, live, log;
         ScrollView details;
         Toggle ownSpace, ownRest;
         FloatField space, wider, keepsFrom, keepsTo, rest, restWithin;
@@ -42,6 +46,7 @@ namespace LazyDude.AI.EditorTools
         MoveParts parts;
         Button follow;
         StateTreeRunner runner;
+        Moveset inUse;   // by the runner, when last seen
         GameObject lastSelection;
         string logged;
         int edits;
@@ -79,7 +84,13 @@ namespace LazyDude.AI.EditorTools
         void OnDisable() { Undo.undoRedoPerformed -= OnUndo; film?.Dispose(); }
 
         // What the moves lead to may have been changed in another window.
-        void OnFocus() { if (ruler != null && set) { parts = null; Rebuild(); } }
+        void OnFocus()
+        {
+            if (ruler == null || !set) return;
+            if (phasesOf == set && set.Phases.Count == 0) phasesOf = null;   // perhaps it is one by now
+            parts = null;
+            Rebuild();
+        }
 
         void OnUndo()
         {
@@ -123,6 +134,7 @@ namespace LazyDude.AI.EditorTools
             restWithin = EditorUi.Number("", 0f, v => { MovesetEdit.Change(set, "Change Longest Rest", () => set.restWithin = Mathf.Max(0f, v)); Rebuild(); });
             restWithin.tooltip = "Metres. The time counts while the target is this near.";
             within = Setting(null, "Within (m)", restWithin);
+            phases = EditorUi.Box("chips moveset__phases");
             search = new ToolbarSearchField { tooltip = "Finds a move by its name, or by the number or the name of what it is made of" };
             search.style.width = StyleKeyword.Auto;
             search.RegisterValueChangedCallback(_ => ShowMoves());
@@ -132,7 +144,7 @@ namespace LazyDude.AI.EditorTools
             withoutBox = EditorUi.Box("", EditorUi.Hint("Does without:"), without);
             Button addMove = null;
             addMove = EditorUi.Button("+ Move", "Adds something that it can do.", () => AddMove(addMove));
-            var left = EditorUi.Box("tool__pane moveset__moves", basedOn, heirs, Setting(ownSpace, "Personal Space (m)", space, wider), keeps, Setting(ownRest, "Longest Rest (s)", rest), within, EditorUi.Heading("Moves"), search, moves, withoutBox, EditorUi.Row(addMove));
+            var left = EditorUi.Box("tool__pane moveset__moves", basedOn, heirs, Setting(ownSpace, "Personal Space (m)", space, wider), keeps, Setting(ownRest, "Longest Rest (s)", rest), within, phases, EditorUi.Heading("Moves"), search, moves, withoutBox, EditorUi.Row(addMove));
 
             map = new MovesetMap(name => Select(name, "", -1), (s, b) => Select("", s.name, b), Ask, Rebuild);
             film = new MoveFilmView();
@@ -179,22 +191,33 @@ namespace LazyDude.AI.EditorTools
         /// <summary>Shows another moveset.</summary>
         public void Load(Moveset asset)
         {
-            if (asset != set) (move, situation, band, asked, parts, fighters) = ("", "", -1, "", null, null);
+            if (asset != set) (move, situation, band, asked, parts, fighters, phase) = ("", "", -1, "", null, null, false);
             set = asset;
             Rebuild();
         }
 
-        /// <summary>Selects a move or a situation by name.</summary>
+        // A phase has its settings in the moveset that it follows, and its moves in one of its own: both are shown.
+        void ShowPhase(Moveset of, int index)
+        {
+            var later = of.Phases[index].moveset;
+            Load(later && later != of ? later : of);
+            (phasesOf, phase, phaseAt, move, situation, band) = (of, true, index, "", "", -1);
+            Rebuild();
+        }
+
+        /// <summary>Selects a move, a situation or a later phase by name.</summary>
         public void Select(string name)
         {
             if (!set) return;
+            if (set.FindMove(name) == null && set.FindSituation(name) == null)
+                for (int i = 0; i < set.Phases.Count; i++) if (set.Phases[i].name == name) { ShowPhase(set, i); return; }
             bool isMove = set.FindMove(name) != null;
             Select(isMove ? name : "", isMove ? "" : name, -1);
         }
 
         void Select(string move, string situation, int band)
         {
-            (this.move, this.situation, this.band) = (move, situation, band);
+            (this.move, this.situation, this.band, phase) = (move, situation, band, false);
             // Whoever looks at a situation wants to see it on the map too.
             if (set && set.FindSituation(situation) is { } one) asked = MovesetOdds.IsUsual(one) ? "" : situation;
             else if (set && set.FindMove(move) is { } shown) asked = MovesetOdds.AskFor(set, Asked, shown)?.name ?? "";
@@ -209,6 +232,8 @@ namespace LazyDude.AI.EditorTools
         {
             if (to is Move m) Select(m.name, "", -1);
             else if (to is Situation s) Select("", s.name, -1);
+            else if (to is FightPhase p && phasesOf && Array.IndexOf(phasesOf.Phases.ToArray(), p) is >= 0 and var at) ShowPhase(phasesOf, at);
+            else if (to is Moveset other) { phase = false; Load(other); }
             else if (to is ValueTuple<Situation, int> place) Select("", place.Item1.name, place.Item2);
             else Rebuild();
         }
@@ -247,6 +272,7 @@ namespace LazyDude.AI.EditorTools
                 without.Add(EditorUi.Button(name + "  ↩", "It is switched off here, but there is no situation with that name any more. Click to forget it.", () => { MovesetEdit.Change(set, "Take Back", () => set.off.Remove(name)); Rebuild(); }).Also(b => b.AddToClassList("chip__add")));
             EditorUi.Show(withoutBox, without.childCount > 0);
 
+            ShowPhases();
             ShowMoves();
             var chosen = set.FindMove(move);
             var row = set.FindSituation(situation);
@@ -258,11 +284,11 @@ namespace LazyDude.AI.EditorTools
             set.Validate(found);
             foreach (string problem in found) problems.Add(EditorUi.Box("summary summary--problem", new Label(problem)));
             details.Clear();
-            details.Add(chosen != null ? MovesetDetails.Of(set, chosen, Go, parts.Of(chosen)) : row != null ? MovesetDetails.Of(set, row, band, Go) : EditorUi.Hint("Select a move on the left, or a situation on the ruler, to see its settings."));
+            details.Add(phase ? MovesetDetails.OfPhase(phasesOf, phaseAt, Go) : chosen != null ? MovesetDetails.Of(set, chosen, Go, parts.Of(chosen)) : row != null ? MovesetDetails.Of(set, row, band, Go) : EditorUi.Hint("Select a move on the left, or a situation on the ruler, to see its settings."));
             // Fields that are bound change the asset by themselves; the rest of the window has to follow.
-            if (chosen != null || row != null)
+            if (phase || chosen != null || row != null)
             {
-                var owner = chosen != null ? MovesetEdit.OwnerOf(set, chosen) : MovesetEdit.OwnerOf(set, row);
+                var owner = phase ? phasesOf.WithPhases : chosen != null ? MovesetEdit.OwnerOf(set, chosen) : MovesetEdit.OwnerOf(set, row);
                 details[0].TrackSerializedObjectValue(new SerializedObject(owner), _ => Refresh());
             }
             logged = null;
@@ -319,6 +345,43 @@ namespace LazyDude.AI.EditorTools
             var found = new List<string>();
             set.Validate(found);
             foreach (string problem in found) problems.Add(EditorUi.Box("summary summary--problem", new Label(problem)));
+        }
+
+        // The phases of the fight to which this moveset belongs, beside each other.
+        void ShowPhases()
+        {
+            if (!phasesOf || phasesOf != set && phasesOf.Phases.All(p => p.moveset != set)) phasesOf = MovesetEdit.PhasesOf(set);
+            var all = phasesOf.Phases;
+            if (phaseAt >= all.Count) phase = false;
+            phases.Clear();
+            if (all.Count > 0) phases.Add(Chip("Phase 1", $"How it fights first: {phasesOf.name}.", set == phasesOf && !phase, () => { Load(phasesOf); Select("", "", -1); }));
+            for (int i = 0; i < all.Count; i++)
+            {
+                int at = i;
+                phases.Add(Chip(MovesetText.Phase(all[i], i), $"{all[i].Describe()}.\n{(all[i].moveset ? all[i].moveset.name : "It has no moveset yet.")}", phase ? phaseAt == i : set != phasesOf && all[i].moveset == set, () => ShowPhase(phasesOf, at)));
+            }
+            phases.Add(Chip("+ Phase", "Adds a stage of the fight after the last one, with a moveset that is based on the one before.", false, AddPhase));
+
+            static Button Chip(string text, string tooltip, bool on, Action click)
+            {
+                var chip = EditorUi.Button(text, tooltip, click);
+                chip.AddToClassList("chip__add");
+                chip.EnableInClassList("chip__add--on", on);
+                return chip;
+            }
+        }
+
+        void AddPhase()
+        {
+            var all = phasesOf.Phases;
+            var before = all.Count > 0 && all[all.Count - 1].moveset is var last && last ? last : phasesOf;
+            string path = EditorUtility.SaveFilePanelInProject("New Phase", $"{phasesOf.name}_Phase_{all.Count + 2}", "asset", "");
+            if (path == "") return;
+            var asset = CreateInstance<Moveset>();
+            asset.basedOn = before;
+            AssetDatabase.CreateAsset(asset, path);
+            MovesetEdit.AddPhase(phasesOf, asset);
+            ShowPhase(phasesOf, phasesOf.Phases.Count - 1);
         }
 
         // Below what they are for, as in the menu that adds one.
@@ -436,10 +499,10 @@ namespace LazyDude.AI.EditorTools
 
         #region Following the game
         static bool Fights(StateTreeRunner candidate) => candidate && candidate.Instance?.Moves != null;
-        bool Shows(StateTreeRunner candidate) => Fights(candidate) && (candidate.Instance.Moves.Asset == set || candidate.Instance.Moves.Asset.DescendsFrom(set));
+        bool Shows(StateTreeRunner candidate) => Fights(candidate) && candidate.Instance.Moves is var fight && (fight.InUse == set || fight.Asset == set || fight.InUse.DescendsFrom(set));
         static List<StateTreeRunner> Runners() => FindObjectsByType<StateTreeRunner>().Where(Fights).OrderBy(r => r.name).ToList();
 
-        void ChooseRunner() => EditorUi.DropDown(follow, Runners().Select(r => ($"{r.name}  ({r.Instance.Moves.Asset.name})", r == runner, (Action)(() => Selection.activeGameObject = r.gameObject))).DefaultIfEmpty(("Nobody fights now", false, null)).ToArray());
+        void ChooseRunner() => EditorUi.DropDown(follow, Runners().Select(r => ($"{r.name}  ({r.Instance.Moves.InUse.name})", r == runner, (Action)(() => Selection.activeGameObject = r.gameObject))).DefaultIfEmpty(("Nobody fights now", false, null)).ToArray());
 
         void FollowGame()
         {
@@ -451,11 +514,13 @@ namespace LazyDude.AI.EditorTools
             {
                 // Whoever is selected in the scene is followed, and its own moveset is shown. One that does not fight yet is waited for.
                 var chosen = Selection.activeGameObject ? Selection.activeGameObject.GetComponentInParent<StateTreeRunner>() : null;
-                if (Fights(chosen)) { runner = chosen; Load(chosen.Instance.Moves.Asset); }
+                if (Fights(chosen)) { (runner, inUse) = (chosen, chosen.Instance.Moves.InUse); Load(inUse); }
                 if (!chosen || Fights(chosen)) lastSelection = Selection.activeGameObject;
             }
             if (!set) return;
             if (Application.isPlaying && !Shows(runner)) runner = Runners().FirstOrDefault(Shows);
+            // It goes along into the next phase, and back into the first one.
+            if (Fights(runner) && runner.Instance.Moves.InUse is var now && now != inUse) { if (set == inUse) Load(now); inUse = now; }
             EditorUi.Show(follow, Application.isPlaying);
             EditorUi.Show(live, runner);
             follow.text = runner ? $"Follows {runner.name}" : "Follow…";

@@ -44,6 +44,8 @@ namespace LazyDude.AI
         string WhyNot();
         /// <summary>Metres: how far from the target it leads by itself. A target that is no farther away than this has not gone away. 0 for a move that does not lead away.</summary>
         float LeadsTo => 0f;
+        /// <summary>It did what it is there for, even when the character was thrown out of it afterwards. Asked when it is over: one that announces a phase of the fight and was cut short before is done again.</summary>
+        bool WasDone => false;
     }
 
     /// <summary>
