@@ -349,7 +349,7 @@ namespace LazyDude.AI
             // Something that could not be cut short until now is perhaps done, whatever happened meanwhile: it is asked first.
             if (why != MoveEnd.None && !wasCommitted) End(why);
             if (pending != null && TryToReact()) (why, cameClose) = (MoveEnd.None, false);
-            if (!oneAttack && (Obey() || Announce() || TryToStrike())) return TaskResult.Running;
+            if (!oneAttack && (GoesFirst() || TryToStrike())) return TaskResult.Running;
             if (current != null)
             {
                 if (fighter.IsBusy && !current.IsCommitted) { interrupted = true; return TaskResult.Running; }
@@ -363,6 +363,8 @@ namespace LazyDude.AI
                 }
                 End(result == TaskResult.Running ? why : result == TaskResult.Succeeded ? MoveEnd.Done : MoveEnd.Failed, cameClose);
                 if (oneAttack) return result;
+                // What ended now can lead straight into the next attack: what had to wait for it comes before that.
+                if (GoesFirst()) return TaskResult.Running;
             }
             if (fighter.IsBusy || tree.Time < lookAgainAt) return TaskResult.Running;
             for (int i = 0; i < Tries && fighter.Target; i++)
@@ -377,6 +379,9 @@ namespace LazyDude.AI
             fighter.LookAt = fighter.Target.position;
             return TaskResult.Running;
         }
+
+        // True: what comes before everything that it would choose itself has begun now.
+        bool GoesFirst() => Obey() || Announce();
 
         // Something other than its own task ends the move.
         MoveEnd WhyOver()
@@ -451,7 +456,7 @@ namespace LazyDude.AI
 
         void End(MoveEnd why, bool cameClose = false)
         {
-            if (why == MoveEnd.Event) (afterAttack, afterMove) = (default, default);   // also when what they follow was over already
+            if (why is MoveEnd.Event or MoveEnd.NextPhase) (afterAttack, afterMove) = (default, default);   // also when what they follow was over already
             if (current == null) return;
             var over = current;
             // Something that stopped it takes nothing away from it: it comes again.

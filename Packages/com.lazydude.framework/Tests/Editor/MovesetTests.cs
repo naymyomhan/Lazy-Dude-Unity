@@ -13,7 +13,7 @@ using Object = UnityEngine.Object;
 
 namespace LazyDude.Tests
 {
-    /// <summary>Movesets: M1 to M61 and FP1 to FP15 of the test tables.</summary>
+    /// <summary>Movesets: M1 to M61 and FP1 to FP16 of the test tables.</summary>
     [NoAutoStaticsCleanup]
     public class MovesetTests
     {
@@ -1668,6 +1668,19 @@ namespace LazyDude.Tests
             Assert.AreEqual(((string)null, "it has no such move"), (run.Moves.Ordered, run.Moves.OrderWaitsFor));
         }
 
+        [Test] public void DC55_WhatIsOrderedDuringAnAttack_ComesBeforeTheNextOne()
+        {
+            Add(set, "Slash", MoveKind.Attack);
+            Add(set, "Slam", MoveKind.Attack);
+            When(set, "Always", Band(9f, ("Slash", 1f)));
+            Begin();
+            Step();
+            run.Moves.Order("Slam");
+            Results["Slash"] = TaskResult.Succeeded;
+            Step();
+            Assert.AreEqual("Slam", run.Moves.Current);
+        }
+
         [Test] public void DC55_AnAttackIsNotCutShort_AndTheTimeCountsFromItsEnd()
         {
             Add(set, "Slash", MoveKind.Attack);
@@ -1835,6 +1848,25 @@ namespace LazyDude.Tests
             fighter.IsBusy = false;
             Play(0.05f);
             Assert.That((Now, run.Moves.Phase), Is.EqualTo(("Roar", 2)));
+        }
+
+        [Test] public void FP16_BetweenAttacksThatFollowAtOnce_ThePhaseComesFirst()
+        {
+            TwoPhases();
+            set.situations[0].bands[0].choices[0].move = "Slash";
+            After(When(set, "It goes on", Band(50f, ("Slash", 1f))), 1f, "Slash");
+            set.Changed();
+            Begin();
+            Step();
+            Flags.Add("angry");
+            Step();
+            Assert.That((Now, run.Moves.Phase), Is.EqualTo(("Slash", 1)), "not in the middle of it");
+            Results["Slash"] = TaskResult.Succeeded;
+            Step();
+            Assert.That((Now, run.Moves.Phase), Is.EqualTo(("Roar", 2)), "as soon as the blow is done, and not after the next one");
+            Results["Roar"] = TaskResult.Succeeded;
+            Step();
+            Assert.That(Now, Is.EqualTo("Leap"), "nothing follows a blow of the phase before");
         }
 
         [Test] public void FP3_WhatAnnouncesItIsDoneUntilItWasDone()

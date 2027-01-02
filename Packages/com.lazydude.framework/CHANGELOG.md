@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.54.1] - 2027-01-02
+
+- Fixed: a phase, and a move that was ordered with `MovesetInstance.Order`, could come several attacks too late. When an attack
+  ended, the next one was chosen in the same moment, before the phase was asked. It comes now as soon as the attack is done, and
+  what would have followed that attack is off.
+
 ## [0.54.0] - 2027-01-02
 
 - New: a fight can **begin with a move** of its own, for example getting up and drawing the sword. Select **Phase 1** in the Moveset
